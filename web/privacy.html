@@ -8,11 +8,12 @@
     :root { --ink: #18181b; --soft: #52525b; --rim: rgba(24,24,27,0.10); }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: linear-gradient(180deg, #fafafc 0%, #ebedf1 100%); color: var(--ink); padding: 28px 16px 48px; line-height: 1.8; }
-    article { max-width: 720px; margin: 0 auto; background: rgba(255,255,255,0.88); border: 1px solid var(--rim); border-radius: 24px; padding: 32px 28px; box-shadow: 0 10px 28px rgba(0,0,0,0.05); }
-    h1 { margin: 0 0 6px; font-size: 26px; }
-    .meta { color: var(--soft); font-size: 13px; margin-bottom: 24px; }
+    article { max-width: 740px; margin: 0 auto; background: rgba(255,255,255,0.90); border: 1px solid var(--rim); border-radius: 24px; padding: 32px 28px; box-shadow: 0 10px 28px rgba(0,0,0,0.05); }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    .meta { color: var(--soft); font-size: 13px; margin-bottom: 24px; line-height: 1.7; }
     h2 { font-size: 17px; margin: 24px 0 8px; }
     p, li { font-size: 15px; color: #27272a; }
+    strong { color: var(--ink); font-weight: 700; }
     ul { padding-left: 20px; }
     a { color: var(--ink); }
     footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--rim); font-size: 13px; color: var(--soft); }
@@ -21,33 +22,46 @@
 <body>
   <article>
     <h1>Pane 闹钟 隐私政策</h1>
-    <div class="meta">生效日期：2026 年 11 月 · 应用包名：cn.xmeverylucky.pane</div>
+    <div class="meta">
+      更新日期：2026 年 11 月 22 日 · 生效日期：2026 年 11 月 22 日<br>
+      应用名称：Pane 闹钟（包名：cn.xmeverylucky.pane）<br>
+      开发者 / 运营者：xmeverylucky（个人开发者） · 联系地址：中国湖北省武汉市 · 联系邮箱：support@xmeverylucky.cn
+    </div>
 
-    <p>感谢你使用「Pane 闹钟」（以下简称「本应用」）。我们高度重视你的个人信息与隐私保护，本应用遵循「最小必要、本地优先、不收集不上传」的原则设计。</p>
+    <p>感谢你使用「Pane 闹钟」（以下简称「本应用」）。我们深知个人信息对你的重要性，并严格遵守《中华人民共和国个人信息保护法》《中华人民共和国网络安全法》等相关法律法规。<strong>本应用遵循「最小必要、本地优先、不收集不上传」的原则设计。请你在开始使用前仔细阅读并充分理解本政策，尤其是以加粗字体标识的重要条款。</strong></p>
 
-    <h2>一、我们收集的信息</h2>
-    <p>本应用为纯离线本地工具，不申请互联网访问权限（INTERNET），不设立服务器与用户账号，不接入任何第三方广告、统计或推送 SDK，不会收集、上传、共享或出售你的任何个人身份信息、设备标识符（IMEI/OAID/MAC 等）、位置信息或通讯录。</p>
+    <h2>一、我们如何收集与使用个人信息</h2>
+    <p><strong>本应用为纯离线本地工具，不申请互联网访问权限（INTERNET），不设立服务器与用户账号，不接入任何第三方广告、统计、崩溃上报或推送 SDK。我们不会收集、上传、共享、转让、交易或公开披露你的任何个人身份信息、设备标识符（IMEI / OAID / IDFA / MAC / Android ID 等）、位置信息、通讯录、短信或通话记录。</strong></p>
 
-    <h2>二、本地存储的数据</h2>
-    <p>你在本应用中创建的闹钟规则、常驻与临时时区偏好、习惯打卡统计以及通过系统文件选择器主动导入的本地铃声副本，均仅保存在你的设备内部存储（含设备加密存储区域，以支持手机重启未解锁前的正常响铃）中。你可随时在应用内删除闹钟，卸载本应用将清除全部本地数据。</p>
+    <h2>二、本地存储的数据及保存期限</h2>
+    <p>你在本应用中创建的闹钟规则、常驻与临时时区偏好、习惯打卡统计以及通过系统文件选择器主动导入的本地铃声副本，<strong>均仅保存在你的设备本地存储空间</strong>（含设备加密存储区域，仅用于支持手机重启未解锁前的正常响铃）。<strong>你可随时在应用内删除单条闹钟或清除数据；卸载本应用将由系统彻底删除全部本地数据，我们不在任何外部服务器留存副本。</strong></p>
 
     <h2>三、系统权限与防拦截设置说明</h2>
+    <p>本应用仅在实现核心闹钟与提醒功能所必需的范围内调用以下系统能力，且均不会触发任何联网或数据上传：</p>
     <ul>
       <li><strong>通知与锁屏通知权限（POST_NOTIFICATIONS）</strong>：用于展示闹钟响铃、锁屏通知提醒、轻提醒横幅及关机错过的闹钟提醒。</li>
-      <li><strong>精确闹钟权限（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）</strong>：用于确保闹钟按设定分钟准确触发。</li>
+      <li><strong>精确闹钟权限（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）</strong>：用于调用系统 AlarmClock 接口，确保闹钟按设定分钟准确触发。</li>
       <li><strong>锁屏全屏与后台弹出界面（USE_FULL_SCREEN_INTENT 及厂商「锁屏显示 / 后台弹出界面」设置）</strong>：用于在锁屏或后台状态下自动弹出闹钟响铃与关闭界面，防止出现仅响铃不弹窗或无法唤醒屏幕的问题。</li>
-      <li><strong>前台服务与唤醒/振动权限（FOREGROUND_SERVICE_MEDIA_PLAYBACK / WAKE_LOCK / VIBRATE）</strong>：用于响铃期间持续播放铃声与振动，防止系统休眠中断。</li>
+      <li><strong>前台服务与唤醒 / 振动权限（FOREGROUND_SERVICE_MEDIA_PLAYBACK / WAKE_LOCK / VIBRATE）</strong>：仅在闹钟实际响铃期间运行，用于持续播放铃声与振动，防止系统休眠中断。</li>
       <li><strong>开机自启动与开机广播（RECEIVE_BOOT_COMPLETED 及厂商「自启动」设置）</strong>：用于设备重启后自动重新挂载已开启的闹钟并检测关机期间错过的提醒。</li>
-      <li><strong>允许后台运行 / 忽略电池优化（仅大陆渠道可选及厂商「后台高耗电 / 无限制」设置）</strong>：仅在你主动点击引导项时协助跳转系统设置，降低省电策略拦截闹钟触发的概率，非强制授权。</li>
-      <li><strong>本地音频选择</strong>：通过系统文档选择器（SAF）由你主动挑选单个音频文件并复制到应用私有目录，不申请读取整机存储权限。</li>
+      <li><strong>允许后台运行 / 忽略电池优化（仅中国大陆渠道可选）</strong>：仅在中国大陆渠道发行版本中按需声明 <code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> 权限（Google Play / 国际渠道版本不申请该权限），且<strong>仅在你主动点击引导项时协助跳转系统设置，非强制授权</strong>，用于降低厂商省电策略拦截闹钟的概率。</li>
+      <li><strong>本地音频选择（系统文档选择器 SAF）</strong>：仅当你主动选择自定义铃声时，通过系统文件选择器读取你选中的单个音频文件并复制到应用私有目录，<strong>不申请读取整机存储或相册/媒体库权限</strong>。</li>
     </ul>
-    <p>上述权限及系统设置均仅在本地用于保障闹钟准时弹出与响铃，不会触发任何联网或数据收集行为。</p>
 
-    <h2>四、你的权利</h2>
-    <p>你可以在应用内「关于与隐私」页面随时查阅本隐私政策或撤回同意；也可以在手机系统设置中随时管理或关闭上述权限。</p>
+    <h2>四、未成年人保护</h2>
+    <p>本应用不设账号系统，不向任何服务器收集、存储或分析个人信息。<strong>若你为未满 18 周岁的未成年人（特别是未满 14 周岁的儿童），请在监护人的陪同、指导和同意下阅读本政策并使用本应用。</strong>如监护人对本应用的隐私保护有任何疑问，可通过下方联系邮箱与我们联系，我们将在核实后及时协助处理。</p>
 
-    <h2>五、隐私政策更新与联系我们</h2>
-    <p>如本应用未来新增需要联网的功能或调整隐私政策，我们将在更新后重新向你提示并征得同意。如有任何问题或建议，请通过邮箱 <strong>support@xmeverylucky.cn</strong> 与开发者联系。</p>
+    <h2>五、你的权利与撤回同意后果</h2>
+    <ul>
+      <li>你可以在应用内「关于与隐私」页面随时查阅本隐私政策，也可以在手机系统设置中随时管理或关闭上述系统权限。</li>
+      <li><strong>撤回隐私政策同意：你可以随时在「关于与隐私」中撤回同意。撤回后，本应用将立即向系统注销已注册的全部闹钟与轻提醒排程（到点不再响铃或弹窗），清除当前轻提醒通知并停止正在进行的响铃，同时退出应用。</strong>本地保存的闹钟配置、时区偏好与打卡记录不会被自动删除，后续重新打开应用并再次同意后可自动恢复排程；如希望彻底清除全部本地数据，可在系统应用信息中清除存储空间或直接卸载本应用。</li>
+    </ul>
+
+    <h2>六、隐私政策更新</h2>
+    <p><strong>如本应用未来新增需要联网的功能或对本隐私政策作出实质性变更，我们将在新版本生效前通过应用内弹窗重新向你清晰提示并再次征得你的明示同意。</strong></p>
+
+    <h2>七、投诉、举报与联系我们</h2>
+    <p>如你对本隐私政策有任何疑问、意见、建议或投诉举报，请发送邮件至 <strong>support@xmeverylucky.cn</strong>，或邮寄信函至 <strong>中国湖北省武汉市（收件人：Pane 闹钟开发者 xmeverylucky）</strong>。<strong>我们将在收到后的 15 个工作日内受理并给予明确回复。</strong>如你对我们的回复不满意，或认为我们的个人信息处理行为损害了你的合法权益，你还可以向网信、电信、公安或市场监管等有关监管部门投诉或举报。</p>
 
     <footer><a href="./index.html">返回首页</a> · <a href="./terms.html">查看用户协议</a></footer>
   </article>

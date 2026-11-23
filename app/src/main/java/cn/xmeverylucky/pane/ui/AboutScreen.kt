@@ -241,7 +241,13 @@ fun AboutScreen(
         AlertDialog(
             onDismissRequest = { showRevokeConfirm = false },
             title = { Text(stringResource(R.string.about_revoke_dialog_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
-            text = { Text(stringResource(R.string.about_revoke_dialog_message), fontSize = 14.sp, lineHeight = 21.sp) },
+            text = {
+                Text(
+                    parseBoldAnnotatedString(stringResource(R.string.about_revoke_dialog_message)),
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showRevokeConfirm = false

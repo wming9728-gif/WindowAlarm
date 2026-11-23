@@ -17,6 +17,13 @@ object MissedAlarmNotifier {
 
     private const val NOTIFICATION_ID_BASE = 1000
 
+    fun cancel(context: Context, alarmId: Long) {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                .cancel(NOTIFICATION_ID_BASE + alarmId.toInt())
+        }
+    }
+
     fun notify(context: Context, alarm: Alarm, missedAt: Instant, zone: ZoneId) {
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),

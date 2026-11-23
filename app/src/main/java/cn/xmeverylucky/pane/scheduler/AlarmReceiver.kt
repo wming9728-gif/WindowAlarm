@@ -18,6 +18,11 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(EXTRA_ALARM_ID, -1)
         val app = App.of(context)
+        if (!app.settings.privacyAccepted.value) {
+            DiagLog.log("闹钟#$id 触发但隐私政策未同意，已注销并忽略")
+            app.scheduler.cancel(id)
+            return
+        }
         val alarm = app.store.get(id)
         DiagLog.log("闹钟#$id 触发：${if (alarm == null) "找不到这个闹钟" else if (alarm.enabled) "开始响铃" else "已关闭，忽略"}，${deviceState(context, app.scheduler.scheduledAt(id))}")
         if (alarm == null || !alarm.enabled) return

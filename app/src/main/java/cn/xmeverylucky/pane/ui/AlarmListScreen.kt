@@ -259,26 +259,33 @@ fun AlarmListScreen(
                 }
             }
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LiquidButton(
-                    onClick = onAdd,
-                    modifier = Modifier.height(54.dp),
+                    onClick = onOpenHabits,
+                    modifier = Modifier.weight(0.45f).height(54.dp),
                     backdrop = pageLayer,
-                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp),
                 ) {
-                    Icon(GlassIcons.Plus, contentDescription = null, Modifier.size(16.dp))
-                    Text("新建闹钟", fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Icon(
+                        GlassIcons.WaterDrop,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = Glass.WaterBlue,
+                    )
+                    Text("习惯打卡", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 LiquidButton(
-                    onClick = onOpenHabits,
-                    modifier = Modifier.height(54.dp),
+                    onClick = onAdd,
+                    modifier = Modifier.weight(0.55f).height(54.dp),
                     backdrop = pageLayer,
-                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    tint = Glass.Accent,
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                 ) {
-                    Icon(GlassIcons.CheckCircle, contentDescription = null, Modifier.size(17.dp))
-                    Text("习惯打卡", fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Icon(GlassIcons.Plus, contentDescription = null, Modifier.size(16.dp))
+                    Text("新建闹钟", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -568,8 +575,8 @@ private fun AlarmCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = if (alarm.enabled) 0.28f else 0.12f),
-        rim = if (alarm.enabled) 1f else 0.7f,
+        fill = Color.White.copy(alpha = if (alarm.enabled) 0.66f else 0.36f),
+        rim = if (alarm.enabled) 1f else 0.65f,
         onClick = onClick,
         onLongClick = { menu = true },
     ) {

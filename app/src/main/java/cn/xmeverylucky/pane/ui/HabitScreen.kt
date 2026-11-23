@@ -1,5 +1,17 @@
 package cn.xmeverylucky.pane.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,31 +34,45 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.domain.Alarm
+import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.HabitType
+import cn.xmeverylucky.pane.domain.ReminderStyle
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 private val HabitTopBarHeight = 60.dp
+private val PlusOneGreen = Color(0xFF28B446)
 
 @Composable
 fun HabitScreen(
@@ -86,6 +113,10 @@ fun HabitScreen(
                         counts = todayCounts,
                         onDelta = onHabitDelta,
                     )
+                    HabitHistoryCard(
+                        today = today,
+                        records = habitRecords,
+                    )
                     HabitReminderCard(
                         habitAlarms = habitAlarms,
                         hasWaterReminder = hasWaterReminder,
@@ -93,10 +124,6 @@ fun HabitScreen(
                         onQuickAdd = onQuickAddHabit,
                         onEditAlarm = onEditAlarm,
                         onToggleAlarm = onToggleAlarm,
-                    )
-                    HabitHistoryCard(
-                        today = today,
-                        records = habitRecords,
                     )
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
@@ -154,7 +181,7 @@ private fun HabitTodayCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.34f),
+        fill = Color.White.copy(alpha = 0.72f),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(
@@ -162,24 +189,28 @@ private fun HabitTodayCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("今日习惯打卡", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+            Text("今日习惯打卡", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
             Text(today.mdE(), fontSize = 12.sp, color = Glass.InkSoft)
         }
-        GlassDivider(Modifier.padding(top = 10.dp, bottom = 14.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            HabitCounterColumn(
-                title = "💧 喝水",
+            HabitCounterTile(
+                title = "喝水",
+                icon = GlassIcons.WaterDrop,
+                iconTint = Glass.WaterBlue,
                 count = counts.water,
                 unit = "次",
                 modifier = Modifier.weight(1f),
                 onMinus = { onDelta(HabitType.WATER, -1) },
                 onPlus = { onDelta(HabitType.WATER, 1) },
             )
-            HabitCounterColumn(
-                title = "🧍 起身活动",
+            HabitCounterTile(
+                title = "起身活动",
+                icon = GlassIcons.Stand,
+                iconTint = Glass.StandOrange,
                 count = counts.stand,
                 unit = "次",
                 modifier = Modifier.weight(1f),
@@ -191,39 +222,239 @@ private fun HabitTodayCard(
 }
 
 @Composable
-private fun HabitCounterColumn(
+private fun HabitCounterTile(
     title: String,
+    icon: ImageVector,
+    iconTint: Color,
     count: Int,
     unit: String,
     modifier: Modifier = Modifier,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, fontSize = 14.sp, color = Glass.InkSoft)
+    var prevCount by remember { mutableIntStateOf(count) }
+    var burstSeq by remember { mutableIntStateOf(0) }
+    val badgeAlpha = remember { Animatable(0f) }
+    val badgeOffsetY = remember { Animatable(0f) }
+
+    LaunchedEffect(count) {
+        if (count > prevCount) {
+            burstSeq += 1
+        }
+        prevCount = count
+    }
+
+    LaunchedEffect(burstSeq) {
+        if (burstSeq == 0) return@LaunchedEffect
+        badgeAlpha.snapTo(1f)
+        badgeOffsetY.snapTo(10f)
+        launch {
+            badgeOffsetY.animateTo(
+                targetValue = -10f,
+                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            )
+        }
+        badgeAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = 550, delayMillis = 320),
+        )
+    }
+
+    val tileShape = cardShape(20.dp)
+    Column(
+        modifier
+            .clip(tileShape)
+            .background(Color.White.copy(alpha = 0.62f))
+            .border(0.75.dp, Color.White.copy(alpha = 0.90f), tileShape)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = iconTint)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Glass.InkSoft)
+        }
         Row(verticalAlignment = Alignment.Bottom) {
+            AnimatedContent(
+                targetState = count,
+                transitionSpec = {
+                    if (targetState > initialState) {
+                        (slideInVertically { it / 2 } + fadeIn(tween(180)))
+                            .togetherWith(slideOutVertically { -it / 2 } + fadeOut(tween(140)))
+                    } else {
+                        (slideInVertically { -it / 2 } + fadeIn(tween(180)))
+                            .togetherWith(slideOutVertically { it / 2 } + fadeOut(tween(140)))
+                    }
+                },
+                label = "habitCount",
+                modifier = Modifier.alignByBaseline(),
+            ) { value ->
+                Text(
+                    "$value",
+                    style = clockStyle(42.sp, FontWeight.SemiBold),
+                    color = Glass.Ink,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             Text(
-                "$count",
-                style = clockStyle(40.sp, FontWeight.Medium),
-                color = Glass.Ink,
+                unit,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.InkSoft,
                 modifier = Modifier.alignByBaseline(),
             )
-            Spacer(Modifier.width(4.dp))
-            Text(unit, fontSize = 13.sp, color = Glass.InkSoft, modifier = Modifier.alignByBaseline())
+            if (badgeAlpha.value > 0.01f) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "+1",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PlusOneGreen,
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .offset { IntOffset(0, badgeOffsetY.value.dp.roundToPx()) }
+                        .alpha(badgeAlpha.value),
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (count > 0) {
                 LiquidButton(
                     onClick = onMinus,
-                    modifier = Modifier.height(34.dp),
+                    modifier = Modifier.height(32.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
-                ) { Text("-1", fontSize = 13.sp, color = Glass.InkSoft) }
+                ) { Text("-1", fontSize = 12.sp, color = Glass.InkSoft) }
             }
             LiquidButton(
                 onClick = onPlus,
-                modifier = Modifier.height(34.dp),
+                modifier = Modifier.height(32.dp),
+                tint = Glass.Accent,
                 contentPadding = PaddingValues(horizontal = 14.dp),
-            ) { Text("+1", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Glass.Accent) }
+            ) { Text("+1 打卡", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun HabitHistoryCard(
+    today: LocalDate,
+    records: Map<LocalDate, HabitStore.DailyCounts>,
+) {
+    // 按时间正序排列：左起 6 天前 -> 右侧今天，与宣传片柱状图完全一致
+    val days = remember(today) { (6L downTo 0L).map { today.minusDays(it) } }
+    val totalWater = remember(days, records) { days.sumOf { records[it]?.water ?: 0 } }
+    val totalStand = remember(days, records) { days.sumOf { records[it]?.stand ?: 0 } }
+    val maxDayTotal = remember(days, records) {
+        days.maxOfOrNull { d ->
+            val c = records[d] ?: HabitStore.DailyCounts()
+            c.water + c.stand
+        }?.coerceAtLeast(6) ?: 6
+    }
+
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        shape = cardShape(26.dp),
+        fill = Color.White.copy(alpha = 0.70f),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("最近 7 天记录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    GlassIcons.WaterDrop,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = Glass.WaterBlue,
+                )
+                Text(
+                    "$totalWater 次",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Glass.WaterBlue,
+                )
+                Text("·", fontSize = 12.sp, color = Glass.InkSoft)
+                Icon(
+                    GlassIcons.Stand,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = Glass.StandOrange,
+                )
+                Text(
+                    "$totalStand 次",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Glass.Ink,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            days.forEach { date ->
+                val counts = records[date] ?: HabitStore.DailyCounts()
+                val dayTotal = counts.water + counts.stand
+                val isToday = date == today
+                val fraction = (dayTotal.toFloat() / maxDayTotal.toFloat()).coerceIn(0f, 1f)
+                val targetHeight = (16f + fraction * 72f).dp
+                val barHeight by animateDpAsState(
+                    targetValue = targetHeight,
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    label = "barHeight",
+                )
+                val barColor = when {
+                    isToday -> Glass.Accent
+                    dayTotal > 0 -> Color(0xFFBFC4CE)
+                    else -> Color(0xFFDCE1E9)
+                }
+                val dayLabel = when (date) {
+                    today -> "今天"
+                    today.minusDays(1) -> "昨天"
+                    else -> date.dayOfWeek.shortCn()
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "$dayLabel 喝水 ${counts.water} 次，起身活动 ${counts.stand} 次"
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier.height(88.dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(barHeight)
+                                .clip(PillShape)
+                                .background(barColor),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = dayLabel,
+                        fontSize = 12.sp,
+                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isToday) Glass.Ink else Glass.InkSoft,
+                    )
+                }
+            }
         }
     }
 }
@@ -240,30 +471,57 @@ private fun HabitReminderCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.28f),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        fill = Color.White.copy(alpha = 0.70f),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        Text("习惯轻提醒", fontSize = 13.sp, color = Glass.InkSoft)
-        if (habitAlarms.isNotEmpty()) {
-            GlassDivider(Modifier.padding(top = 8.dp, bottom = 6.dp))
+        if (habitAlarms.isEmpty()) {
+            Text("习惯轻提醒", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "开启后在工作时段通过顶部横幅温柔提醒，通知栏顺手点 +1 即可记录",
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
+        } else {
             habitAlarms.forEachIndexed { index, alarm ->
-                if (index > 0) GlassDivider(Modifier.padding(vertical = 4.dp))
+                if (index > 0) GlassDivider(Modifier.padding(vertical = 10.dp))
+                val isWater = alarm.habitType == HabitType.WATER
                 val main = if (alarm.enabled) Glass.Ink else Glass.InkMuted
                 val soft = if (alarm.enabled) Glass.InkSoft else Glass.InkMuted
-                val title = alarm.label.ifBlank {
-                    if (alarm.habitType == HabitType.WATER) "喝水提醒" else "起身活动"
+                val defaultTitle = if (isWater) "喝水轻提醒" else "起身轻提醒"
+                val title = when {
+                    alarm.label.isBlank() -> defaultTitle
+                    alarm.label == "喝水提醒" && alarm.reminderStyle == ReminderStyle.GENTLE -> "喝水轻提醒"
+                    alarm.label == "起身活动" && alarm.reminderStyle == ReminderStyle.GENTLE -> "起身轻提醒"
+                    else -> alarm.label
                 }
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable { onEditAlarm(alarm) }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (isWater) Glass.WaterTint else Glass.StandTint),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isWater) GlassIcons.WaterDrop else GlassIcons.Stand,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isWater) Glass.WaterBlue else Glass.StandOrange,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = main)
+                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = main)
                         Text(
-                            "${describeWindow(alarm)} · ${if (alarm.enabled) describeDays(alarm) else "已关闭"}",
+                            describeHabitReminderMeta(alarm),
                             Modifier.padding(top = 2.dp),
                             fontSize = 12.sp,
                             color = soft,
@@ -279,87 +537,54 @@ private fun HabitReminderCard(
             }
         }
         if (!hasWaterReminder || !hasStandReminder) {
-            GlassDivider(Modifier.padding(top = 8.dp, bottom = 10.dp))
+            GlassDivider(Modifier.padding(top = 12.dp, bottom = 10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!hasWaterReminder) {
                     LiquidButton(
                         onClick = { onQuickAdd(HabitType.WATER) },
                         modifier = Modifier.height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) { Text("+ 喝水轻提醒", fontSize = 12.sp, color = Glass.Ink) }
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                    ) {
+                        Icon(
+                            GlassIcons.WaterDrop,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = Glass.WaterBlue,
+                        )
+                        Text("添加喝水轻提醒", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                    }
                 }
                 if (!hasStandReminder) {
                     LiquidButton(
                         onClick = { onQuickAdd(HabitType.STAND) },
                         modifier = Modifier.height(34.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) { Text("+ 起身轻提醒", fontSize = 12.sp, color = Glass.Ink) }
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                    ) {
+                        Icon(
+                            GlassIcons.Stand,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = Glass.StandOrange,
+                        )
+                        Text("添加起身轻提醒", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun HabitHistoryCard(
-    today: LocalDate,
-    records: Map<LocalDate, HabitStore.DailyCounts>,
-) {
-    val days = remember(today) { (0L..6L).map { today.minusDays(it) } }
-    val totalWater = remember(days, records) { days.sumOf { records[it]?.water ?: 0 } }
-    val totalStand = remember(days, records) { days.sumOf { records[it]?.stand ?: 0 } }
-
-    GlassCard(
-        Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.28f),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("最近 7 天", fontSize = 13.sp, color = Glass.InkSoft)
-            Text(
-                "💧 $totalWater 次 · 🧍 $totalStand 次",
-                fontSize = 12.sp,
-                color = Glass.InkSoft,
-            )
-        }
-        GlassDivider(Modifier.padding(top = 8.dp, bottom = 6.dp))
-        days.forEachIndexed { index, date ->
-            if (index > 0) GlassDivider(Modifier.padding(vertical = 2.dp))
-            val counts = records[date] ?: HabitStore.DailyCounts()
-            val label = when (date) {
-                today -> "今天 · ${date.mdE()}"
-                today.minusDays(1) -> "昨天 · ${date.mdE()}"
-                else -> date.mdE()
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    fontWeight = if (date == today) FontWeight.Medium else FontWeight.Normal,
-                    color = if (date == today) Glass.Ink else Glass.InkSoft,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "💧 ${counts.water}",
-                        fontSize = 13.sp,
-                        color = if (counts.water > 0) Glass.Ink else Glass.InkMuted,
-                    )
-                    Text(
-                        "🧍 ${counts.stand}",
-                        fontSize = 13.sp,
-                        color = if (counts.stand > 0) Glass.Ink else Glass.InkMuted,
-                    )
-                }
-            }
-        }
+private fun describeHabitReminderMeta(alarm: Alarm): String {
+    val end = alarm.windowEnd
+    val windowPart = when {
+        alarm.mode == AlarmMode.FIXED || end == null -> "${alarm.windowStart.hm()} 准时"
+        alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> "${alarm.windowStart.hm()}–${end.hm()} · 每 ${alarm.intervalMinutes} 分钟"
+        else -> "${alarm.windowStart.hm()}–${end.hm()} · 随机一次"
     }
+    val tail = when {
+        !alarm.enabled -> "已关闭"
+        alarm.reminderStyle == ReminderStyle.GENTLE -> "仅横幅"
+        else -> describeDays(alarm)
+    }
+    return "$windowPart · $tail"
 }

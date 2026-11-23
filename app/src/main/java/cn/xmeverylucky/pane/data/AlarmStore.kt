@@ -73,6 +73,7 @@ private fun Alarm.toJson() = JSONObject().apply {
     put("intervalMinutes", intervalMinutes)
     put("weekdays", weekdays)
     putOpt("oneShotDate", oneShotDate?.toString())
+    put("oneShotDateExplicit", oneShotDateExplicit)
     put("skipDates", JSONArray(skipDates.sorted().map { it.toString() }))
     putOpt("ringtoneUri", ringtoneUri)
     put("vibrate", vibrate)
@@ -96,8 +97,9 @@ private fun JSONObject.toAlarm(): Alarm {
         intervalMinutes = optInt("intervalMinutes", 5),
         weekdays = optInt("weekdays"),
         oneShotDate = optStringOrNull("oneShotDate")?.let(LocalDate::parse),
+        oneShotDateExplicit = optBoolean("oneShotDateExplicit", false),
         skipDates = if (skip == null) emptySet() else (0 until skip.length()).map { LocalDate.parse(skip.getString(it)) }.toSet(),
-        ringtoneUri = optStringOrNull("ringtoneUri"),
+        ringtoneUri = optStringOrNull("ringtoneUri")?.takeUnless { it.startsWith("android.resource://") },
         vibrate = optBoolean("vibrate", true),
         snoozeMinutes = optInt("snoozeMinutes", 5),
         dismissedUntil = if (has("dismissedUntil")) getLong("dismissedUntil") else null,

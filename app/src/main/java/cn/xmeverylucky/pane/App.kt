@@ -41,7 +41,7 @@ class App : Application() {
         scheduler = AlarmScheduler(this, store, settings, storage.getSharedPreferences(SCHEDULER_PREFS, MODE_PRIVATE))
         createChannels()
         ZoneStatusNotifier.clearLegacy(this)
-        if (settings.privacyAccepted.value || store.alarms.value.isNotEmpty()) {
+        if (settings.privacyAccepted.value) {
             scheduler.rescheduleAll("进程启动")
         }
     }

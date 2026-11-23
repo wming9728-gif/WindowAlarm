@@ -17,6 +17,10 @@ class HabitActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1)
         val app = App.of(context)
+        if (!app.settings.privacyAccepted.value) {
+            GentleReminderNotifier.cancel(context, alarmId)
+            return
+        }
         when (intent.action) {
             ACTION_CHECK_IN -> {
                 val typeName = intent.getStringExtra(EXTRA_HABIT_TYPE)

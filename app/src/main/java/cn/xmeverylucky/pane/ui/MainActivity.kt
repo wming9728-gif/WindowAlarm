@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             GlassTheme {
                 val privacyAccepted by app.settings.privacyAccepted.collectAsState()
+                val revokedAlarmsNotice by app.settings.revokedAlarmsNotice.collectAsState()
                 val onboardingCompleted by app.settings.onboardingCompleted.collectAsState()
                 val reliabilityGuideDismissed by app.settings.reliabilityGuideDismissed.collectAsState()
                 val alarms by app.store.alarms.collectAsState()
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
                 var zoneDialog by rememberSaveable { mutableStateOf<ZoneDialog?>(null) }
                 var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                 var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
+                var showRevokedNoticeDialog by rememberSaveable { mutableStateOf(false) }
 
                 val issues = permissionIssues.value
                 val reliabilityPermissions = ReliabilityPermissionState(
@@ -99,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     !privacyAccepted -> {
                         PrivacyConsentScreen(
+                            showRevokedAlarmsNotice = revokedAlarmsNotice,
                             onAgree = {
                                 app.settings.acceptPrivacy()
                                 app.scheduler.rescheduleAll("同意隐私政策")
@@ -190,8 +193,11 @@ class MainActivity : ComponentActivity() {
                             onOpenReliabilityGuide = { showReliabilityGuide = true },
                             onOpenOnboarding = { replayOnboarding = true },
                             onRevokePrivacy = {
+                                RingService.ringing.value?.let { stopIfRinging(it.alarmId) }
+                                app.scheduler.cancelAll("撤回隐私政策同意")
                                 app.settings.revokePrivacy()
-                                finishAffinity()
+                                showAboutPage = false
+                                showRevokedNoticeDialog = true
                             },
                         )
                     }
@@ -285,6 +291,34 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (BuildConfig.DEBUG && showDiagnostics) DiagnosticsDialog(onDismiss = { showDiagnostics = false })
+
+                if (showRevokedNoticeDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showRevokedNoticeDialog = false },
+                        title = {
+                            Text(
+                                stringResource(R.string.about_revoked_notice_title),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                        text = {
+                            Text(
+                                parseBoldAnnotatedString(stringResource(R.string.about_revoked_notice_message)),
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRevokedNoticeDialog = false
+                                finishAffinity()
+                            }) {
+                                Text(stringResource(R.string.about_revoked_notice_confirm))
+                            }
+                        },
+                    )
+                }
 
                 if (showNotificationRationale) {
                     AlertDialog(
@@ -428,21 +462,8 @@ class MainActivity : ComponentActivity() {
             .onFailure { OemPermissionNavigator.openAppDetails(this) }
     }
 
-    private fun prepareForSave(alarm: Alarm): Alarm {
-        val now = Instant.now()
-        val zone = App.of(this).settings.alarmZone()
-        var a = alarm.copy(snoozeAt = null, dismissedUntil = null)
-        if (!a.isRepeating && a.enabled) {
-            val stale = a.oneShotDate == null ||
-                NextTriggerCalculator.next(a, now, zone) == null
-            if (stale) {
-                a = a.copy(
-                    oneShotDate = NextTriggerCalculator.firstOneShotDate(a, now, zone),
-                )
-            }
-        }
-        return a
-    }
+    private fun prepareForSave(alarm: Alarm): Alarm =
+        NextTriggerCalculator.resolveForSave(alarm, Instant.now(), App.of(this).settings.alarmZone())
 }
 
 private fun habitTemplate(type: HabitType): Alarm = when (type) {
@@ -450,7 +471,7 @@ private fun habitTemplate(type: HabitType): Alarm = when (type) {
         label = "喝水提醒",
         mode = AlarmMode.REPEAT_IN_WINDOW,
         windowStart = LocalTime.of(9, 30),
-        windowEnd = LocalTime.of(21, 30),
+        windowEnd = LocalTime.of(18, 30),
         intervalMinutes = 60,
         weekdays = Alarm.EVERYDAY,
         vibrate = true,
@@ -462,7 +483,7 @@ private fun habitTemplate(type: HabitType): Alarm = when (type) {
         label = "起身活动",
         mode = AlarmMode.REPEAT_IN_WINDOW,
         windowStart = LocalTime.of(9, 30),
-        windowEnd = LocalTime.of(21, 30),
+        windowEnd = LocalTime.of(18, 30),
         intervalMinutes = 60,
         weekdays = Alarm.EVERYDAY,
         vibrate = true,

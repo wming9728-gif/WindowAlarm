@@ -126,7 +126,7 @@ object GentleReminderNotifier {
             pendingResult?.finish()
             return
         }
-        val uri = alarm.ringtoneUri?.let(Uri::parse)
+        val uri = alarm.ringtoneUri?.takeUnless { it.startsWith("android.resource://") }?.let(Uri::parse)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         if (uri == null) {

@@ -89,21 +89,25 @@ import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 
 object Glass {
-    val BaseTop = Color(0xFFFAFAFC)
-    val BaseBottom = Color(0xFFEBEDF1)
+    val BaseTop = Color(0xFFF6F8FC)
+    val BaseBottom = Color(0xFFE8EEF5)
     val Ink = Color(0xFF18181B)
     val InkSoft = Color(0xFF52525B)
-    val InkMuted = Color(0xFF71717A)
+    val InkMuted = Color(0xFF8E8E98)
     val Accent = Color(0xFF18181B)
+    val WaterBlue = Color(0xFF2B8EFF)
+    val WaterTint = Color(0xFFE6F2FF)
+    val StandOrange = Color(0xFFF97316)
+    val StandTint = Color(0xFFFFF1E6)
     val SwitchOn = Color(0xFF34C759)
-    val SwitchOff = Color(0xFFC4C8CF)
+    val SwitchOff = Color(0xFFC8CCD4)
     val Danger = Color(0xFFB3261E)
-    val Fill = Color.White.copy(alpha = 0.28f)
-    val Shadow = Color.Black.copy(alpha = 0.10f)
-    val Rim = Color.Black.copy(alpha = 0.14f)
-    val Divider = Color.Black.copy(alpha = 0.09f)
-    val Chip = Color.White.copy(alpha = 0.62f)
-    val Track = Color.Black.copy(alpha = 0.14f)
+    val Fill = Color.White.copy(alpha = 0.66f)
+    val Shadow = Color(0xFF0F172A).copy(alpha = 0.08f)
+    val Rim = Color(0xFF0F172A).copy(alpha = 0.07f)
+    val Divider = Color(0xFF0F172A).copy(alpha = 0.07f)
+    val Chip = Color.White.copy(alpha = 0.76f)
+    val Track = Color(0xFF0F172A).copy(alpha = 0.12f)
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -179,16 +183,16 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 class Glow(val color: Color, val alpha: Float, val x: Float, val y: Float, val radius: Dp, val blur: Dp)
 
 val ListGlows = listOf(
-    Glow(Color(0xFFD4D6DC), 0.70f, x = 0.12f, y = 0.10f, radius = 170.dp, blur = 70.dp),
-    Glow(Color(0xFFE2E4E9), 0.85f, x = 0.92f, y = 0.45f, radius = 160.dp, blur = 70.dp),
-    Glow(Color(0xFFC8CBD3), 0.55f, x = 0.22f, y = 0.92f, radius = 170.dp, blur = 80.dp),
+    Glow(Color(0xFFD9E4F4), 0.72f, x = 0.14f, y = 0.10f, radius = 190.dp, blur = 80.dp),
+    Glow(Color(0xFFE8EEF7), 0.88f, x = 0.90f, y = 0.44f, radius = 175.dp, blur = 75.dp),
+    Glow(Color(0xFFD2DFEF), 0.60f, x = 0.20f, y = 0.90f, radius = 185.dp, blur = 85.dp),
 )
 
 val EditGlows = listOf(
-    Glow(Color(0xFFD4D6DC), 0.70f, x = 0.88f, y = 0.08f, radius = 180.dp, blur = 70.dp),
-    Glow(Color(0xFFE2E4E9), 0.85f, x = 0.06f, y = 0.42f, radius = 160.dp, blur = 70.dp),
-    Glow(Color(0xFFD4D6DC), 0.60f, x = 0.92f, y = 0.76f, radius = 170.dp, blur = 80.dp),
-    Glow(Color(0xFFC8CBD3), 0.50f, x = 0.16f, y = 1.00f, radius = 160.dp, blur = 80.dp),
+    Glow(Color(0xFFD9E4F4), 0.72f, x = 0.88f, y = 0.08f, radius = 190.dp, blur = 80.dp),
+    Glow(Color(0xFFE8EEF7), 0.88f, x = 0.08f, y = 0.42f, radius = 175.dp, blur = 75.dp),
+    Glow(Color(0xFFD9E4F4), 0.62f, x = 0.90f, y = 0.76f, radius = 180.dp, blur = 85.dp),
+    Glow(Color(0xFFD2DFEF), 0.55f, x = 0.16f, y = 0.98f, radius = 170.dp, blur = 85.dp),
 )
 
 private val GLOW_EDGE = listOf(-2f to 0.98f, -1f to 0.84f, 0f to 0.5f, 1f to 0.16f, 2f to 0.02f, 2.5f to 0f)
@@ -247,15 +251,17 @@ fun cardShape(radius: Dp = 28.dp) = RoundedRectangle(radius)
 val PillShape = Capsule(RoundedCornerStyle.Circular)
 
 private fun DrawScope.drawGlassSurface(fill: Color) {
+    val topAlpha = (fill.alpha * 1.28f).coerceAtMost(0.92f)
+    val bottomAlpha = (fill.alpha * 0.92f).coerceAtMost(0.82f)
     drawRect(
         Brush.verticalGradient(
-            listOf(fill.copy(alpha = (fill.alpha * 1.5f).coerceAtMost(1f)), fill.copy(alpha = fill.alpha * 0.8f)),
+            listOf(fill.copy(alpha = topAlpha), fill.copy(alpha = bottomAlpha)),
         ),
     )
     drawRect(
         Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.2f),
-            0.4f to Color.Transparent,
+            0f to Color.White.copy(alpha = 0.45f),
+            0.48f to Color.Transparent,
             start = Offset.Zero,
             end = Offset(size.width, size.height),
         ),
@@ -282,14 +288,14 @@ fun GlassCard(
                 shape = { shape },
                 effects = {
                     vibrancy()
-                    blur(3.dp.toPx())
+                    blur(6.dp.toPx())
                     lens(minOf(14.dp, shape.cornerRadius * 0.6f).toPx(), 32.dp.toPx())
                 },
-                highlight = { Highlight(width = 1.dp, alpha = rim) },
-                shadow = { Shadow(radius = 14.dp, color = Glass.Shadow) },
+                highlight = { Highlight(width = 1.2.dp, alpha = rim) },
+                shadow = { Shadow(radius = 20.dp, color = Glass.Shadow) },
                 onDrawSurface = { drawGlassSurface(fill) },
             )
-            .border(0.8.dp, Glass.Rim.copy(alpha = (Glass.Rim.alpha * rim).coerceAtLeast(0.08f)), shape)
+            .border(0.75.dp, Color.White.copy(alpha = (0.82f * rim).coerceIn(0.2f, 0.9f)), shape)
             .clip(shape)
             .then(
                 when {
@@ -316,7 +322,7 @@ fun LiquidButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 1.06f else 1f, label = "press")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
     Row(
         modifier
             .drawBackdrop(
@@ -324,24 +330,40 @@ fun LiquidButton(
                 shape = { PillShape },
                 effects = {
                     vibrancy()
-                    blur(2.dp.toPx())
+                    blur(4.dp.toPx())
                     lens(minOf(12.dp.toPx(), size.minDimension / 2f), minOf(24.dp.toPx(), size.minDimension))
                 },
                 layerBlock = {
                     scaleX = scale
                     scaleY = scale
                 },
-                shadow = { Shadow(radius = 10.dp, color = (tint ?: Glass.Ink).copy(alpha = 0.16f)) },
+                highlight = { Highlight(width = 1.dp, alpha = if (tint != null) 0.35f else 0.95f) },
+                shadow = {
+                    Shadow(
+                        radius = if (tint != null) 14.dp else 12.dp,
+                        color = (tint ?: Color(0xFF0F172A)).copy(alpha = if (tint != null) 0.22f else 0.08f),
+                    )
+                },
                 onDrawSurface = {
                     if (tint != null) {
-                        drawRect(tint, blendMode = BlendMode.Hue)
-                        drawRect(tint.copy(alpha = 0.72f))
+                        drawRect(tint.copy(alpha = 0.94f))
+                        drawRect(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                            ),
+                        )
                     } else {
-                        drawRect(Color.White.copy(alpha = 0.42f))
+                        drawRect(Color.White.copy(alpha = 0.80f))
                     }
                 },
             )
-            .then(if (tint == null) Modifier.border(0.8.dp, Glass.Rim, PillShape) else Modifier)
+            .then(
+                if (tint == null) {
+                    Modifier.border(0.75.dp, Color.White.copy(alpha = 0.88f), PillShape)
+                } else {
+                    Modifier.border(0.6.dp, Color.White.copy(alpha = 0.16f), PillShape)
+                },
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -479,7 +501,24 @@ object GlassIcons {
         "Info",
         "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 16v-4M12 8h.01",
     )
+    val WaterDrop = fillIcon(
+        "WaterDrop",
+        "M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z",
+    )
+    val Stand = strokeIcon(
+        "Stand",
+        "M12 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM7 21l3-7 2 2 2-2 3 7M8 10l4-2 4 2M12 8v6",
+        width = 2.1f,
+    )
 }
+
+private fun fillIcon(name: String, path: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes(path),
+            fill = SolidColor(Color.Black),
+        )
+        .build()
 
 private fun strokeIcon(name: String, path: String, width: Float = 2f): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)

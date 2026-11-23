@@ -32,6 +32,7 @@ data class Alarm(
     val intervalMinutes: Int = 5,
     val weekdays: Int = 0,
     val oneShotDate: LocalDate? = null,
+    val oneShotDateExplicit: Boolean = false,
     val skipDates: Set<LocalDate> = emptySet(),
     val ringtoneUri: String? = null,
     val vibrate: Boolean = true,

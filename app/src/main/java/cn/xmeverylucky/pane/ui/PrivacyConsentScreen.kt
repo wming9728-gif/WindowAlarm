@@ -43,8 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,10 +64,37 @@ enum class LegalDoc {
     LICENSES,
 }
 
+internal fun parseBoldAnnotatedString(
+    text: String,
+    boldColor: Color = Glass.Ink,
+): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    while (cursor < text.length) {
+        val start = text.indexOf("**", cursor)
+        if (start < 0) {
+            append(text.substring(cursor))
+            break
+        }
+        val end = text.indexOf("**", start + 2)
+        if (end < 0) {
+            append(text.substring(cursor))
+            break
+        }
+        if (start > cursor) {
+            append(text.substring(cursor, start))
+        }
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = boldColor)) {
+            append(text.substring(start + 2, end))
+        }
+        cursor = end + 2
+    }
+}
+
 @Composable
 fun PrivacyConsentScreen(
     onAgree: () -> Unit,
     onDisagree: () -> Unit,
+    showRevokedAlarmsNotice: Boolean = false,
 ) {
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
     val backgroundLayer = rememberLayerBackdrop()
@@ -118,6 +150,40 @@ fun PrivacyConsentScreen(
                         )
                     }
 
+                    if (showRevokedAlarmsNotice) {
+                        GlassCard(
+                            Modifier.fillMaxWidth(),
+                            shape = cardShape(22.dp),
+                            fill = Glass.Danger.copy(alpha = 0.09f),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    GlassIcons.Info,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Glass.Danger,
+                                )
+                                Text(
+                                    stringResource(R.string.privacy_revoked_banner_title),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Glass.Danger,
+                                )
+                            }
+                            Text(
+                                parseBoldAnnotatedString(stringResource(R.string.privacy_revoked_banner_desc)),
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                color = Glass.Ink,
+                            )
+                        }
+                    }
+
                     GlassCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(26.dp),
@@ -135,6 +201,7 @@ fun PrivacyConsentScreen(
                         PrivacyBullet("1", stringResource(R.string.privacy_summary_point_1))
                         PrivacyBullet("2", stringResource(R.string.privacy_summary_point_2))
                         PrivacyBullet("3", stringResource(R.string.privacy_summary_point_3))
+                        PrivacyBullet("4", stringResource(R.string.privacy_summary_point_4))
                     }
 
                     GlassCard(
@@ -238,7 +305,7 @@ private fun PrivacyBullet(index: String, text: String) {
             Text(index, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
         }
         Text(
-            text,
+            parseBoldAnnotatedString(text),
             modifier = Modifier.weight(1f),
             fontSize = 13.sp,
             lineHeight = 20.sp,
@@ -278,11 +345,27 @@ fun LegalDocumentDialog(
         text = {
             Column(
                 Modifier
-                    .heightIn(max = 440.dp)
+                    .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(body, fontSize = 13.sp, lineHeight = 21.sp, color = Glass.Ink)
+                Text(
+                    parseBoldAnnotatedString(body),
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                    color = Glass.Ink,
+                )
+                if (doc == LegalDoc.LICENSES) {
+                    GlassDivider()
+                    ExpandableLicenseSection(
+                        title = stringResource(R.string.license_fulltext_ofl_title),
+                        assetPath = "licenses/OFL-1.1.txt",
+                    )
+                    ExpandableLicenseSection(
+                        title = stringResource(R.string.license_fulltext_apache_title),
+                        assetPath = "licenses/APACHE-2.0.txt",
+                    )
+                }
             }
         },
         confirmButton = {
@@ -313,6 +396,66 @@ fun LegalDocumentDialog(
     )
 }
 
+@Composable
+private fun ExpandableLicenseSection(
+    title: String,
+    assetPath: String,
+) {
+    val context = LocalContext.current
+    var expanded by remember(assetPath) { mutableStateOf(false) }
+    val fullText = remember(expanded, assetPath) {
+        if (!expanded) {
+            ""
+        } else {
+            runCatching {
+                context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrDefault("无法加载许可全文（$assetPath）")
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(cardShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.04f))
+            .border(0.7.dp, Glass.Rim, cardShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.Ink,
+            )
+            Text(
+                stringResource(if (expanded) R.string.license_collapse else R.string.license_expand),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.Accent,
+            )
+        }
+        if (expanded) {
+            GlassDivider()
+            Text(
+                fullText,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                fontFamily = FontFamily.Monospace,
+                color = Glass.InkSoft,
+            )
+        }
+    }
+}
+
 internal fun openUrlSafely(context: Context, url: String) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -325,6 +468,6 @@ internal fun openUrlSafely(context: Context, url: String) {
 @Composable
 fun PrivacyConsentScreenPreview() {
     GlassTheme {
-        PrivacyConsentScreen(onAgree = {}, onDisagree = {})
+        PrivacyConsentScreen(onAgree = {}, onDisagree = {}, showRevokedAlarmsNotice = true)
     }
 }

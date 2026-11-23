@@ -7,8 +7,6 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,10 +56,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -98,7 +95,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.xmeverylucky.pane.data.BuiltinRingtones
 import cn.xmeverylucky.pane.data.RingtoneFiles
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
@@ -106,7 +102,6 @@ import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.ring.GentleReminderNotifier
-import cn.xmeverylucky.pane.ring.startCrescendo
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -137,7 +132,6 @@ fun AlarmEditScreen(
     var timeDialog by remember { mutableStateOf<TimeField?>(null) }
     var dateDialog by remember { mutableStateOf<DateField?>(null) }
     var zoneDialog by remember { mutableStateOf(false) }
-    var builtinDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -191,7 +185,6 @@ fun AlarmEditScreen(
                         importing = importing,
                         onChange = { draft = it },
                         onPickZone = { zoneDialog = true },
-                        onPickBuiltin = { builtinDialog = true },
                         onPickSystem = {
                             val existingUri = draft.ringtoneUri?.let(Uri::parse)?.takeIf { it.scheme == "content" }
                             runCatching {
@@ -253,17 +246,6 @@ fun AlarmEditScreen(
         )
     }
 
-    if (builtinDialog) {
-        BuiltinRingtoneDialog(
-            selectedUri = draft.ringtoneUri,
-            onDismiss = { builtinDialog = false },
-            onSelect = { uri ->
-                draft = draft.copy(ringtoneUri = uri)
-                builtinDialog = false
-            },
-        )
-    }
-
     timeDialog?.let { field ->
         val current = if (field == TimeField.START) draft.windowStart else (draft.windowEnd ?: draft.windowStart)
         TimeDialog(
@@ -280,8 +262,9 @@ fun AlarmEditScreen(
     }
 
     dateDialog?.let { field ->
+        val initialDate = draft.oneShotDate?.takeIf { draft.oneShotDateExplicit } ?: LocalDate.now(alarmZone)
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = (draft.oneShotDate ?: LocalDate.now()).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            initialSelectedDateMillis = initialDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { dateDialog = null },
@@ -289,8 +272,11 @@ fun AlarmEditScreen(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         val date = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        draft = if (field == DateField.SKIP) draft.copy(skipDates = draft.skipDates + date)
-                        else draft.copy(oneShotDate = date)
+                        draft = if (field == DateField.SKIP) {
+                            draft.copy(skipDates = draft.skipDates + date)
+                        } else {
+                            draft.copy(oneShotDate = date, oneShotDateExplicit = true)
+                        }
                     }
                     dateDialog = null
                 }) { Text("确定") }
@@ -555,7 +541,14 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             DayOfWeek.entries.forEach { day ->
                 DayCircle(day, draft.repeatsOn(day)) {
-                    onChange(draft.copy(weekdays = draft.weekdays xor Alarm.dayBit(day)))
+                    val nextWeekdays = draft.weekdays xor Alarm.dayBit(day)
+                    onChange(
+                        if (nextWeekdays == 0) {
+                            draft.copy(weekdays = 0, oneShotDate = null, oneShotDateExplicit = false)
+                        } else {
+                            draft.copy(weekdays = nextWeekdays)
+                        },
+                    )
                 }
             }
         }
@@ -577,7 +570,8 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("只响一次", fontSize = 12.sp, color = Glass.InkSoft)
                 Text(
-                    draft.oneShotDate?.let { "只在 $it 响 · 点击更改" } ?: "最近的那天 · 点击指定日期",
+                    draft.oneShotDate?.takeIf { draft.oneShotDateExplicit }?.let { "只在 $it 响 · 点击更改" }
+                        ?: "最近的那天 · 点击指定日期",
                     Modifier
                         .clip(PillShape)
                         .background(Glass.Chip)
@@ -660,7 +654,6 @@ private fun SettingsCard(
     importing: Boolean,
     onChange: (Alarm) -> Unit,
     onPickZone: () -> Unit,
-    onPickBuiltin: () -> Unit,
     onPickSystem: () -> Unit,
     onPickMusic: () -> Unit,
 ) {
@@ -746,11 +739,11 @@ private fun SettingsCard(
         HorizontalDivider(color = Glass.Divider)
 
         val ringtoneTitle = remember(draft.ringtoneUri, draft.reminderStyle) {
-            when (val uri = draft.ringtoneUri) {
+            val uri = draft.ringtoneUri?.takeUnless { it.startsWith("android.resource://") }
+            when (uri) {
                 GentleReminderNotifier.SILENT_URI -> "静音（仅震动）"
                 null -> if (draft.reminderStyle == ReminderStyle.GENTLE) "系统默认通知音" else "系统默认闹铃"
-                else -> BuiltinRingtones.find(uri)?.title
-                    ?: RingtoneFiles.displayName(context, uri)
+                else -> RingtoneFiles.displayName(context, uri)
                     ?: runCatching { RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context) }.getOrNull()
                     ?: "系统默认"
             }
@@ -785,8 +778,15 @@ private fun SettingsCard(
                                     onChange(draft.copy(ringtoneUri = null))
                                 },
                             )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("系统默认闹铃") },
+                                onClick = {
+                                    menu = false
+                                    onChange(draft.copy(ringtoneUri = null))
+                                },
+                            )
                         }
-                        DropdownMenuItem(text = { Text("内置铃声") }, onClick = { menu = false; onPickBuiltin() })
                         DropdownMenuItem(text = { Text("系统铃声") }, onClick = { menu = false; onPickSystem() })
                         DropdownMenuItem(
                             text = { Text("本机音乐") },
@@ -861,13 +861,14 @@ private fun TimeDialog(
     onConfirm: (LocalTime) -> Unit,
 ) {
     val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
-    var minuteModified by remember { mutableStateOf(false) }
+    var useKeyboardInput by remember { mutableStateOf(false) }
+    var timeModified by remember { mutableStateOf(false) }
     var initialized by remember { mutableStateOf(false) }
-    LaunchedEffect(state.minute) {
+    LaunchedEffect(state.hour, state.minute) {
         if (!initialized) {
             initialized = true
         } else {
-            minuteModified = true
+            timeModified = true
         }
     }
 
@@ -877,8 +878,25 @@ private fun TimeDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TimePicker(state)
-                if (minuteModified) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("选择时间", fontSize = 14.sp, color = Glass.InkSoft)
+                    TextButton(
+                        onClick = { useKeyboardInput = !useKeyboardInput },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text(if (useKeyboardInput) "切换表盘" else "键盘输入", fontSize = 13.sp)
+                    }
+                }
+                if (useKeyboardInput) {
+                    TimeInput(state)
+                } else {
+                    TimePicker(state)
+                }
+                if (timeModified) {
                     val picked = LocalTime.of(state.hour, state.minute)
                     val previewDraft = if (field == TimeField.START) draft.copy(windowStart = picked) else draft.copy(windowEnd = picked)
                     val now = Instant.now()
@@ -903,7 +921,7 @@ private fun TimeDialog(
 
 private fun probeForPreview(alarm: Alarm, appZone: ZoneId, now: Instant): Alarm =
     alarm.copy(enabled = true, snoozeAt = null, dismissedUntil = null).let {
-        if (!it.isRepeating && it.oneShotDate == null) {
+        if (!it.isRepeating && (!it.oneShotDateExplicit || it.oneShotDate == null)) {
             it.copy(oneShotDate = NextTriggerCalculator.firstOneShotDate(it, now, appZone))
         } else {
             it
@@ -985,57 +1003,9 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
     ) { Text(if (player != null) "停止" else "试听", fontSize = 13.sp) }
 }
 
-@Composable
-private fun BuiltinRingtoneDialog(selectedUri: String?, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
-    val context = LocalContext.current
-    var chosen by remember { mutableStateOf(BuiltinRingtones.find(selectedUri) ?: BuiltinRingtones.all.first()) }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    fun stop() {
-        player?.release()
-        player = null
-    }
-    DisposableEffect(Unit) { onDispose { stop() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("内置铃声") },
-        text = {
-            Column {
-                BuiltinRingtones.all.forEach { tone ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            chosen = tone
-                            stop()
-                            player = startPreview(context, BuiltinRingtones.uri(context, tone)) { stop() }
-                        }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = tone == chosen, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(tone.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                tone.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "点一下即可试听（按闹钟音量播放）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSelect(BuiltinRingtones.uri(context, chosen)) }) { Text("确定") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-    )
-}
-
 private fun startPreview(context: android.content.Context, ringtoneUri: String?, onDone: () -> Unit): MediaPlayer? {
-    val uri = ringtoneUri?.let(Uri::parse) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    val uri = ringtoneUri?.takeUnless { it.startsWith("android.resource://") }?.let(Uri::parse)
+        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
     val mp = MediaPlayer()
     return runCatching {
         mp.setAudioAttributes(
@@ -1047,9 +1017,6 @@ private fun startPreview(context: android.content.Context, ringtoneUri: String?,
         mp.setDataSource(context, uri)
         mp.setOnCompletionListener { onDone() }
         mp.prepare()
-        BuiltinRingtones.find(ringtoneUri)?.crescendoMs?.takeIf { it > 0 }?.let { ms ->
-            startCrescendo(mp, ms, Handler(Looper.getMainLooper())) { runCatching { mp.isPlaying }.getOrDefault(false) }
-        }
         mp.start()
         mp
     }.getOrElse {

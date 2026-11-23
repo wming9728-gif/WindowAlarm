@@ -13,6 +13,7 @@ import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
+import cn.xmeverylucky.pane.ring.GentleReminderNotifier
 import cn.xmeverylucky.pane.ui.MainActivity
 import java.time.Duration
 import java.time.Instant
@@ -28,7 +29,7 @@ class AlarmScheduler(
 
     fun sync(alarm: Alarm, now: Instant = Instant.now()): Instant? {
         cancel(alarm.id)
-        if (!alarm.enabled) return null
+        if (!settings.privacyAccepted.value || !alarm.enabled) return null
         val next = NextTriggerCalculator.nextIncludingSnooze(alarm, now, settings.alarmZone())
         if (next == null) {
             DiagLog.log("闹钟#${alarm.id} 没有下一次响铃")
@@ -42,6 +43,10 @@ class AlarmScheduler(
     }
 
     fun rescheduleAll(reason: String) {
+        if (!settings.privacyAccepted.value) {
+            DiagLog.log("未同意隐私政策，跳过重排（$reason）")
+            return
+        }
         val now = Instant.now()
         if (isFirstRunSinceBoot()) {
             DiagLog.log("本次开机后首次运行（开机次数 ${bootCount()}，已开机 ${SystemClock.elapsedRealtime() / 1000} 秒）")
@@ -51,6 +56,25 @@ class AlarmScheduler(
         DiagLog.log("重排全部闹钟（$reason）：共 ${alarms.size} 个，已启用 ${alarms.count { it.enabled }} 个")
         alarms.forEach { sync(it, now) }
         DiagLog.log(DiagLog.nextAlarmClock(alarmManager))
+    }
+
+    fun cancelAll(reason: String): Int {
+        val alarms = store.alarms.value
+        val activeIds = buildSet {
+            alarms.forEach { add(it.id) }
+            prefs.all.keys
+                .filter { it.startsWith(KEY_SCHEDULED_PREFIX) }
+                .mapNotNull { it.removePrefix(KEY_SCHEDULED_PREFIX).toLongOrNull() }
+                .forEach { add(it) }
+        }
+        activeIds.forEach { id ->
+            cancel(id)
+            GentleReminderNotifier.cancel(context, id)
+            MissedAlarmNotifier.cancel(context, id)
+        }
+        val enabledCount = alarms.count { it.enabled }
+        DiagLog.log("已注销全部闹钟排程（$reason）：共清理 ${activeIds.size} 条排程，原已启用 $enabledCount 个")
+        return enabledCount
     }
 
     fun cancel(id: Long) {
@@ -95,7 +119,7 @@ class AlarmScheduler(
     fun scheduledAt(id: Long): Instant? =
         prefs.getLong(keyScheduled(id), -1).takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
 
-    private fun keyScheduled(id: Long) = "scheduled_$id"
+    private fun keyScheduled(id: Long) = "$KEY_SCHEDULED_PREFIX$id"
 
     fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
@@ -124,6 +148,7 @@ class AlarmScheduler(
         )
 
     private companion object {
+        const val KEY_SCHEDULED_PREFIX = "scheduled_"
         const val KEY_BOOT_COUNT = "boot_count"
         const val KEY_BOOT_RECEIVED = "boot_broadcast_received"
         const val KEY_RAN_IN_EARLIER_BOOT = "ran_in_earlier_boot"

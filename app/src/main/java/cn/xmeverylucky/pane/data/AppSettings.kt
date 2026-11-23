@@ -27,6 +27,10 @@ class AppSettings(context: Context) {
     private val _privacyAccepted = MutableStateFlow(prefs.getBoolean(KEY_PRIVACY_ACCEPTED, false))
     val privacyAccepted: StateFlow<Boolean> = _privacyAccepted.asStateFlow()
 
+    private val _revokedAlarmsNotice =
+        MutableStateFlow(prefs.getBoolean(KEY_REVOKED_ALARMS_NOTICE, false))
+    val revokedAlarmsNotice: StateFlow<Boolean> = _revokedAlarmsNotice.asStateFlow()
+
     private val _onboardingCompleted = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false))
     val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
 
@@ -39,13 +43,21 @@ class AppSettings(context: Context) {
     fun homeZone(): ZoneId? = parse(_zone.value.home)
 
     fun acceptPrivacy() {
-        prefs.edit().putBoolean(KEY_PRIVACY_ACCEPTED, true).apply()
+        prefs.edit()
+            .putBoolean(KEY_PRIVACY_ACCEPTED, true)
+            .putBoolean(KEY_REVOKED_ALARMS_NOTICE, false)
+            .apply()
         _privacyAccepted.value = true
+        _revokedAlarmsNotice.value = false
     }
 
     fun revokePrivacy() {
-        prefs.edit().putBoolean(KEY_PRIVACY_ACCEPTED, false).apply()
+        prefs.edit()
+            .putBoolean(KEY_PRIVACY_ACCEPTED, false)
+            .putBoolean(KEY_REVOKED_ALARMS_NOTICE, true)
+            .apply()
         _privacyAccepted.value = false
+        _revokedAlarmsNotice.value = true
     }
 
     fun completeOnboarding() {
@@ -99,6 +111,7 @@ class AppSettings(context: Context) {
         private const val KEY_CURRENT = "current_zone"
         private const val KEY_RECENTS = "recent_zones"
         private const val KEY_PRIVACY_ACCEPTED = "privacy_accepted"
+        private const val KEY_REVOKED_ALARMS_NOTICE = "revoked_alarms_notice"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         private const val KEY_RELIABILITY_GUIDE_DISMISSED = "reliability_guide_dismissed"

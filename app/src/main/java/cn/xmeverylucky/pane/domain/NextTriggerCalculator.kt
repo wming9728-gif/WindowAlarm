@@ -58,6 +58,22 @@ object NextTriggerCalculator {
         return if (occurrence(alarm, today, zone).any { it.isAfter(now) }) today else today.plusDays(1)
     }
 
+    fun resolveForSave(alarm: Alarm, now: Instant, defaultZone: ZoneId): Alarm {
+        var resolved = alarm.copy(snoozeAt = null, dismissedUntil = null)
+        if (!resolved.isRepeating && resolved.enabled) {
+            val shouldRecompute = !resolved.oneShotDateExplicit ||
+                resolved.oneShotDate == null ||
+                next(resolved, now, defaultZone) == null
+            if (shouldRecompute) {
+                resolved = resolved.copy(
+                    oneShotDate = firstOneShotDate(resolved, now, defaultZone),
+                    oneShotDateExplicit = false,
+                )
+            }
+        }
+        return resolved
+    }
+
     fun zoneOf(alarm: Alarm, defaultZone: ZoneId): ZoneId =
         alarm.zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone
 

@@ -26,7 +26,6 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
-import cn.xmeverylucky.pane.data.BuiltinRingtones
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
@@ -46,7 +45,6 @@ class RingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = Runnable { stopRinging() }
     private var popupCheck: Runnable? = null
-    private var volumeRamp: Runnable? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,11 +70,11 @@ class RingService : Service() {
         _ringing.value = Ringing(alarm.id, Instant.now())
         showRingScreen(alarm.id)
 
-        if (wakeLock == null) {
-            wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WindowAlarm:ring")
-                .apply { acquire(MAX_RING_MS + 10_000) }
-        }
+        val wl = wakeLock ?: getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WindowAlarm:ring")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        wl.acquire(MAX_RING_MS + 10_000)
         startSound(alarm)
         if (alarm.vibrate) startVibration() else stopVibration()
 
@@ -108,9 +106,15 @@ class RingService : Service() {
     }
 
     private fun startSound(alarm: Alarm) {
-        if (player?.isPlaying == true) return
+        player?.runCatching { stop() }
+        player?.release()
+        player = null
+        if (alarm.ringtoneUri == GentleReminderNotifier.SILENT_URI) {
+            abandonAudioFocus()
+            return
+        }
         val uris = listOfNotNull(
-            alarm.ringtoneUri?.let(Uri::parse),
+            alarm.ringtoneUri?.takeUnless { it.startsWith("android.resource://") }?.let(Uri::parse),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
         )
@@ -120,22 +124,19 @@ class RingService : Service() {
             .build()
         requestAudioFocus(alarmAttrs)
         for (uri in uris) {
-            val crescendoMs = BuiltinRingtones.find(uri.toString())?.crescendoMs ?: 0
             val mp = MediaPlayer()
             val ok = runCatching {
                 mp.setAudioAttributes(alarmAttrs)
                 mp.setDataSource(this, uri)
                 mp.isLooping = true
                 mp.prepare()
-                if (crescendoMs > 0) volumeRamp = startCrescendo(mp, crescendoMs, handler) { player === mp }
                 mp.start()
             }.isSuccess
             if (ok) {
-                DiagLog.log("闹钟#${alarm.id} 正在播放铃声 $uri${if (crescendoMs > 0) "（${crescendoMs / 1000} 秒渐强）" else ""}")
+                DiagLog.log("闹钟#${alarm.id} 正在播放铃声 $uri")
                 player = mp
                 return
             }
-            volumeRamp?.let(handler::removeCallbacks)
             DiagLog.log("闹钟#${alarm.id} 铃声无法播放 $uri")
             mp.release()
         }
@@ -207,8 +208,6 @@ class RingService : Service() {
         handler.removeCallbacks(autoStop)
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = null
-        volumeRamp?.let(handler::removeCallbacks)
-        volumeRamp = null
         player?.runCatching { stop() }
         player?.release()
         player = null
