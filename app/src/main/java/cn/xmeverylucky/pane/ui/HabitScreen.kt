@@ -88,6 +88,7 @@ fun HabitScreen(
 ) {
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
+    val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val habitAlarms = remember(alarms) {
         alarms.filter { it.habitType != HabitType.NONE }.sortedBy { it.windowStart }
@@ -103,8 +104,8 @@ fun HabitScreen(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets)
-                        .fadeTopEdge()
-                        .verticalScroll(rememberScrollState())
+                        .fadeTopEdge(enabled = scrollState.canScrollBackward)
+                        .verticalScroll(scrollState)
                         .padding(start = 20.dp, top = HabitTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -136,7 +137,7 @@ fun HabitScreen(
                             Brush.verticalGradient(
                                 0f to Glass.BaseTop.copy(alpha = 0.97f),
                                 0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0f),
+                                1f to Glass.BaseTop.copy(alpha = 0.0f),
                             ),
                         )
                     }

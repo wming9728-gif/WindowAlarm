@@ -31,10 +31,16 @@ object GentleReminderNotifier {
     const val SILENT_URI = "silent"
     private const val NOTIFICATION_BASE_ID = 2000
     private const val MAX_SOUND_MS = 2_500L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activePlayingAlarmId: Long = -1L
+    private var stopActiveSound: (() -> Unit)? = null
 
     fun notificationId(alarmId: Long): Int = NOTIFICATION_BASE_ID + alarmId.toInt()
 
     fun cancel(context: Context, alarmId: Long) {
+        if (activePlayingAlarmId == alarmId) {
+            stopActiveSound?.invoke()
+        }
         context.getSystemService(NotificationManager::class.java).cancel(notificationId(alarmId))
     }
 
@@ -134,12 +140,22 @@ object GentleReminderNotifier {
             return
         }
 
-        val handler = Handler(Looper.getMainLooper())
+        // 若上一条轻提醒短音仍在播放，先安全释放，防止多个原生 MediaPlayer 并发驻留
+        stopActiveSound?.invoke()
+
         val mp = MediaPlayer()
         var finished = false
+        var timeoutRunnable: Runnable? = null
         fun cleanup() {
             if (finished) return
             finished = true
+            timeoutRunnable?.let(mainHandler::removeCallbacks)
+            if (stopActiveSound != null && activePlayingAlarmId == alarm.id) {
+                stopActiveSound = null
+                activePlayingAlarmId = -1L
+            }
+            mp.setOnCompletionListener(null)
+            mp.setOnErrorListener(null)
             runCatching {
                 if (mp.isPlaying) mp.stop()
             }
@@ -148,6 +164,10 @@ object GentleReminderNotifier {
         }
 
         val timeout = Runnable { cleanup() }
+        timeoutRunnable = timeout
+        activePlayingAlarmId = alarm.id
+        stopActiveSound = ::cleanup
+
         val started = runCatching {
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -157,22 +177,17 @@ object GentleReminderNotifier {
             )
             mp.setDataSource(context, uri)
             mp.isLooping = false
-            mp.setOnCompletionListener {
-                handler.removeCallbacks(timeout)
-                cleanup()
-            }
+            mp.setOnCompletionListener { cleanup() }
             mp.setOnErrorListener { _, _, _ ->
-                handler.removeCallbacks(timeout)
                 cleanup()
                 true
             }
             mp.prepare()
             mp.start()
-            handler.postDelayed(timeout, MAX_SOUND_MS)
+            mainHandler.postDelayed(timeout, MAX_SOUND_MS)
         }.isSuccess
 
         if (!started) {
-            handler.removeCallbacks(timeout)
             cleanup()
         }
     }

@@ -71,6 +71,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -162,6 +165,7 @@ fun AlarmEditScreen(
 
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
+    val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
@@ -172,8 +176,8 @@ fun AlarmEditScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets)
                         .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
-                        .fadeTopEdge()
-                        .verticalScroll(rememberScrollState())
+                        .fadeTopEdge(enabled = scrollState.canScrollBackward)
+                        .verticalScroll(scrollState)
                         .padding(start = 20.dp, top = EditTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -207,7 +211,6 @@ fun AlarmEditScreen(
                         },
                     )
                     UpcomingCard(draft, alarmZone)
-
 
                     LiquidButton(
                         onClick = { onSave(draft) },
@@ -407,8 +410,23 @@ private fun TimingCard(
             )
             AlarmMode.FIXED -> Unit
         }
-        val now = Instant.now()
-        val nextAt = nextTriggerForPreview(draft, alarmZone, now)
+        val previewPair = remember(
+            draft.id,
+            draft.mode,
+            draft.windowStart,
+            draft.windowEnd,
+            draft.intervalMinutes,
+            draft.weekdays,
+            draft.oneShotDate,
+            draft.oneShotDateExplicit,
+            draft.skipDates,
+            draft.zoneId,
+            alarmZone,
+        ) {
+            val now = Instant.now()
+            now to nextTriggerForPreview(draft, alarmZone, now)
+        }
+        val (now, nextAt) = previewPair
         if (nextAt != null) {
             HorizontalDivider(color = Glass.Divider)
             val prefix = if (draft.enabled) "将在 " else "开启后将在 "
@@ -934,17 +952,31 @@ private fun nextTriggerForPreview(alarm: Alarm, appZone: ZoneId, now: Instant): 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
-    val now = Instant.now()
-    val probe = probeForPreview(draft, appZone, now)
-    val times = NextTriggerCalculator.upcoming(probe, now, appZone, 5)
-    val fixedZone = draft.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
-    val today = now.atZone(appZone).toLocalDate()
-    val labels = times.mapIndexed { i, t ->
-        val local = t.atZone(appZone)
-        val sameDayAsPrevious = i > 0 && times[i - 1].atZone(appZone).toLocalDate() == local.toLocalDate()
-        val day = if (sameDayAsPrevious) "" else dayLabel(local.toLocalDate(), today) + " "
-        val alt = fixedZone?.let { "（${placeName(it)} ${t.atZone(it).toLocalTime().hm()}）" } ?: ""
-        "$day${local.toLocalTime().hm()}$alt"
+    val labels = remember(
+        draft.id,
+        draft.mode,
+        draft.windowStart,
+        draft.windowEnd,
+        draft.intervalMinutes,
+        draft.weekdays,
+        draft.oneShotDate,
+        draft.oneShotDateExplicit,
+        draft.skipDates,
+        draft.zoneId,
+        appZone,
+    ) {
+        val now = Instant.now()
+        val probe = probeForPreview(draft, appZone, now)
+        val times = NextTriggerCalculator.upcoming(probe, now, appZone, 5)
+        val fixedZone = draft.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
+        val today = now.atZone(appZone).toLocalDate()
+        times.mapIndexed { i, t ->
+            val local = t.atZone(appZone)
+            val sameDayAsPrevious = i > 0 && times[i - 1].atZone(appZone).toLocalDate() == local.toLocalDate()
+            val day = if (sameDayAsPrevious) "" else dayLabel(local.toLocalDate(), today) + " "
+            val alt = fixedZone?.let { "（${placeName(it)} ${t.atZone(it).toLocalTime().hm()}）" } ?: ""
+            "$day${local.toLocalTime().hm()}$alt"
+        }
     }
 
     GlassCard(
@@ -988,12 +1020,25 @@ private fun dayLabel(date: LocalDate, today: LocalDate): String = when (ChronoUn
 @Composable
 private fun RingtonePreviewButton(ringtoneUri: String?) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     fun stop() {
-        player?.release()
+        player?.let { mp ->
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+        }
         player = null
     }
-    DisposableEffect(ringtoneUri) { onDispose { stop() } }
+    DisposableEffect(ringtoneUri, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) stop()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stop()
+        }
+    }
     TextButton(
         onClick = {
             if (player != null) return@TextButton stop()
@@ -1016,11 +1061,15 @@ private fun startPreview(context: android.content.Context, ringtoneUri: String?,
         )
         mp.setDataSource(context, uri)
         mp.setOnCompletionListener { onDone() }
+        mp.setOnErrorListener { _, _, _ ->
+            onDone()
+            true
+        }
         mp.prepare()
         mp.start()
         mp
     }.getOrElse {
-        mp.release()
+        runCatching { mp.release() }
         Toast.makeText(context, "无法播放这个铃声", Toast.LENGTH_SHORT).show()
         null
     }

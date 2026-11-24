@@ -154,23 +154,31 @@ class RingActivity : ComponentActivity() {
 
 @Composable
 private fun RingScreen(alarmId: Long, onAction: (String, Long) -> Unit) {
-    val alarms by App.of(LocalContext.current).store.alarms.collectAsState()
-    val alarm = alarms.firstOrNull { it.id == alarmId }
-    val appZone = App.of(LocalContext.current).settings.alarmZone()
-    val zone = alarm?.let { NextTriggerCalculator.zoneOf(it, appZone) } ?: appZone
-    val clock = remember { mutableStateOf(LocalTime.now(zone)) }
+    val context = LocalContext.current
+    val app = remember(context) { App.of(context) }
+    val alarms by app.store.alarms.collectAsState()
+    val alarm = remember(alarms, alarmId) { alarms.firstOrNull { it.id == alarmId } }
+    val zoneState by app.settings.zone.collectAsState()
+    val zone = remember(alarm?.zoneId, zoneState.activeId) {
+        val appZone = app.settings.alarmZone()
+        alarm?.let { NextTriggerCalculator.zoneOf(it, appZone) } ?: appZone
+    }
+    val zoneName = remember(zone) { placeName(zone) }
+    val windowDesc = remember(alarm) { alarm?.let(::describeWindow) }
+    val timeText = remember(zone) { mutableStateOf(LocalTime.now(zone).hm()) }
     LaunchedEffect(zone) {
         while (true) {
-            clock.value = LocalTime.now(zone)
-            delay(1000)
+            timeText.value = LocalTime.now(zone).hm()
+            val waitMs = (60_000L - System.currentTimeMillis() % 60_000L).coerceIn(500L, 60_000L)
+            delay(waitMs)
         }
     }
 
     RingScreenContent(
-        zoneName = placeName(zone),
-        timeText = clock.value.hm(),
+        zoneName = zoneName,
+        timeText = timeText.value,
         label = alarm?.label?.ifBlank { "闹钟" } ?: "闹钟",
-        windowDesc = alarm?.let(::describeWindow),
+        windowDesc = windowDesc,
         snoozeMinutes = alarm?.snoozeMinutes ?: 5,
         showEndWindow = alarm?.mode == AlarmMode.REPEAT_IN_WINDOW,
         onDismiss = { onAction(RingService.ACTION_DISMISS, alarmId) },
@@ -209,65 +217,65 @@ private fun RingScreenContent(
                     Modifier.fillMaxWidth(),
                     shape = cardShape(32.dp),
                     fill = Color.White.copy(alpha = 0.36f),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    zoneName,
+                    fontSize = 13.sp,
+                    color = Glass.InkSoft,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    timeText,
+                    style = clockStyle(84.sp, FontWeight.ExtraLight),
+                    color = Glass.Ink,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                GlassDivider(Modifier.padding(vertical = 6.dp))
+                Text(
+                    label,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Glass.Ink,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                if (windowDesc != null) {
                     Text(
-                        zoneName,
-                        fontSize = 13.sp,
+                        windowDesc,
+                        fontSize = 14.sp,
                         color = Glass.InkSoft,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
                     )
-                    Text(
-                        timeText,
-                        style = clockStyle(84.sp, FontWeight.ExtraLight),
-                        color = Glass.Ink,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                    GlassDivider(Modifier.padding(vertical = 6.dp))
-                    Text(
-                        label,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Glass.Ink,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                    if (windowDesc != null) {
-                        Text(
-                            windowDesc,
-                            fontSize = 14.sp,
-                            color = Glass.InkSoft,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center,
-                        )
-                    }
                 }
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+            }
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SlideToDismissButton(
+                    onDismiss = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                )
+                LiquidButton(
+                    onClick = onSnooze,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
-                    SlideToDismissButton(
-                        onDismiss = onDismiss,
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                    )
+                    Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                }
+                if (showEndWindow) {
                     LiquidButton(
-                        onClick = onSnooze,
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        onClick = onEndWindow,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
-                        Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                    }
-                    if (showEndWindow) {
-                        LiquidButton(
-                            onClick = onEndWindow,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                        ) {
-                            Text("结束本轮（今天这个时段不再响）", fontSize = 14.sp, color = Glass.InkSoft)
-                        }
+                        Text("结束本轮（今天这个时段不再响）", fontSize = 14.sp, color = Glass.InkSoft)
                     }
                 }
+            }
             }
         }
     }

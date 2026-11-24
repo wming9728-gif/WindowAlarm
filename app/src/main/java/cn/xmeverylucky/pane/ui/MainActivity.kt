@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         val app = App.of(this)
         if (app.settings.privacyAccepted.value) {
-            app.scheduler.rescheduleAll("打开 App 主界面")
+            app.scheduler.reconcileOnResume()
         }
     }
 

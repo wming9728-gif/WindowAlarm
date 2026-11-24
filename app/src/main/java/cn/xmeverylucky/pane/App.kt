@@ -3,6 +3,7 @@ package cn.xmeverylucky.pane
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.UserManager
 import cn.xmeverylucky.pane.data.AlarmStore
@@ -10,15 +11,19 @@ import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.scheduler.AlarmScheduler
+import cn.xmeverylucky.pane.ui.clearFormatCaches
 import cn.xmeverylucky.pane.zone.ZoneStatusNotifier
 import java.io.File
 
 class App : Application() {
 
+    private lateinit var deviceStorage: Context
+
     lateinit var store: AlarmStore
         private set
-    lateinit var habitStore: HabitStore
-        private set
+    val habitStore: HabitStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HabitStore(File(deviceStorage.filesDir, HABITS_FILE))
+    }
     lateinit var settings: AppSettings
         private set
     lateinit var scheduler: AlarmScheduler
@@ -27,6 +32,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         val storage = createDeviceProtectedStorageContext()
+        deviceStorage = storage
         if (BuildConfig.DEBUG) {
             DiagLog.init(storage.filesDir)
             installCrashLogger()
@@ -36,13 +42,19 @@ class App : Application() {
         }
         migrateToDeviceStorage(storage)
         store = AlarmStore(File(storage.filesDir, ALARMS_FILE))
-        habitStore = HabitStore(File(storage.filesDir, HABITS_FILE))
         settings = AppSettings(storage)
         scheduler = AlarmScheduler(this, store, settings, storage.getSharedPreferences(SCHEDULER_PREFS, MODE_PRIVATE))
         createChannels()
         ZoneStatusNotifier.clearLegacy(this)
         if (settings.privacyAccepted.value) {
             scheduler.rescheduleAll("进程启动")
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            clearFormatCaches()
         }
     }
 
@@ -61,12 +73,14 @@ class App : Application() {
 
     private fun migrateToDeviceStorage(storage: Context) {
         if (!getSystemService(UserManager::class.java).isUserUnlocked) return
-        val old = File(filesDir, ALARMS_FILE)
-        val new = File(storage.filesDir, ALARMS_FILE)
-        if (old.exists() && !new.exists()) {
-            old.copyTo(new)
-            old.delete()
-            DiagLog.log("已把闹钟数据迁移到设备加密存储")
+        for (name in arrayOf(ALARMS_FILE, HABITS_FILE)) {
+            val old = File(filesDir, name)
+            val new = File(storage.filesDir, name)
+            if (old.exists() && !new.exists()) {
+                old.copyTo(new)
+                old.delete()
+                DiagLog.log("已把 $name 迁移到设备加密存储")
+            }
         }
         if (File(dataDir, "shared_prefs/${AppSettings.PREFS_NAME}.xml").exists()) {
             storage.moveSharedPreferencesFrom(this, AppSettings.PREFS_NAME)

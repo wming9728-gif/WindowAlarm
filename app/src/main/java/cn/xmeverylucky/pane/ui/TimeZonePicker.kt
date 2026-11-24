@@ -35,19 +35,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.shapes.RoundedRectangle
 import java.time.Instant
-import java.time.LocalTime
 import java.time.ZoneId
 
 data class PinnedZone(val id: String, val tag: String)
 
-private data class ZoneOption(val id: String, val place: String, val label: String, val offsetSeconds: Int)
+private data class ZoneOption(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val offsetSeconds: Int,
+)
 
 private fun optionOf(id: String, now: Instant): ZoneOption {
     val zone = ZoneId.of(id)
-    return ZoneOption(id, placeName(zone), zoneLabel(zone, now), zone.rules.getOffset(now).totalSeconds)
+    val place = placeName(zone)
+    val label = zoneLabel(zone, now)
+    val localHm = now.atZone(zone).toLocalTime().hm()
+    return ZoneOption(
+        id = id,
+        title = "$place  $id",
+        subtitle = "$label · 当地 $localHm",
+        offsetSeconds = zone.rules.getOffset(now).totalSeconds,
+    )
 }
-
-private fun nowAt(id: String): String = " · 当地 ${LocalTime.now(ZoneId.of(id)).hm()}"
 
 @Composable
 fun TimeZoneList(
@@ -60,17 +70,19 @@ fun TimeZoneList(
     val now = remember { Instant.now() }
     val all = remember {
         ZoneId.getAvailableZoneIds()
+            .asSequence()
             .filter { it.contains('/') && !it.startsWith("Etc/") && !it.startsWith("SystemV/") }
             .map { optionOf(it, now) }
             .sortedWith(compareBy({ it.offsetSeconds }, { it.id }))
+            .toList()
     }
     val pinnedOptions = remember(pinned) { pinned.distinctBy { it.id }.map { optionOf(it.id, now) to it.tag } }
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query) {
+    val filtered = remember(query, all) {
         val q = query.trim()
         if (q.isEmpty()) all
         else all.filter {
-            it.id.contains(q, ignoreCase = true) || it.place.contains(q, ignoreCase = true) || it.label.contains(q, ignoreCase = true)
+            it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
         }
     }
 
@@ -107,7 +119,7 @@ fun TimeZoneList(
                     item { ZoneRow(title, subtitle, null, selected == null) { onSelect(null) } }
                 }
                 items(pinnedOptions, key = { "pin-${it.first.id}" }) { (option, tag) ->
-                    ZoneRow("${option.place}  ${option.id}", option.label + nowAt(option.id), tag, selected == option.id) {
+                    ZoneRow(option.title, option.subtitle, tag, selected == option.id) {
                         onSelect(option.id)
                     }
                 }
@@ -124,7 +136,7 @@ fun TimeZoneList(
                 }
             }
             items(filtered, key = { it.id }) { option ->
-                ZoneRow("${option.place}  ${option.id}", option.label + nowAt(option.id), null, selected == option.id) {
+                ZoneRow(option.title, option.subtitle, null, selected == option.id) {
                     onSelect(option.id)
                 }
             }

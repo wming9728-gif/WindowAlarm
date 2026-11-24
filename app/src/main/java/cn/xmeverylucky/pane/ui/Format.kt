@@ -16,6 +16,9 @@ import java.util.Locale
 import java.util.TimeZone
 
 private val UI_LOCALE: Locale = Locale.forLanguageTag("zh-Hans")
+private val UI_ULOCALE: ULocale by lazy(LazyThreadSafetyMode.PUBLICATION) { ULocale.forLocale(UI_LOCALE) }
+private val TZ_NAMES: TimeZoneNames by lazy(LazyThreadSafetyMode.PUBLICATION) { TimeZoneNames.getInstance(UI_ULOCALE) }
+private val PLACE_NAME_CACHE = java.util.concurrent.ConcurrentHashMap<String, String>(16)
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
 private val MD_HM = DateTimeFormatter.ofPattern("M月d日 E HH:mm", UI_LOCALE)
@@ -51,17 +54,28 @@ fun describeDays(alarm: Alarm): String = when {
 fun DayOfWeek.shortCn(): String = getDisplayName(TextStyle.NARROW, UI_LOCALE).let { "周$it" }
 
 fun zoneLabel(zone: ZoneId, at: Instant = Instant.now()): String {
-    val name = TimeZone.getTimeZone(zone).getDisplayName(
-        zone.rules.isDaylightSavings(at), TimeZone.LONG, UI_LOCALE,
-    )
+    val isDst = zone.rules.isDaylightSavings(at)
+    val nameType = if (isDst) TimeZoneNames.NameType.LONG_DAYLIGHT else TimeZoneNames.NameType.LONG_STANDARD
+    val epochMs = at.toEpochMilli()
+    val name = runCatching {
+        TZ_NAMES.getDisplayName(zone.id, nameType, epochMs)
+            ?: TZ_NAMES.getDisplayName(zone.id, TimeZoneNames.NameType.LONG_GENERIC, epochMs)
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: TimeZone.getTimeZone(zone).getDisplayName(isDst, TimeZone.LONG, UI_LOCALE)
     return "$name · ${utcOffset(zone, at)}"
 }
 
 fun placeName(zone: ZoneId): String =
-    runCatching { TimeZoneNames.getInstance(ULocale.forLocale(UI_LOCALE)).getExemplarLocationName(zone.id) }
-        .getOrNull()
-        ?.takeIf { it.isNotBlank() }
-        ?: zone.id.substringAfterLast('/').replace('_', ' ')
+    PLACE_NAME_CACHE.getOrPut(zone.id) {
+        runCatching { TZ_NAMES.getExemplarLocationName(zone.id) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: zone.id.substringAfterLast('/').replace('_', ' ')
+    }
+
+fun clearFormatCaches() {
+    PLACE_NAME_CACHE.clear()
+}
 
 fun utcOffset(zone: ZoneId, at: Instant = Instant.now()): String {
     val offset = zone.rules.getOffset(at)

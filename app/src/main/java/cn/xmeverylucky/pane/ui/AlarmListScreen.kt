@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
@@ -61,6 +63,7 @@ import com.kyant.shapes.RoundedRectangle
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 @Composable
@@ -123,22 +126,24 @@ fun AlarmListScreen(
 
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
+    val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
             Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
             CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                        .fadeTopEdge(),
+                        .fadeTopEdge(enabled = listState.canScrollBackward),
                     contentPadding = PaddingValues(
                         start = 20.dp,
-                        top = 16.dp,
+                        top = 12.dp,
                         end = 20.dp,
                         bottom = navBottom + if (deletedUndo != null) 168.dp else 104.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item(key = "header") {
                         ListHeader(
@@ -221,39 +226,38 @@ fun AlarmListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             deletedUndo?.let { (_, deleted) ->
-                CompositionLocalProvider(LocalGlassBackdrop provides pageLayer) {
-                    GlassCard(
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = cardShape(20.dp),
+                    fill = Color.White.copy(alpha = 0.68f),
+                    backdrop = pageLayer,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(20.dp),
-                        fill = Color.White.copy(alpha = 0.68f),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        val title = deleted.label.ifBlank { deleted.windowStart.hm() }
+                        Text(
+                            "已删除「$title」",
+                            modifier = Modifier.weight(1f),
+                            fontSize = 14.sp,
+                            color = Glass.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        LiquidButton(
+                            onClick = {
+                                deletedUndo = null
+                                onRestore(deleted)
+                            },
+                            modifier = Modifier.height(34.dp),
+                            backdrop = pageLayer,
+                            tint = Glass.Accent,
+                            contentPadding = PaddingValues(horizontal = 14.dp),
                         ) {
-                            val title = deleted.label.ifBlank { deleted.windowStart.hm() }
-                            Text(
-                                "已删除「$title」",
-                                modifier = Modifier.weight(1f),
-                                fontSize = 14.sp,
-                                color = Glass.Ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            LiquidButton(
-                                onClick = {
-                                    deletedUndo = null
-                                    onRestore(deleted)
-                                },
-                                modifier = Modifier.height(34.dp),
-                                backdrop = pageLayer,
-                                tint = Glass.Accent,
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                            ) {
-                                Text("撤销", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            }
+                            Text("撤销", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -400,13 +404,19 @@ private fun NextAlarmCard(
 ) {
     GlassCard(
         Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp),
+        shape = cardShape(22.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
         onClick = next?.let { (alarm, _) -> { onEdit(alarm) } },
     ) {
-        Text("下一次响铃", fontSize = 13.sp, color = Glass.InkSoft)
-        GlassDivider(Modifier.padding(top = 8.dp, bottom = 6.dp))
         if (next == null) {
-            Text("没有要响的闹钟", Modifier.padding(top = 2.dp), fontSize = 20.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("下一次响铃", fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
+                Text("没有要响的闹钟", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Glass.InkSoft)
+            }
         } else {
             val (alarm, at) = next
             val snoozing = alarm.snoozeAt != null && at.toEpochMilli() == alarm.snoozeAt
@@ -417,52 +427,71 @@ private fun NextAlarmCard(
             } else {
                 null
             }
-            Row(Modifier.padding(top = 2.dp)) {
-                Text(at.atZone(appZone).toLocalTime().hm(), Modifier.alignByBaseline(), style = clockStyle(64.sp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    (if (snoozing) "贪睡中 · " else "") + formatRemaining(now, at),
-                    Modifier.alignByBaseline(),
-                    fontSize = 14.sp,
-                    color = Glass.InkSoft,
-                )
-            }
             val fixedZone = alarm.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
             val window = describeWindow(alarm) + (fixedZone?.let { "（${placeName(it)}时间）" } ?: "")
-            Text(
-                listOfNotNull(alarm.label.ifBlank { null }, window).joinToString(" · "),
-                Modifier.padding(top = 4.dp),
-                fontSize = 13.sp,
-                color = Glass.InkSoft,
-            )
-            if (snoozing || skipDate != null || !alarm.isRepeating) {
-                GlassDivider(Modifier.padding(top = 12.dp, bottom = 10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val summary = listOfNotNull(alarm.label.ifBlank { null }, window).joinToString(" · ")
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("下一次响铃", fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
+                Text(
+                    (if (snoozing) "贪睡中 · " else "") + formatRemaining(now, at),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (snoozing) FontWeight.Medium else FontWeight.Normal,
+                    color = if (snoozing) Glass.Accent else Glass.InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    at.atZone(appZone).toLocalTime().hm(),
+                    modifier = Modifier.weight(1f),
+                    style = clockStyle(42.sp, FontWeight.Light),
+                )
+                if (snoozing || skipDate != null || !alarm.isRepeating) {
+                    Spacer(Modifier.width(8.dp))
                     when {
                         snoozing -> {
                             LiquidButton(
                                 onClick = { onCancelSnooze(alarm) },
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                            ) { Text("取消贪睡", fontSize = 13.sp) }
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 13.dp),
+                            ) { Text("取消贪睡", fontSize = 12.sp, maxLines = 1) }
                         }
                         skipDate != null -> {
                             LiquidButton(
                                 onClick = { onSkipNext(alarm, skipDate) },
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                            ) { Text(skipButtonLabel(skipDate, todayInOwnZone), fontSize = 13.sp) }
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 13.dp),
+                            ) { Text(skipButtonLabel(skipDate, todayInOwnZone), fontSize = 12.sp, maxLines = 1) }
                         }
                         else -> {
                             LiquidButton(
                                 onClick = { onToggle(alarm, false) },
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                            ) { Text("关闭这次闹钟", fontSize = 13.sp) }
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 13.dp),
+                            ) { Text("关闭这次闹钟", fontSize = 12.sp, maxLines = 1) }
                         }
                     }
                 }
             }
+            Text(
+                summary,
+                Modifier.padding(top = 4.dp),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Glass.InkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -554,18 +583,24 @@ private fun AlarmCard(
     onCancelSnooze: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val next = if (alarm.enabled) NextTriggerCalculator.nextIncludingSnooze(alarm, now, appZone) else null
+    val next = remember(alarm, now, appZone) {
+        if (alarm.enabled) NextTriggerCalculator.nextIncludingSnooze(alarm, now, appZone) else null
+    }
     val snoozing = next != null && alarm.snoozeAt != null && next.toEpochMilli() == alarm.snoozeAt
-    val ownZone = NextTriggerCalculator.zoneOf(alarm, appZone)
+    val ownZone = remember(alarm.zoneId, appZone) { NextTriggerCalculator.zoneOf(alarm, appZone) }
     val todayInOwnZone = now.atZone(ownZone).toLocalDate()
-    val fixedZone = alarm.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
+    val fixedZone = remember(alarm.zoneId, appZone) {
+        alarm.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
+    }
     val activeSkips = remember(alarm.skipDates, alarm.windowStart, alarm.windowEnd, now, ownZone) {
         activeSkippedDates(alarm, now, ownZone)
     }
-    val skipDate = if (alarm.enabled && alarm.isRepeating) {
-        NextTriggerCalculator.nextOccurrenceDate(alarm, now, appZone)
-    } else {
-        null
+    val skipDate = remember(alarm, now, appZone) {
+        if (alarm.enabled && alarm.isRepeating) {
+            NextTriggerCalculator.nextOccurrenceDate(alarm, now, appZone)
+        } else {
+            null
+        }
     }
     var menu by remember { mutableStateOf(false) }
 
@@ -574,23 +609,34 @@ private fun AlarmCard(
 
     GlassCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
+        shape = cardShape(22.dp),
         fill = Color.White.copy(alpha = if (alarm.enabled) 0.66f else 0.36f),
         rim = if (alarm.enabled) 1f else 0.65f,
         onClick = onClick,
         onLongClick = { menu = true },
     ) {
-        Row(Modifier.padding(start = 18.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            Modifier.padding(start = 18.dp, top = 10.dp, end = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
                 Row {
                     Text(
                         alarm.windowStart.hm(),
                         Modifier.alignByBaseline(),
-                        style = clockStyle(34.sp, FontWeight.Light),
+                        style = clockStyle(30.sp, FontWeight.Light),
                         color = main,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(windowTail(alarm), Modifier.alignByBaseline(), fontSize = 12.sp, color = soft)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        windowTail(alarm),
+                        Modifier.alignByBaseline(),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = soft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 val styleTag = if (alarm.reminderStyle == ReminderStyle.GENTLE) "轻提醒" else null
                 Text(
@@ -598,7 +644,10 @@ private fun AlarmCard(
                         .joinToString(" · "),
                     Modifier.padding(top = 2.dp),
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = soft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (fixedZone != null) {
                     val converted = alarm.windowStart.atDate(now.atZone(fixedZone).toLocalDate())
@@ -608,8 +657,11 @@ private fun AlarmCard(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             "${placeName(fixedZone)}时间（= ${placeName(appZone)} ${converted.hm()}）",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
                             color = soft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -619,31 +671,37 @@ private fun AlarmCard(
                     Text(
                         "已跳过 $summary",
                         Modifier.padding(top = 2.dp),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
                         color = soft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (snoozing) {
                     Text(
                         "贪睡中 · ${next!!.atZone(appZone).toLocalTime().hm()} 响",
                         Modifier.padding(top = 2.dp),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
                         fontWeight = FontWeight.Medium,
                         color = Glass.Accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Box {
                 Box(
                     Modifier
-                        .size(34.dp)
+                        .size(30.dp)
                         .clip(PillShape)
                         .clickable(onClick = { menu = true })
                         .semantics { contentDescription = "${alarm.label.ifBlank { alarm.windowStart.hm() }} 更多操作" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(GlassIcons.More, contentDescription = null, modifier = Modifier.size(18.dp), tint = soft)
+                    Icon(GlassIcons.More, contentDescription = null, modifier = Modifier.size(16.dp), tint = soft)
                 }
                 DropdownMenu(
                     expanded = menu,
@@ -678,7 +736,7 @@ private fun AlarmCard(
                     )
                 }
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(2.dp))
             GlassSwitch(
                 checked = alarm.enabled,
                 onCheckedChange = onToggle,
@@ -716,5 +774,78 @@ private fun windowTail(alarm: Alarm): String {
         alarm.mode == AlarmMode.FIXED || end == null -> "准时响"
         alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> "– ${end.hm()}$nextDay · 每 ${alarm.intervalMinutes} 分钟"
         else -> "– ${end.hm()}$nextDay · 随机一次"
+    }
+}
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun AlarmListScreenPreview() {
+    val zone = ZoneId.of("Asia/Shanghai")
+    val sampleAlarms = listOf(
+        Alarm(
+            id = 1,
+            label = "起床",
+            enabled = true,
+            mode = AlarmMode.REPEAT_IN_WINDOW,
+            windowStart = LocalTime.of(7, 30),
+            windowEnd = LocalTime.of(8, 0),
+            intervalMinutes = 10,
+            weekdays = Alarm.MON_TO_FRI,
+        ),
+        Alarm(
+            id = 2,
+            label = "喝水提醒",
+            enabled = true,
+            mode = AlarmMode.REPEAT_IN_WINDOW,
+            windowStart = LocalTime.of(10, 0),
+            windowEnd = LocalTime.of(18, 0),
+            intervalMinutes = 60,
+            weekdays = Alarm.EVERYDAY,
+            reminderStyle = ReminderStyle.GENTLE,
+        ),
+        Alarm(
+            id = 3,
+            label = "午休",
+            enabled = true,
+            mode = AlarmMode.FIXED,
+            windowStart = LocalTime.of(13, 20),
+            weekdays = Alarm.MON_TO_FRI,
+        ),
+        Alarm(
+            id = 4,
+            label = "晚上复盘",
+            enabled = false,
+            mode = AlarmMode.RANDOM_IN_WINDOW,
+            windowStart = LocalTime.of(21, 0),
+            windowEnd = LocalTime.of(22, 0),
+            weekdays = Alarm.EVERYDAY,
+        ),
+    )
+    GlassTheme {
+        AlarmListScreen(
+            alarms = sampleAlarms,
+            zoneState = AppSettings.ZoneState(home = zone.id, current = zone.id, recents = listOf(zone.id)),
+            alarmZone = zone,
+            issues = emptyList(),
+            showReliabilityBanner = false,
+            onFixIssue = {},
+            onOpenReliabilityGuide = {},
+            onDismissReliabilityBanner = {},
+            onSwitchZone = {},
+            onSwitchBack = {},
+            onChangeHome = {},
+            onAdd = {},
+            onOpenHabits = {},
+            onEdit = {},
+            onToggle = { _, _ -> },
+            onSkipNext = { _, _ -> },
+            onClearSkips = {},
+            onCancelSnooze = {},
+            onDelete = {},
+            onRestore = {},
+            onUndoExpired = {},
+            onDeleteDisabledOneShots = {},
+            onOpenAbout = {},
+        )
     }
 }

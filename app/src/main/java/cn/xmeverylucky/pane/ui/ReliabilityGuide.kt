@@ -400,6 +400,7 @@ fun ReliabilityGuideScreen(
 ) {
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
+    val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
     Box(Modifier.fillMaxSize()) {
@@ -410,8 +411,8 @@ fun ReliabilityGuideScreen(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets)
-                        .fadeTopEdge()
-                        .verticalScroll(rememberScrollState())
+                        .fadeTopEdge(enabled = scrollState.canScrollBackward)
+                        .verticalScroll(scrollState)
                         .padding(start = 20.dp, top = GuideTopBarHeight + 8.dp, end = 20.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {

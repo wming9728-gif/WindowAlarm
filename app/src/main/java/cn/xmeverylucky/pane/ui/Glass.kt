@@ -42,7 +42,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -73,7 +72,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import cn.xmeverylucky.pane.R
 import com.kyant.backdrop.Backdrop
@@ -114,15 +112,23 @@ object Glass {
 private fun outfit(weight: FontWeight) =
     Font(R.font.outfit, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 
-val Outfit = FontFamily(outfit(FontWeight.ExtraLight), outfit(FontWeight.Light), outfit(FontWeight.Normal))
+val Outfit = FontFamily(
+    outfit(FontWeight.ExtraLight),
+    outfit(FontWeight.Light),
+    outfit(FontWeight.Normal),
+    outfit(FontWeight.SemiBold),
+)
 
-fun clockStyle(size: TextUnit, weight: FontWeight = FontWeight.ExtraLight) = TextStyle(
+private val BaseClockStyle = TextStyle(
     fontFamily = Outfit,
+    letterSpacing = (-0.02).em,
+    fontFeatureSettings = "tnum",
+)
+
+fun clockStyle(size: TextUnit, weight: FontWeight = FontWeight.ExtraLight): TextStyle = BaseClockStyle.copy(
     fontWeight = weight,
     fontSize = size,
     lineHeight = size * 1.1f,
-    letterSpacing = (-0.02).em,
-    fontFeatureSettings = "tnum",
 )
 
 private val GlassColors = lightColorScheme(
@@ -217,21 +223,25 @@ fun Modifier.glassBackground(glows: List<Glow>): Modifier = drawWithCache {
     }
 }
 
-fun Modifier.fadeTopEdge(height: Dp = 16.dp): Modifier =
-    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent()
-        val h = height.toPx()
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.55f to Color.Black.copy(alpha = 0.2f),
-                1f to Color.Black,
-                startY = 0f,
-                endY = h,
-            ),
-            size = Size(size.width, h),
-            blendMode = BlendMode.DstIn,
-        )
+fun Modifier.fadeTopEdge(enabled: Boolean = true, height: Dp = 16.dp): Modifier =
+    if (!enabled) {
+        this
+    } else {
+        graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+            drawContent()
+            val h = height.toPx()
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.55f to Color.Black.copy(alpha = 0.2f),
+                    1f to Color.Black,
+                    startY = 0f,
+                    endY = h,
+                ),
+                size = Size(size.width, h),
+                blendMode = BlendMode.DstIn,
+            )
+        }
     }
 
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
@@ -274,13 +284,13 @@ fun GlassCard(
     shape: RoundedRectangle = cardShape(),
     fill: Color = Glass.Fill,
     rim: Float = 1f,
+    backdrop: Backdrop = LocalGlassBackdrop.current,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val backdrop = LocalGlassBackdrop.current
     Column(
         modifier
             .drawBackdrop(

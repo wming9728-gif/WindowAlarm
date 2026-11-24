@@ -105,10 +105,17 @@ class RingService : Service() {
         stopRinging()
     }
 
-    private fun startSound(alarm: Alarm) {
-        player?.runCatching { stop() }
-        player?.release()
+    private fun releasePlayer() {
+        player?.let { mp ->
+            mp.setOnErrorListener(null)
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+        }
         player = null
+    }
+
+    private fun startSound(alarm: Alarm) {
+        releasePlayer()
         if (alarm.ringtoneUri == GentleReminderNotifier.SILENT_URI) {
             abandonAudioFocus()
             return
@@ -129,6 +136,10 @@ class RingService : Service() {
                 mp.setAudioAttributes(alarmAttrs)
                 mp.setDataSource(this, uri)
                 mp.isLooping = true
+                mp.setOnErrorListener { _, _, _ ->
+                    if (player === mp) releasePlayer()
+                    true
+                }
                 mp.prepare()
                 mp.start()
             }.isSuccess
@@ -138,7 +149,7 @@ class RingService : Service() {
                 return
             }
             DiagLog.log("闹钟#${alarm.id} 铃声无法播放 $uri")
-            mp.release()
+            runCatching { mp.release() }
         }
         abandonAudioFocus()
     }
@@ -208,9 +219,7 @@ class RingService : Service() {
         handler.removeCallbacks(autoStop)
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = null
-        player?.runCatching { stop() }
-        player?.release()
-        player = null
+        releasePlayer()
         abandonAudioFocus()
         stopVibration()
         wakeLock?.takeIf { it.isHeld }?.release()

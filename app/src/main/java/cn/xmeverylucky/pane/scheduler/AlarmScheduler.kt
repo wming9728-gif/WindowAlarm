@@ -27,6 +27,8 @@ class AlarmScheduler(
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
+    private var lastExactMode: Boolean? = null
+
     fun sync(alarm: Alarm, now: Instant = Instant.now()): Instant? {
         cancel(alarm.id)
         if (!settings.privacyAccepted.value || !alarm.enabled) return null
@@ -42,6 +44,40 @@ class AlarmScheduler(
         return next
     }
 
+    fun reconcileOnResume() {
+        if (!settings.privacyAccepted.value) return
+        val now = Instant.now()
+        if (isFirstRunSinceBoot()) {
+            DiagLog.log("本次开机后首次运行（开机次数 ${bootCount()}，已开机 ${SystemClock.elapsedRealtime() / 1000} 秒）")
+            recoverMissed(now)
+            val alarms = store.alarms.value
+            alarms.forEach { sync(it, now) }
+            lastExactMode = canScheduleExact()
+            return
+        }
+        val exactNow = canScheduleExact()
+        val exactChanged = lastExactMode != null && lastExactMode != exactNow
+        lastExactMode = exactNow
+        val zone = settings.alarmZone()
+        for (alarm in store.alarms.value) {
+            val currentScheduled = scheduledAt(alarm.id)
+            if (!alarm.enabled) {
+                if (currentScheduled != null) cancel(alarm.id)
+                continue
+            }
+            val next = NextTriggerCalculator.nextIncludingSnooze(alarm, now, zone)
+            if (next == null) {
+                if (currentScheduled != null) cancel(alarm.id)
+                if (!alarm.isRepeating) {
+                    store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                }
+            } else if (exactChanged || currentScheduled == null || currentScheduled.toEpochMilli() != next.toEpochMilli()) {
+                cancel(alarm.id)
+                set(alarm.id, next)
+            }
+        }
+    }
+
     fun rescheduleAll(reason: String) {
         if (!settings.privacyAccepted.value) {
             DiagLog.log("未同意隐私政策，跳过重排（$reason）")
@@ -55,6 +91,7 @@ class AlarmScheduler(
         val alarms = store.alarms.value
         DiagLog.log("重排全部闹钟（$reason）：共 ${alarms.size} 个，已启用 ${alarms.count { it.enabled }} 个")
         alarms.forEach { sync(it, now) }
+        lastExactMode = canScheduleExact()
         DiagLog.log(DiagLog.nextAlarmClock(alarmManager))
     }
 
