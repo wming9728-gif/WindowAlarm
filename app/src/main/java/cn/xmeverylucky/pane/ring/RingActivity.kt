@@ -1,5 +1,6 @@
 package cn.xmeverylucky.pane.ring
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -7,7 +8,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -32,6 +34,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,9 +43,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -80,6 +88,7 @@ import cn.xmeverylucky.pane.ui.hm
 import cn.xmeverylucky.pane.ui.placeName
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -87,7 +96,7 @@ import kotlin.math.roundToInt
 
 class RingActivity : ComponentActivity() {
 
-    private var initialAlarmId: Long = -1L
+    private var initialAlarmId by mutableLongStateOf(-1L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +109,8 @@ class RingActivity : ComponentActivity() {
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             )
         } else {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
@@ -111,13 +122,22 @@ class RingActivity : ComponentActivity() {
                 val ringing by RingService.ringing.collectAsState()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
                 RingScreen(
-                    alarmId = ringing?.alarmId ?: id,
+                    alarmId = ringing?.alarmId ?: initialAlarmId,
                     onAction = { action, alarmId ->
                         RingService.send(this, action, alarmId)
                         finish()
                     },
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
+        if (id != -1L) {
+            initialAlarmId = id
         }
     }
 
@@ -181,6 +201,7 @@ private fun RingScreen(alarmId: Long, onAction: (String, Long) -> Unit) {
         windowDesc = windowDesc,
         snoozeMinutes = alarm?.snoozeMinutes ?: 5,
         showEndWindow = alarm?.mode == AlarmMode.REPEAT_IN_WINDOW,
+        showSkip = alarm == null || alarm.mode == AlarmMode.FIXED,
         onDismiss = { onAction(RingService.ACTION_DISMISS, alarmId) },
         onSnooze = { onAction(RingService.ACTION_SNOOZE, alarmId) },
         onEndWindow = { onAction(RingService.ACTION_END_WINDOW, alarmId) },
@@ -195,6 +216,7 @@ private fun RingScreenContent(
     windowDesc: String?,
     snoozeMinutes: Int,
     showEndWindow: Boolean,
+    showSkip: Boolean,
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
     onEndWindow: () -> Unit,
@@ -203,79 +225,94 @@ private fun RingScreenContent(
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
         CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
+            BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
+                    .navigationBarsPadding(),
             ) {
-                Spacer(Modifier.height(16.dp))
-                GlassCard(
-                    Modifier.fillMaxWidth(),
-                    shape = cardShape(32.dp),
-                    fill = Color.White.copy(alpha = 0.36f),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    zoneName,
-                    fontSize = 13.sp,
-                    color = Glass.InkSoft,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    timeText,
-                    style = clockStyle(84.sp, FontWeight.ExtraLight),
-                    color = Glass.Ink,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-                GlassDivider(Modifier.padding(vertical = 6.dp))
-                Text(
-                    label,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Glass.Ink,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-                if (windowDesc != null) {
-                    Text(
-                        windowDesc,
-                        fontSize = 14.sp,
-                        color = Glass.InkSoft,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                SlideToDismissButton(
-                    onDismiss = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
-                )
-                LiquidButton(
-                    onClick = onSnooze,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                }
-                if (showEndWindow) {
-                    LiquidButton(
-                        onClick = onEndWindow,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    Spacer(Modifier.height(16.dp))
+                    GlassCard(
+                        Modifier.fillMaxWidth(),
+                        shape = cardShape(32.dp),
+                        fill = Color.White.copy(alpha = 0.36f),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("结束本轮（今天这个时段不再响）", fontSize = 14.sp, color = Glass.InkSoft)
+                        Text(
+                            zoneName,
+                            fontSize = 13.sp,
+                            color = Glass.InkSoft,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            timeText,
+                            style = clockStyle(84.sp, FontWeight.ExtraLight),
+                            color = Glass.Ink,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                        GlassDivider(Modifier.padding(vertical = 6.dp))
+                        Text(
+                            label,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Glass.Ink,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                        if (windowDesc != null) {
+                            Text(
+                                windowDesc,
+                                fontSize = 14.sp,
+                                color = Glass.InkSoft,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        SlideToDismissButton(
+                            onDismiss = onDismiss,
+                            modifier = Modifier.fillMaxWidth().height(58.dp),
+                        )
+                        LiquidButton(
+                            onClick = onSnooze,
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                        ) {
+                            Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        }
+                        if (showEndWindow) {
+                            LiquidButton(
+                                onClick = onEndWindow,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Text("结束本轮（今天这个时段不再响）", fontSize = 14.sp, color = Glass.InkSoft)
+                            }
+                        } else if (showSkip) {
+                            LiquidButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Text("跳过", fontSize = 15.sp, color = Glass.InkSoft)
+                            }
+                        }
                     }
                 }
-            }
             }
         }
     }
@@ -300,6 +337,7 @@ fun RingScreenPreview() {
             windowDesc = describeWindow(sample),
             snoozeMinutes = sample.snoozeMinutes,
             showEndWindow = true,
+            showSkip = false,
             onDismiss = {},
             onSnooze = {},
             onEndWindow = {},
@@ -314,6 +352,7 @@ private fun SlideToDismissButton(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     val thumbSize = 50.dp
     val innerPadding = 4.dp
 
@@ -328,8 +367,11 @@ private fun SlideToDismissButton(
         contentAlignment = Alignment.CenterStart,
     ) {
         val maxOffsetPx = with(density) { (maxWidth - thumbSize).toPx().coerceAtLeast(1f) }
-        val offsetX = remember { Animatable(0f) }
-        val progress = (offsetX.value / maxOffsetPx).coerceIn(0f, 1f)
+        var offsetPx by remember { mutableFloatStateOf(0f) }
+        var dismissed by remember { mutableStateOf(false) }
+        var resetJob by remember { mutableStateOf<Job?>(null) }
+        val clampedOffsetPx = offsetPx.coerceIn(0f, maxOffsetPx)
+        val progress = (clampedOffsetPx / maxOffsetPx).coerceIn(0f, 1f)
 
         Text(
             text = "向右滑动关闭",
@@ -343,7 +385,7 @@ private fun SlideToDismissButton(
 
         Box(
             modifier = Modifier
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .offset { IntOffset(clampedOffsetPx.roundToInt(), 0) }
                 .size(thumbSize)
                 .shadow(4.dp, PillShape)
                 .clip(PillShape)
@@ -351,16 +393,38 @@ private fun SlideToDismissButton(
                 .draggable(
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
-                        scope.launch {
-                            offsetX.snapTo((offsetX.value + delta).coerceIn(0f, maxOffsetPx))
+                        if (dismissed) return@rememberDraggableState
+                        resetJob?.cancel()
+                        val next = (offsetPx + delta).coerceIn(0f, maxOffsetPx)
+                        offsetPx = next
+                        // 拖动到达最右侧时立即触发关闭，无需等待松手或额外动画
+                        if (next >= maxOffsetPx * 0.96f) {
+                            dismissed = true
+                            offsetPx = maxOffsetPx
+                            currentOnDismiss()
                         }
                     },
+                    onDragStarted = {
+                        resetJob?.cancel()
+                    },
                     onDragStopped = {
-                        if (offsetX.value >= maxOffsetPx * 0.78f) {
-                            offsetX.animateTo(maxOffsetPx, tween(100))
-                            onDismiss()
+                        if (dismissed) return@draggable
+                        if (offsetPx >= maxOffsetPx * 0.78f) {
+                            dismissed = true
+                            offsetPx = maxOffsetPx
+                            currentOnDismiss()
                         } else {
-                            offsetX.animateTo(0f, tween(220))
+                            val start = offsetPx
+                            resetJob?.cancel()
+                            resetJob = scope.launch {
+                                animate(
+                                    initialValue = start,
+                                    targetValue = 0f,
+                                    animationSpec = tween(220),
+                                ) { value, _ ->
+                                    offsetPx = value
+                                }
+                            }
                         }
                     },
                 ),
