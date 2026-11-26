@@ -9,12 +9,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
@@ -105,22 +101,19 @@ object GentleReminderNotifier {
         }.onFailure { DiagLog.error("闹钟#${alarm.id} 发送轻提醒通知失败", it) }
         DiagLog.log("闹钟#${alarm.id} 已发送轻提醒通知（类型=${alarm.habitType}）")
 
-        if (alarm.vibrate) {
+        if (app.settings.globalVibrate.value && alarm.vibrate) {
             vibrateOnce(context)
         }
         playShortSound(context, alarm, pendingResult)
     }
 
     private fun vibrateOnce(context: Context) {
-        runCatching {
-            val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(VibratorManager::class.java).defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                context.getSystemService(Vibrator::class.java)
-            }
-            v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 160, 100, 160), -1))
-        }
+        AlarmFeedback.startVibration(
+            context = context,
+            pattern = longArrayOf(0, 160, 100, 160),
+            repeat = -1,
+            isAlarmUsage = false,
+        )
     }
 
     private fun playShortSound(

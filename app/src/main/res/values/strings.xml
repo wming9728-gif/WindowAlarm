@@ -30,7 +30,7 @@
     <string name="onboarding_page1_desc">除了传统准时响铃，还支持在时间段内每隔几分钟重复提醒，或在时段内随机挑一次响铃。起床后可一键「结束本轮」，今天剩余重复不再打扰。</string>
     <string name="onboarding_page2_tag">独立时区 · 2/4</string>
     <string name="onboarding_page2_title">闹钟时区独立，出行不乱套</string>
-    <string name="onboarding_page2_desc">闹钟完全按 App 设定的「常驻时区」计算，不随系统时区被动漂移。出差或跨时区旅行时，可在首页一键临时切换，回来后一键切回常驻时区。</string>
+    <string name="onboarding_page2_desc">闹钟完全按 App 设定的「常驻时区」计算，不随系统时区被动漂移。出差或跨时区旅行时，可在首页右上角「设置」的「时区设置」中临时切换，回来后一键切回常驻时区。</string>
     <string name="onboarding_page3_tag">轻提醒与打卡 · 3/4</string>
     <string name="onboarding_page3_title">温柔轻提醒，养成日常习惯</string>
     <string name="onboarding_page3_desc">喝水、起身活动等提醒支持「轻提醒」模式：仅弹横幅与短提示音，不占全屏打断工作，并可在通知栏直接点击 +1 完成当日打卡。</string>
@@ -82,7 +82,15 @@
     <string name="lock_test_steps_title">3 步完成锁屏实测</string>
     <string name="lock_test_step_1">点击下方「开始 10 秒模拟测试」，不要切换或划掉应用。</string>
     <string name="lock_test_step_2">立即按电源键锁屏，保持息屏等待 10 秒，期间不要提前点亮屏幕。</string>
-    <string name="lock_test_step_3">观察屏幕是否在 2 秒误差内自动亮起并弹出全屏关闭界面；滑动关闭后回到本页查看诊断结果。</string>
+    <string name="lock_test_step_3">观察屏幕是否在 2 秒误差内自动亮起并弹出全屏关闭界面；可滑动关闭，或直接按实体电源键 / 音量键测试按键响应，再回到本页查看诊断结果。</string>
+    <string name="hardware_key_guide_title">响铃实体按键说明</string>
+    <string name="hardware_key_power_label">电源键</string>
+    <string name="hardware_key_power_action">贪睡</string>
+    <string name="hardware_key_vol_up_label">音量 +</string>
+    <string name="hardware_key_vol_up_action">贪睡</string>
+    <string name="hardware_key_vol_down_label">音量 -</string>
+    <string name="hardware_key_vol_down_action">关闭本轮闹钟</string>
+    <string name="hardware_key_guide_footnote">锁屏模拟测试期间按任意上述按键均直接结束本次测试，不会触发真实贪睡。</string>
     <string name="lock_test_result_title">最近一次测试结果</string>
     <string name="lock_test_result_passed_desc_format">锁屏唤醒准时（延迟 %1$s 秒）并成功自动弹出全屏关闭界面，当前防拦截配置有效。</string>
     <string name="lock_test_result_delayed_desc_format">闹钟虽已弹出，但比预定时间延迟了 %1$s 秒（超过 2 秒阈值），说明锁屏期间被系统省电或后台冻结推迟唤醒，请检查「允许后台运行」与「开机自启动」。</string>

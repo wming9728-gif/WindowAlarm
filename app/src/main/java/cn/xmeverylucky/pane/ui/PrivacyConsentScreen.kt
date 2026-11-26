@@ -64,6 +64,7 @@ enum class LegalDoc {
     LICENSES,
 }
 
+@Composable
 internal fun parseBoldAnnotatedString(
     text: String,
     boldColor: Color = Glass.Ink,
@@ -139,6 +140,7 @@ fun PrivacyConsentScreen(
                         Text(
                             stringResource(R.string.privacy_consent_title),
                             fontSize = 30.sp,
+                            lineHeight = 38.sp,
                             fontWeight = FontWeight.Bold,
                             color = Glass.Ink,
                         )
@@ -187,7 +189,7 @@ fun PrivacyConsentScreen(
                     GlassCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(26.dp),
-                        fill = Color.White.copy(alpha = 0.36f),
+                        fill = Glass.FillSoft,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -207,7 +209,7 @@ fun PrivacyConsentScreen(
                     GlassCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(22.dp),
-                        fill = Color.White.copy(alpha = 0.28f),
+                        fill = Glass.FillSubtle,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -417,7 +419,7 @@ private fun ExpandableLicenseSection(
         Modifier
             .fillMaxWidth()
             .clip(cardShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.04f))
+            .background(Glass.SegmentTrack)
             .border(0.7.dp, Glass.Rim, cardShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

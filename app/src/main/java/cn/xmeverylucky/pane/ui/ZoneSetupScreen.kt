@@ -38,10 +38,10 @@ fun ZoneSetupScreen(pinned: List<PinnedZone>, onSelect: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("选择常驻时区", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Glass.Ink)
+                    Text("选择常驻时区", fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Glass.Ink)
                     Text(
                         "闹钟会按 App 里设定的时区计算，不需要修改手机的系统时区。\n" +
-                            "出行时可在首页临时切换；回来后一键切回常驻时区。",
+                            "出行时可在首页右上角「设置」的「时区设置」中临时切换；回来后一键切回常驻时区。",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = Glass.InkSoft,

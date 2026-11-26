@@ -89,6 +89,7 @@ fun HabitScreen(
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val baseTop = Glass.BaseTop
     val habitAlarms = remember(alarms) {
         alarms.filter { it.habitType != HabitType.NONE }.sortedBy { it.windowStart }
     }
@@ -134,9 +135,9 @@ fun HabitScreen(
                     .drawBehind {
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Glass.BaseTop.copy(alpha = 0.97f),
-                                0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0.0f),
+                                0f to baseTop.copy(alpha = 0.97f),
+                                0.72f to baseTop.copy(alpha = 0.92f),
+                                1f to baseTop.copy(alpha = 0.0f),
                             ),
                         )
                     }
@@ -181,7 +182,7 @@ private fun HabitTodayCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.72f),
+        fill = Glass.Fill,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(
@@ -264,8 +265,8 @@ private fun HabitCounterTile(
     Column(
         modifier
             .clip(tileShape)
-            .background(Color.White.copy(alpha = 0.62f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.90f), tileShape)
+            .background(Glass.FillSoft)
+            .border(0.75.dp, Glass.CardBorder, tileShape)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -355,7 +356,7 @@ private fun HabitHistoryCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.70f),
+        fill = Glass.Fill,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(
@@ -416,8 +417,8 @@ private fun HabitHistoryCard(
                 )
                 val barColor = when {
                     isToday -> Glass.Accent
-                    dayTotal > 0 -> Color(0xFFBFC4CE)
-                    else -> Color(0xFFDCE1E9)
+                    dayTotal > 0 -> Glass.ChartIdle
+                    else -> Glass.ChartEmpty
                 }
                 val dayLabel = when (date) {
                     today -> "今天"
@@ -470,7 +471,7 @@ private fun HabitReminderCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.70f),
+        fill = Glass.Fill,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         if (habitAlarms.isEmpty()) {

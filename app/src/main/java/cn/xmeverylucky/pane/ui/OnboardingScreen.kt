@@ -203,7 +203,7 @@ private fun OnboardingWindowPage() {
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -221,6 +221,7 @@ private fun OnboardingWindowPage() {
         }
         Text("响铃页可滑动关闭、贪睡或一键「结束本轮」。", fontSize = 12.sp, color = Glass.InkSoft)
     }
+    HardwareKeyGuideCard()
 }
 
 @Composable
@@ -234,7 +235,7 @@ private fun OnboardingZonePage() {
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -265,7 +266,7 @@ private fun OnboardingHabitPage() {
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -80,6 +80,7 @@ import cn.xmeverylucky.pane.ui.GlassTheme
 import cn.xmeverylucky.pane.ui.LiquidButton
 import cn.xmeverylucky.pane.ui.LocalGlassBackdrop
 import cn.xmeverylucky.pane.ui.PillShape
+import cn.xmeverylucky.pane.ui.applyPaneWindowBackground
 import cn.xmeverylucky.pane.ui.cardShape
 import cn.xmeverylucky.pane.ui.clockStyle
 import cn.xmeverylucky.pane.ui.describeWindow
@@ -102,6 +103,7 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        applyPaneWindowBackground(this, App.of(this).settings.themeMode.value)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             @Suppress("DEPRECATION")
             window.addFlags(
@@ -120,7 +122,8 @@ class RingActivity : ComponentActivity() {
         shown = true
         RingService.onRingActivityShown(this, id)
         setContent {
-            GlassTheme {
+            val themeMode by App.of(this).settings.themeMode.collectAsState()
+            GlassTheme(themeMode) {
                 val ringing by RingService.ringing.collectAsState()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
                 RingScreen(
@@ -146,10 +149,11 @@ class RingActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+        val currentId = RingService.ringing.value?.alarmId ?: initialAlarmId
+        val action = hardwareKeyAction(keyCode, currentId)
+        if (action != null) {
             if (event.repeatCount == 0) {
-                val currentId = RingService.ringing.value?.alarmId ?: initialAlarmId
-                val action = if (currentId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_SNOOZE
+                DiagLog.log("闹钟#$currentId 响铃界面收到实体按键 keyCode=$keyCode -> $action")
                 RingService.send(this, action, currentId)
                 finish()
             }
@@ -174,6 +178,14 @@ class RingActivity : ComponentActivity() {
         @Volatile
         var shown = false
             private set
+
+        internal fun hardwareKeyAction(keyCode: Int, alarmId: Long): String? = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP ->
+                if (alarmId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_SNOOZE
+            KeyEvent.KEYCODE_VOLUME_DOWN ->
+                if (alarmId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_END_WINDOW
+            else -> null
+        }
     }
 }
 
@@ -259,7 +271,7 @@ private fun RingScreenContent(
                     GlassCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(32.dp),
-                        fill = Color.White.copy(alpha = 0.36f),
+                        fill = Glass.FillSoft,
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -377,7 +389,7 @@ private fun SlideToDismissButton(
         modifier = modifier
             .shadow(10.dp, PillShape, spotColor = Glass.Shadow)
             .clip(PillShape)
-            .background(Color.White.copy(alpha = 0.65f))
+            .background(Glass.ButtonFill)
             .border(0.8.dp, Glass.Rim, PillShape)
             .padding(innerPadding)
             .semantics { contentDescription = "向右滑动关闭闹钟" },
@@ -450,7 +462,7 @@ private fun SlideToDismissButton(
                 GlassIcons.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = Color.White,
+                tint = Glass.OnAccent,
             )
         }
     }

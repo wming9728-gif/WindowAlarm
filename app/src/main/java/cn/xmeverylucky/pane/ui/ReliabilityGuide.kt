@@ -260,7 +260,7 @@ fun ReliabilityGuideCards(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -297,7 +297,7 @@ fun ReliabilityGuideCards(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -361,7 +361,7 @@ fun ReliabilityGuideCards(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.28f),
+        fill = Glass.FillSubtle,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -421,6 +421,7 @@ fun ReliabilityGuideScreen(
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val baseTop = Glass.BaseTop
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
@@ -482,9 +483,9 @@ fun ReliabilityGuideScreen(
                     .drawBehind {
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Glass.BaseTop.copy(alpha = 0.97f),
-                                0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0f),
+                                0f to baseTop.copy(alpha = 0.97f),
+                                0.72f to baseTop.copy(alpha = 0.92f),
+                                1f to baseTop.copy(alpha = 0f),
                             ),
                         )
                     }
@@ -570,7 +571,7 @@ private fun LockScreenTestCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.44f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -703,8 +704,8 @@ private fun OemGuideRow(
 
 @Composable
 internal fun StatusBadge(text: String, isWarning: Boolean) {
-    val bg = if (isWarning) Color(0x28FF8A00) else Color(0x2634C759)
-    val fg = if (isWarning) Color(0xFF9A4D00) else Color(0xFF1F7A3E)
+    val bg = if (isWarning) Glass.WarningFill else Glass.SuccessFill
+    val fg = if (isWarning) Glass.WarningInk else Glass.SuccessInk
     Text(
         text,
         fontSize = 11.sp,

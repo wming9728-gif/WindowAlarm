@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,9 +79,8 @@ fun AlarmListScreen(
     onFixIssue: (PermissionIssue) -> Unit,
     onOpenReliabilityGuide: () -> Unit,
     onDismissReliabilityBanner: () -> Unit,
-    onSwitchZone: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSwitchBack: () -> Unit,
-    onChangeHome: () -> Unit,
     onAdd: () -> Unit,
     onOpenHabits: () -> Unit,
     onEdit: (Alarm) -> Unit,
@@ -89,9 +91,6 @@ fun AlarmListScreen(
     onDelete: (Alarm) -> Unit,
     onRestore: (Alarm) -> Unit,
     onUndoExpired: () -> Unit,
-    onDeleteDisabledOneShots: () -> Unit,
-    onShowDiagnostics: (() -> Unit)? = null,
-    onOpenAbout: () -> Unit,
 ) {
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(alarms) {
@@ -116,7 +115,6 @@ fun AlarmListScreen(
 
     val home = remember(zoneState.home) { zoneState.home?.let { ZoneId.of(it) } }
     val sortedAlarms = remember(alarms) { alarms.sortedBy { it.windowStart } }
-    val hasDisabledOneShots = remember(alarms) { alarms.any { !it.isRepeating && !it.enabled } }
     val upcoming = remember(alarms, now, alarmZone) {
         alarms.filter { it.enabled }
             .mapNotNull { alarm -> NextTriggerCalculator.nextIncludingSnooze(alarm, now, alarmZone)?.let { alarm to it } }
@@ -146,17 +144,7 @@ fun AlarmListScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item(key = "header") {
-                        ListHeader(
-                            alarmZone = alarmZone,
-                            now = now,
-                            hasDisabledOneShots = hasDisabledOneShots,
-                            onSwitchZone = onSwitchZone,
-                            onChangeHome = onChangeHome,
-                            onDeleteDisabledOneShots = onDeleteDisabledOneShots,
-                            onOpenReliabilityGuide = onOpenReliabilityGuide,
-                            onShowDiagnostics = onShowDiagnostics,
-                            onOpenAbout = onOpenAbout,
-                        )
+                        ListHeader(onOpenSettings = onOpenSettings)
                     }
                     if (zoneState.isAway && home != null) {
                         item(key = "away") { AwayCard(alarmZone, home, now, onSwitchBack) }
@@ -229,7 +217,7 @@ fun AlarmListScreen(
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = cardShape(20.dp),
-                    fill = Color.White.copy(alpha = 0.68f),
+                    fill = Glass.Fill,
                     backdrop = pageLayer,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) {
@@ -298,68 +286,30 @@ fun AlarmListScreen(
 
 @Composable
 private fun ListHeader(
-    alarmZone: ZoneId,
-    now: Instant,
-    hasDisabledOneShots: Boolean,
-    onSwitchZone: () -> Unit,
-    onChangeHome: () -> Unit,
-    onDeleteDisabledOneShots: () -> Unit,
-    onOpenReliabilityGuide: () -> Unit,
-    onShowDiagnostics: (() -> Unit)?,
-    onOpenAbout: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.app_name),
-            Modifier.weight(1f),
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
+        BasicText(
+            text = stringResource(R.string.app_name),
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                color = Glass.Ink,
+                fontSize = 30.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold,
+            ),
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 30.sp),
         )
         LiquidButton(
-            onClick = onSwitchZone,
-            modifier = Modifier.height(40.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            onClickLabel = "切换闹钟时区",
+            onClick = onOpenSettings,
+            modifier = Modifier.size(40.dp),
+            contentPadding = PaddingValues(0.dp),
+            onClickLabel = "设置",
         ) {
-            Icon(GlassIcons.Globe, contentDescription = null, Modifier.size(14.dp), tint = Glass.Ink)
-            Text(
-                "${placeName(alarmZone)} · ${shortUtcOffset(alarmZone, now)}",
-                fontSize = 13.sp,
-                color = Glass.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box {
-            var menu by remember { mutableStateOf(false) }
-            LiquidButton(onClick = { menu = true }, modifier = Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) {
-                Icon(GlassIcons.More, contentDescription = "更多", Modifier.size(18.dp), tint = Glass.Ink)
-            }
-            DropdownMenu(
-                expanded = menu,
-                onDismissRequest = { menu = false },
-                shape = RoundedRectangle(16.dp),
-            ) {
-                DropdownMenuItem(text = { Text("更改常驻时区") }, onClick = { menu = false; onChangeHome() })
-                if (hasDisabledOneShots) {
-                    DropdownMenuItem(
-                        text = { Text("清理已关闭的单次闹钟") },
-                        onClick = { menu = false; onDeleteDisabledOneShots() },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.reliability_menu_item)) },
-                    onClick = { menu = false; onOpenReliabilityGuide() },
-                )
-                if (onShowDiagnostics != null) {
-                    DropdownMenuItem(text = { Text("诊断") }, onClick = { menu = false; onShowDiagnostics() })
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.about_menu_item)) },
-                    onClick = { menu = false; onOpenAbout() },
-                )
-            }
+            Icon(GlassIcons.Settings, contentDescription = "设置", Modifier.size(19.dp), tint = Glass.Ink)
         }
     }
 }
@@ -369,7 +319,7 @@ private fun AwayCard(alarmZone: ZoneId, home: ZoneId, now: Instant, onSwitchBack
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.34f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Text(
@@ -498,16 +448,16 @@ private fun NextAlarmCard(
 
 @Composable
 private fun IssueBanner(issue: PermissionIssue, onFix: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), shape = cardShape(18.dp), fill = Color(0x59FFECE2)) {
+    GlassCard(Modifier.fillMaxWidth(), shape = cardShape(18.dp), fill = Glass.WarningFill) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 issue.message,
                 Modifier.weight(1f).padding(vertical = 10.dp),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                color = Color(0xFF6B3420),
+                color = Glass.WarningInk,
             )
-            TextButton(onClick = onFix, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF8A3A1E))) {
+            TextButton(onClick = onFix, colors = ButtonDefaults.textButtonColors(contentColor = Glass.WarningAction)) {
                 Text("去设置", fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
@@ -522,7 +472,7 @@ private fun ReliabilityBanner(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -622,7 +572,7 @@ private fun AlarmCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Color.White.copy(alpha = if (alarm.enabled) 0.66f else 0.36f),
+        fill = if (alarm.enabled) Glass.Fill else Glass.FillSoft,
         rim = if (alarm.enabled) 1f else 0.65f,
         onClick = onClick,
         onLongClick = { menu = true },
@@ -858,9 +808,8 @@ fun AlarmListScreenPreview() {
             onFixIssue = {},
             onOpenReliabilityGuide = {},
             onDismissReliabilityBanner = {},
-            onSwitchZone = {},
+            onOpenSettings = {},
             onSwitchBack = {},
-            onChangeHome = {},
             onAdd = {},
             onOpenHabits = {},
             onEdit = {},
@@ -871,8 +820,6 @@ fun AlarmListScreenPreview() {
             onDelete = {},
             onRestore = {},
             onUndoExpired = {},
-            onDeleteDisabledOneShots = {},
-            onOpenAbout = {},
         )
     }
 }

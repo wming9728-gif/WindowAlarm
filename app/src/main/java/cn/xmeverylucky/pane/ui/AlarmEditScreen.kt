@@ -129,6 +129,7 @@ fun AlarmEditScreen(
     initial: Alarm,
     alarmZone: ZoneId,
     pinned: List<PinnedZone>,
+    globalVibrate: Boolean = true,
     onSave: (Alarm) -> Unit,
     onDelete: (Alarm) -> Unit,
     onCancel: () -> Unit,
@@ -169,6 +170,7 @@ fun AlarmEditScreen(
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val baseTop = Glass.BaseTop
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
             Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
@@ -189,6 +191,7 @@ fun AlarmEditScreen(
                         draft = draft,
                         alarmZone = alarmZone,
                         importing = importing,
+                        globalVibrate = globalVibrate,
                         onChange = { draft = it },
                         onPickZone = { zoneDialog = true },
                         onPickSystem = {
@@ -232,9 +235,9 @@ fun AlarmEditScreen(
                     .drawBehind {
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Glass.BaseTop.copy(alpha = 0.97f),
-                                0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0f),
+                                0f to baseTop.copy(alpha = 0.97f),
+                                0.72f to baseTop.copy(alpha = 0.92f),
+                                1f to baseTop.copy(alpha = 0f),
                             ),
                         )
                     }
@@ -470,7 +473,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit) {
                     Modifier
                         .height(44.dp)
                         .clip(shape)
-                        .background(Color.White.copy(alpha = 0.4f))
+                        .background(Glass.InputFill)
                         .border(1.dp, Glass.Rim, shape)
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
@@ -485,7 +488,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit) {
 
 @Composable
 private fun ModeSelector(selected: AlarmMode, onSelect: (AlarmMode) -> Unit) {
-    SegmentedSelector(
+    GlassSegmentedSelector(
         options = listOf(
             AlarmMode.FIXED to "固定时刻",
             AlarmMode.REPEAT_IN_WINDOW to "时段内重复",
@@ -494,41 +497,6 @@ private fun ModeSelector(selected: AlarmMode, onSelect: (AlarmMode) -> Unit) {
         selected = selected,
         onSelect = onSelect,
     )
-}
-
-@Composable
-private fun <T> SegmentedSelector(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedRectangle(12.dp))
-            .background(Glass.Ink.copy(alpha = 0.07f))
-            .padding(4.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            val shape = RoundedRectangle(9.dp)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(38.dp)
-                    .then(if (isSelected) Modifier.shadow(2.dp, shape, spotColor = Glass.Shadow) else Modifier)
-                    .clip(shape)
-                    .background(if (isSelected) Color.White else Color.Transparent)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(value) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (isSelected) Glass.Ink else Glass.InkSoft,
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -570,7 +538,7 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
             Text("重复", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(describeDays(draft), fontSize = 12.sp, color = Glass.InkSoft)
         }
-        SegmentedSelector(
+        GlassSegmentedSelector(
             options = listOf(
                 ScheduleMode.WEEKDAYS to "按星期",
                 ScheduleMode.CN_WORKDAY to "法定工作日",
@@ -659,7 +627,7 @@ private fun DayCircle(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(if (selected) Glass.Accent else Color.White.copy(alpha = 0.35f))
+            .background(if (selected) Glass.Accent else Glass.FillSoft)
             .then(if (selected) Modifier else Modifier.border(1.dp, Glass.Rim, CircleShape))
             .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
             .semantics { contentDescription = day.shortCn() },
@@ -669,7 +637,7 @@ private fun DayCircle(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
             day.shortCn().removePrefix("周"),
             Modifier.clearAndSetSemantics {},
             fontSize = 14.sp,
-            color = if (selected) Color.White else Glass.Ink,
+            color = if (selected) Glass.OnAccent else Glass.Ink,
         )
     }
 }
@@ -721,6 +689,7 @@ private fun SettingsCard(
     draft: Alarm,
     alarmZone: ZoneId,
     importing: Boolean,
+    globalVibrate: Boolean,
     onChange: (Alarm) -> Unit,
     onPickZone: () -> Unit,
     onPickSystem: () -> Unit,
@@ -751,19 +720,14 @@ private fun SettingsCard(
 
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("提醒方式", fontSize = 15.sp)
-            SegmentedSelector(
+            GlassSegmentedSelector(
                 options = listOf(
                     ReminderStyle.FULL_ALARM to "全屏闹铃",
                     ReminderStyle.GENTLE to "轻提醒",
                 ),
                 selected = draft.reminderStyle,
                 onSelect = { style ->
-                    val nextUri = if (style == ReminderStyle.FULL_ALARM && draft.ringtoneUri == GentleReminderNotifier.SILENT_URI) {
-                        null
-                    } else {
-                        draft.ringtoneUri
-                    }
-                    onChange(draft.copy(reminderStyle = style, ringtoneUri = nextUri))
+                    onChange(draft.copy(reminderStyle = style))
                 },
             )
             Text(
@@ -780,7 +744,7 @@ private fun SettingsCard(
 
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("打卡记录", fontSize = 15.sp)
-            SegmentedSelector(
+            GlassSegmentedSelector(
                 options = listOf(
                     HabitType.NONE to "普通",
                     HabitType.WATER to "💧 喝水",
@@ -832,14 +796,14 @@ private fun SettingsCard(
                         onDismissRequest = { menu = false },
                         shape = RoundedRectangle(16.dp),
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("静音（仅震动）") },
+                            onClick = {
+                                menu = false
+                                onChange(draft.copy(ringtoneUri = GentleReminderNotifier.SILENT_URI, vibrate = true))
+                            },
+                        )
                         if (draft.reminderStyle == ReminderStyle.GENTLE) {
-                            DropdownMenuItem(
-                                text = { Text("静音（仅震动）") },
-                                onClick = {
-                                    menu = false
-                                    onChange(draft.copy(ringtoneUri = GentleReminderNotifier.SILENT_URI))
-                                },
-                            )
                             DropdownMenuItem(
                                 text = { Text("系统默认通知音") },
                                 onClick = {
@@ -869,17 +833,27 @@ private fun SettingsCard(
         HorizontalDivider(color = Glass.Divider)
 
         val vibrateInteraction = remember { MutableInteractionSource() }
-        SettingRow(
-            Modifier.toggleable(
-                value = draft.vibrate,
-                interactionSource = vibrateInteraction,
-                indication = null,
-                role = Role.Switch,
-                onValueChange = { onChange(draft.copy(vibrate = it)) },
-            ),
-        ) {
-            Text("振动", Modifier.weight(1f), fontSize = 15.sp)
-            GlassSwitch(checked = draft.vibrate, onCheckedChange = null, interactionSource = vibrateInteraction)
+        Column {
+            SettingRow(
+                Modifier.toggleable(
+                    value = draft.vibrate,
+                    interactionSource = vibrateInteraction,
+                    indication = null,
+                    role = Role.Switch,
+                    onValueChange = { onChange(draft.copy(vibrate = it)) },
+                ),
+            ) {
+                Text("振动", Modifier.weight(1f), fontSize = 15.sp)
+                GlassSwitch(checked = draft.vibrate, onCheckedChange = null, interactionSource = vibrateInteraction)
+            }
+            if (!globalVibrate) {
+                Text(
+                    "已在「设置」中关闭全局响铃震动，当前不会震动",
+                    Modifier.padding(bottom = 10.dp),
+                    fontSize = 12.sp,
+                    color = Glass.WarningInk,
+                )
+            }
         }
         HorizontalDivider(color = Glass.Divider)
 
@@ -1042,7 +1016,7 @@ private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
 
     GlassCard(
         Modifier.fillMaxWidth(),
-        fill = Color.White.copy(alpha = 0.20f),
+        fill = Glass.FillSubtle,
         rim = 0.85f,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

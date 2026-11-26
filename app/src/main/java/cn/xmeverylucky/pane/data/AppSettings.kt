@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.ZoneId
 
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
 class AppSettings(context: Context) {
 
     data class ZoneState(
@@ -38,6 +44,15 @@ class AppSettings(context: Context) {
         MutableStateFlow(prefs.getBoolean(KEY_RELIABILITY_GUIDE_DISMISSED, false))
     val reliabilityGuideDismissed: StateFlow<Boolean> = _reliabilityGuideDismissed.asStateFlow()
 
+    private val _themeMode = MutableStateFlow(readThemeMode())
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _globalVibrate = MutableStateFlow(prefs.getBoolean(KEY_GLOBAL_VIBRATE, true))
+    val globalVibrate: StateFlow<Boolean> = _globalVibrate.asStateFlow()
+
+    private val _crescendoSeconds = MutableStateFlow(sanitizeCrescendo(prefs.getInt(KEY_CRESCENDO_SECONDS, 0)))
+    val crescendoSeconds: StateFlow<Int> = _crescendoSeconds.asStateFlow()
+
     fun alarmZone(): ZoneId = parse(_zone.value.activeId) ?: ZoneId.systemDefault()
 
     fun homeZone(): ZoneId? = parse(_zone.value.home)
@@ -68,6 +83,22 @@ class AppSettings(context: Context) {
     fun dismissReliabilityGuide() {
         prefs.edit().putBoolean(KEY_RELIABILITY_GUIDE_DISMISSED, true).apply()
         _reliabilityGuideDismissed.value = true
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        _themeMode.value = mode
+    }
+
+    fun setGlobalVibrate(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_GLOBAL_VIBRATE, enabled).apply()
+        _globalVibrate.value = enabled
+    }
+
+    fun setCrescendoSeconds(seconds: Int) {
+        val normalized = sanitizeCrescendo(seconds)
+        prefs.edit().putInt(KEY_CRESCENDO_SECONDS, normalized).apply()
+        _crescendoSeconds.value = normalized
     }
 
     fun hasPromptedNotification(): Boolean = prefs.getBoolean(KEY_NOTIFICATION_PROMPTED, false)
@@ -105,8 +136,14 @@ class AppSettings(context: Context) {
 
     private fun parse(id: String?): ZoneId? = id?.let { runCatching { ZoneId.of(it) }.getOrNull() }
 
+    private fun readThemeMode(): ThemeMode =
+        prefs.getString(KEY_THEME_MODE, null)
+            ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+            ?: ThemeMode.SYSTEM
+
     companion object {
         const val PREFS_NAME = "settings"
+        val CRESCENDO_OPTIONS = listOf(0, 10, 30, 60)
         private const val KEY_HOME = "home_zone"
         private const val KEY_CURRENT = "current_zone"
         private const val KEY_RECENTS = "recent_zones"
@@ -115,6 +152,12 @@ class AppSettings(context: Context) {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         private const val KEY_RELIABILITY_GUIDE_DISMISSED = "reliability_guide_dismissed"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_GLOBAL_VIBRATE = "global_vibrate"
+        private const val KEY_CRESCENDO_SECONDS = "crescendo_seconds"
         private const val MAX_RECENTS = 5
+
+        fun sanitizeCrescendo(seconds: Int): Int =
+            if (seconds in CRESCENDO_OPTIONS) seconds else 0
     }
 }

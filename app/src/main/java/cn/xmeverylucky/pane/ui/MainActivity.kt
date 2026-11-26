@@ -58,8 +58,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = App.of(this)
+        applyPaneWindowBackground(this, app.settings.themeMode.value)
         setContent {
-            GlassTheme {
+            val themeMode by app.settings.themeMode.collectAsState()
+            val globalVibrate by app.settings.globalVibrate.collectAsState()
+            val crescendoSeconds by app.settings.crescendoSeconds.collectAsState()
+            GlassTheme(themeMode) {
                 val privacyAccepted by app.settings.privacyAccepted.collectAsState()
                 val revokedAlarmsNotice by app.settings.revokedAlarmsNotice.collectAsState()
                 val onboardingCompleted by app.settings.onboardingCompleted.collectAsState()
@@ -69,12 +73,13 @@ class MainActivity : ComponentActivity() {
                 val zoneState by app.settings.zone.collectAsState()
                 val testResult by RingService.testRingResult.collectAsState()
                 var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var showSettingsPage by rememberSaveable { mutableStateOf(false) }
                 var showHabitPage by rememberSaveable { mutableStateOf(false) }
                 var showAboutPage by rememberSaveable { mutableStateOf(false) }
                 var showReliabilityGuide by rememberSaveable { mutableStateOf(false) }
                 var showLockScreenTest by rememberSaveable { mutableStateOf(false) }
                 var replayOnboarding by rememberSaveable { mutableStateOf(false) }
-                var zoneDialog by rememberSaveable { mutableStateOf<ZoneDialog?>(null) }
+                var showZoneSettings by rememberSaveable { mutableStateOf(false) }
                 var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                 var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
                 var showRevokedNoticeDialog by rememberSaveable { mutableStateOf(false) }
@@ -202,6 +207,7 @@ class MainActivity : ComponentActivity() {
                             initial = editing,
                             alarmZone = alarmZone,
                             pinned = pinned,
+                            globalVibrate = globalVibrate,
                             onSave = { alarm ->
                                 val saved = app.store.upsert(prepareForSave(alarm))
                                 app.scheduler.sync(saved)
@@ -233,8 +239,34 @@ class MainActivity : ComponentActivity() {
                                 app.scheduler.cancelAll("撤回隐私政策同意")
                                 app.settings.revokePrivacy()
                                 showAboutPage = false
+                                showSettingsPage = false
                                 showRevokedNoticeDialog = true
                             },
+                        )
+                    }
+                    showSettingsPage -> {
+                        BackHandler { showSettingsPage = false }
+                        SettingsScreen(
+                            themeMode = themeMode,
+                            globalVibrate = globalVibrate,
+                            crescendoSeconds = crescendoSeconds,
+                            alarmZone = alarmZone,
+                            hasDisabledOneShots = alarms.any { !it.isRepeating && !it.enabled },
+                            onBack = { showSettingsPage = false },
+                            onChangeThemeMode = { app.settings.setThemeMode(it) },
+                            onChangeGlobalVibrate = { app.settings.setGlobalVibrate(it) },
+                            onChangeCrescendoSeconds = { app.settings.setCrescendoSeconds(it) },
+                            onOpenZoneSettings = { showZoneSettings = true },
+                            onDeleteDisabledOneShots = {
+                                alarms.filter { !it.isRepeating && !it.enabled }.forEach { a ->
+                                    app.scheduler.cancel(a.id)
+                                    app.store.delete(a.id)
+                                }
+                                RingtoneFiles.prune(this, app.store.alarms.value.map { it.ringtoneUri })
+                            },
+                            onOpenReliabilityGuide = { showReliabilityGuide = true },
+                            onShowDiagnostics = if (BuildConfig.DEBUG) ({ showDiagnostics = true }) else null,
+                            onOpenAbout = { showAboutPage = true },
                         )
                     }
                     showHabitPage -> {
@@ -275,9 +307,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenReliabilityGuide = { showReliabilityGuide = true },
                             onDismissReliabilityBanner = { app.settings.dismissReliabilityGuide() },
-                            onSwitchZone = { zoneDialog = ZoneDialog.SWITCH },
+                            onOpenSettings = { showSettingsPage = true },
                             onSwitchBack = { app.changeZone { switchBackHome() } },
-                            onChangeHome = { zoneDialog = ZoneDialog.HOME },
                             onAdd = { editingId = 0L },
                             onOpenHabits = { showHabitPage = true },
                             onEdit = { editingId = it.id },
@@ -313,15 +344,6 @@ class MainActivity : ComponentActivity() {
                             onUndoExpired = {
                                 RingtoneFiles.prune(this, app.store.alarms.value.map { it.ringtoneUri })
                             },
-                            onDeleteDisabledOneShots = {
-                                alarms.filter { !it.isRepeating && !it.enabled }.forEach { a ->
-                                    app.scheduler.cancel(a.id)
-                                    app.store.delete(a.id)
-                                }
-                                RingtoneFiles.prune(this, app.store.alarms.value.map { it.ringtoneUri })
-                            },
-                            onShowDiagnostics = if (BuildConfig.DEBUG) ({ showDiagnostics = true }) else null,
-                            onOpenAbout = { showAboutPage = true },
                         )
                     }
                 }
@@ -387,19 +409,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                zoneDialog?.let { dialog ->
-                    TimeZonePickerDialog(
-                        title = if (dialog == ZoneDialog.SWITCH) "闹钟按哪个时区响？" else "更改常驻时区",
-                        selected = if (dialog == ZoneDialog.SWITCH) zoneState.activeId else zoneState.home,
-                        followOption = null,
+                if (showZoneSettings) {
+                    ZoneSettingsDialog(
+                        zoneState = zoneState,
+                        alarmZone = alarmZone,
                         pinned = pinned,
-                        onDismiss = { zoneDialog = null },
-                        onSelect = { id ->
-                            if (id != null) {
-                                app.changeZone { if (dialog == ZoneDialog.SWITCH) switchTo(id) else setHome(id) }
-                            }
-                            zoneDialog = null
-                        },
+                        onDismiss = { showZoneSettings = false },
+                        onSwitchTemporary = { id -> app.changeZone { switchTo(id) } },
+                        onChangeHome = { id -> app.changeZone { setHome(id) } },
+                        onSwitchBack = { app.changeZone { switchBackHome() } },
                     )
                 }
             }
@@ -530,8 +548,6 @@ private fun habitTemplate(type: HabitType): Alarm = when (type) {
     )
     HabitType.NONE -> Alarm()
 }
-
-private enum class ZoneDialog { SWITCH, HOME }
 
 private fun pinnedZones(state: AppSettings.ZoneState): List<PinnedZone> = buildList {
     state.home?.let { add(PinnedZone(it, "常驻")) }

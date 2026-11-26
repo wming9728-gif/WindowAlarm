@@ -74,6 +74,7 @@ fun AboutScreen(
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val baseTop = Glass.BaseTop
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
@@ -91,7 +92,7 @@ fun AboutScreen(
                 GlassCard(
                     Modifier.fillMaxWidth(),
                     shape = cardShape(26.dp),
-                    fill = Color.White.copy(alpha = 0.36f),
+                    fill = Glass.FillSoft,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -205,9 +206,9 @@ fun AboutScreen(
                     .drawBehind {
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Glass.BaseTop.copy(alpha = 0.97f),
-                                0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0f),
+                                0f to baseTop.copy(alpha = 0.97f),
+                                0.72f to baseTop.copy(alpha = 0.92f),
+                                1f to baseTop.copy(alpha = 0f),
                             ),
                         )
                     }
@@ -297,7 +298,7 @@ private fun AboutSectionCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.32f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Text(

@@ -78,6 +78,7 @@ fun LockScreenTestScreen(
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val baseTop = Glass.BaseTop
 
     var remainingSeconds by remember(scheduledAt) { mutableIntStateOf(0) }
     LaunchedEffect(scheduledAt) {
@@ -141,6 +142,8 @@ fun LockScreenTestScreen(
 
                     TestStepsCard()
 
+                    HardwareKeyGuideCard(showTestFootnote = true)
+
                     if (remainingSeconds == 0) {
                         LiquidButton(
                             onClick = onStartTest,
@@ -166,9 +169,9 @@ fun LockScreenTestScreen(
                     .drawBehind {
                         drawRect(
                             Brush.verticalGradient(
-                                0f to Glass.BaseTop.copy(alpha = 0.97f),
-                                0.72f to Glass.BaseTop.copy(alpha = 0.92f),
-                                1f to Glass.BaseTop.copy(alpha = 0f),
+                                0f to baseTop.copy(alpha = 0.97f),
+                                0.72f to baseTop.copy(alpha = 0.92f),
+                                1f to baseTop.copy(alpha = 0f),
                             ),
                         )
                     }
@@ -214,7 +217,7 @@ private fun CountdownCard(remainingSeconds: Int, onCancel: () -> Unit) {
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.56f),
+        fill = Glass.Fill,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -288,7 +291,7 @@ private fun TestResultCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.50f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -342,7 +345,7 @@ private fun PreTestChecklistCard(
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Color.White.copy(alpha = 0.36f),
+        fill = Glass.FillSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -414,7 +417,7 @@ private fun TestStepsCard() {
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Color.White.copy(alpha = 0.28f),
+        fill = Glass.FillSubtle,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -449,6 +452,65 @@ private fun TestStepsCard() {
                     color = Glass.Ink,
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun HardwareKeyGuideCard(
+    showTestFootnote: Boolean = false,
+) {
+    val items = listOf(
+        stringResource(R.string.hardware_key_power_label) to stringResource(R.string.hardware_key_power_action),
+        stringResource(R.string.hardware_key_vol_up_label) to stringResource(R.string.hardware_key_vol_up_action),
+        stringResource(R.string.hardware_key_vol_down_label) to stringResource(R.string.hardware_key_vol_down_action),
+    )
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        shape = cardShape(24.dp),
+        fill = Glass.FillSubtle,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(R.string.hardware_key_guide_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Glass.InkSoft,
+        )
+        items.forEachIndexed { idx, (keyLabel, actionLabel) ->
+            if (idx > 0) GlassDivider()
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    keyLabel,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.Ink,
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .background(Glass.Chip)
+                        .border(0.6.dp, Glass.Rim, PillShape)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                Text(
+                    actionLabel,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.Ink,
+                )
+            }
+        }
+        if (showTestFootnote) {
+            Text(
+                stringResource(R.string.hardware_key_guide_footnote),
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp,
+                color = Glass.InkSoft,
+            )
         }
     }
 }

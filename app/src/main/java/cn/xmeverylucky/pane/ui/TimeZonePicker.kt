@@ -27,12 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.xmeverylucky.pane.data.AppSettings
 import com.kyant.shapes.RoundedRectangle
 import java.time.Instant
 import java.time.ZoneId
@@ -100,7 +104,7 @@ fun TimeZoneList(
                     Modifier
                         .height(44.dp)
                         .clip(searchShape)
-                        .background(Color.White.copy(alpha = 0.55f))
+                        .background(Glass.InputFill)
                         .border(0.8.dp, Glass.Rim, searchShape)
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
@@ -159,6 +163,130 @@ fun TimeZonePickerDialog(
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = { TimeZoneList(selected, followOption, pinned, onSelect, Modifier.height(480.dp)) },
     )
+}
+
+private enum class ZoneSettingsTab(val label: String) {
+    TEMPORARY("临时切换"),
+    HOME("更改常驻"),
+}
+
+@Composable
+fun ZoneSettingsDialog(
+    zoneState: AppSettings.ZoneState,
+    alarmZone: ZoneId,
+    pinned: List<PinnedZone>,
+    onDismiss: () -> Unit,
+    onSwitchTemporary: (String) -> Unit,
+    onChangeHome: (String) -> Unit,
+    onSwitchBack: () -> Unit,
+) {
+    var tab by remember { mutableStateOf(ZoneSettingsTab.TEMPORARY) }
+    val now = remember { Instant.now() }
+    val homeZone = remember(zoneState.home) { zoneState.home?.let { ZoneId.of(it) } ?: alarmZone }
+    val selectedId = if (tab == ZoneSettingsTab.TEMPORARY) zoneState.activeId else zoneState.home
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = if (zoneState.isAway) {
+            {
+                TextButton(
+                    onClick = {
+                        onSwitchBack()
+                        onDismiss()
+                    },
+                ) {
+                    Text("切回${placeName(homeZone)}")
+                }
+            }
+        } else {
+            null
+        },
+        title = { Text("时区设置", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(500.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ZoneSettingsTabBar(selected = tab, onSelect = { tab = it })
+                val hint = when (tab) {
+                    ZoneSettingsTab.TEMPORARY -> if (zoneState.isAway) {
+                        "当前临时：${placeName(alarmZone)}（${shortUtcOffset(alarmZone, now)}）· 常驻：${placeName(homeZone)}"
+                    } else {
+                        "当前按常驻时区「${placeName(alarmZone)} · ${shortUtcOffset(alarmZone, now)}」响铃，出行时可在此临时切换"
+                    }
+                    ZoneSettingsTab.HOME ->
+                        "当前常驻：${placeName(homeZone)}（${shortUtcOffset(homeZone, now)}），修改后默认闹钟将按新常驻时区计算"
+                }
+                Text(
+                    hint,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = Glass.InkSoft,
+                )
+                TimeZoneList(
+                    selected = selectedId,
+                    followOption = null,
+                    pinned = pinned,
+                    onSelect = { id ->
+                        if (id != null) {
+                            if (tab == ZoneSettingsTab.TEMPORARY) {
+                                onSwitchTemporary(id)
+                            } else {
+                                onChangeHome(id)
+                            }
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun ZoneSettingsTabBar(
+    selected: ZoneSettingsTab,
+    onSelect: (ZoneSettingsTab) -> Unit,
+) {
+    val trackShape = RoundedRectangle(14.dp)
+    val itemShape = RoundedRectangle(11.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(trackShape)
+            .background(Glass.SegmentTrack)
+            .border(0.6.dp, Glass.Rim, trackShape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ZoneSettingsTab.entries.forEach { item ->
+            val isSelected = item == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(itemShape)
+                    .background(if (isSelected) Glass.SegmentActive else Color.Transparent)
+                    .then(
+                        if (isSelected) Modifier.border(0.6.dp, Glass.Rim, itemShape) else Modifier,
+                    )
+                    .semantics { this.selected = isSelected }
+                    .clickable(role = Role.Tab) { onSelect(item) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    item.label,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) Glass.Ink else Glass.InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable

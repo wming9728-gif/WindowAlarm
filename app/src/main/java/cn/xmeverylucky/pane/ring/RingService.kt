@@ -5,8 +5,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.KeyguardManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -20,10 +22,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.diag.DiagLog
@@ -45,7 +46,10 @@ class RingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = Runnable { stopRinging() }
+    private var crescendoTask: Runnable? = null
     private var popupCheck: Runnable? = null
+    private var screenOffReceiver: BroadcastReceiver? = null
+    private val screenOffSnoozeGuard = ScreenOffSnoozeGuard()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,6 +76,7 @@ class RingService : Service() {
         startInForeground(buildNotification(alarm))
         DiagLog.log("闹钟#$id 响铃服务已在前台运行，延迟=${triggerDelayMs}ms，全屏通知权限=${canFullScreen()}，响铃通知重要程度=${ringChannelImportance(this)}")
         _ringing.value = Ringing(alarm.id, Instant.now(), triggerDelayMs)
+        registerScreenOffReceiver()
         showRingScreen(alarm.id, triggerDelayMs)
 
         val wl = wakeLock ?: getSystemService(PowerManager::class.java)
@@ -80,15 +85,16 @@ class RingService : Service() {
             .also { wakeLock = it }
         wl.acquire(MAX_RING_MS + 10_000)
         releaseHandoffWakeLock()
-        startSound(alarm)
-        if (alarm.vibrate) startVibration() else stopVibration()
-
         val duration = when {
             isTest -> TEST_RING_MAX_MS
             alarm.mode == AlarmMode.REPEAT_IN_WINDOW ->
                 (alarm.intervalMinutes * 60_000L - 10_000).coerceIn(20_000, 60_000)
             else -> MAX_RING_MS
         }
+        val settings = App.of(this).settings
+        startSound(alarm, duration, settings.crescendoSeconds.value)
+        if (settings.globalVibrate.value && alarm.vibrate) startVibration() else stopVibration()
+
         handler.removeCallbacks(autoStop)
         handler.postDelayed(autoStop, duration)
     }
@@ -120,6 +126,8 @@ class RingService : Service() {
     }
 
     private fun releasePlayer() {
+        crescendoTask?.let(handler::removeCallbacks)
+        crescendoTask = null
         player?.let { mp ->
             mp.setOnErrorListener(null)
             runCatching { if (mp.isPlaying) mp.stop() }
@@ -128,7 +136,7 @@ class RingService : Service() {
         player = null
     }
 
-    private fun startSound(alarm: Alarm) {
+    private fun startSound(alarm: Alarm, ringDurationMs: Long, crescendoSeconds: Int) {
         releasePlayer()
         if (alarm.ringtoneUri == GentleReminderNotifier.SILENT_URI) {
             abandonAudioFocus()
@@ -143,9 +151,11 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
+        val crescendoMs = AlarmFeedback.effectiveCrescendoMs(crescendoSeconds, ringDurationMs)
         requestAudioFocus(alarmAttrs)
         for (uri in uris) {
             val mp = MediaPlayer()
+            var pendingCrescendo: Runnable? = null
             val ok = runCatching {
                 mp.setAudioAttributes(alarmAttrs)
                 mp.setDataSource(this, uri)
@@ -155,13 +165,18 @@ class RingService : Service() {
                     true
                 }
                 mp.prepare()
+                if (crescendoMs > 0L) {
+                    pendingCrescendo = AlarmFeedback.startCrescendo(mp, crescendoMs, handler) { player === mp }
+                }
                 mp.start()
             }.isSuccess
             if (ok) {
-                DiagLog.log("闹钟#${alarm.id} 正在播放铃声 $uri")
+                DiagLog.log("闹钟#${alarm.id} 正在播放铃声 $uri（渐强=${crescendoMs}ms）")
                 player = mp
+                crescendoTask = pendingCrescendo
                 return
             }
+            pendingCrescendo?.let(handler::removeCallbacks)
             DiagLog.log("闹钟#${alarm.id} 铃声无法播放 $uri")
             runCatching { mp.release() }
         }
@@ -232,14 +247,13 @@ class RingService : Service() {
         Build.VERSION.SDK_INT < 34 || getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
     private fun startVibration() {
-        val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(VibratorManager::class.java).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Vibrator::class.java)
-        }
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0))
-        vibrator = v
+        stopVibration()
+        vibrator = AlarmFeedback.startVibration(
+            context = this,
+            pattern = longArrayOf(0, 800, 600),
+            repeat = 0,
+            isAlarmUsage = true,
+        )
     }
 
     private fun stopVibration() {
@@ -247,7 +261,41 @@ class RingService : Service() {
         vibrator = null
     }
 
+    private fun registerScreenOffReceiver() {
+        unregisterScreenOffReceiver()
+        val interactive = getSystemService(PowerManager::class.java).isInteractive
+        screenOffSnoozeGuard.onRingingStarted(interactive, SystemClock.elapsedRealtime())
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val now = SystemClock.elapsedRealtime()
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_ON -> screenOffSnoozeGuard.onScreenOn(now)
+                    Intent.ACTION_SCREEN_OFF -> {
+                        val current = _ringing.value ?: return
+                        if (screenOffSnoozeGuard.shouldTriggerOnScreenOff(now)) {
+                            DiagLog.log("闹钟#${current.alarmId} 检测到电源键熄屏，触发贪睡")
+                            snooze(current.alarmId)
+                        }
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenOffReceiver = receiver
+    }
+
+    private fun unregisterScreenOffReceiver() {
+        screenOffReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenOffReceiver = null
+        screenOffSnoozeGuard.reset()
+    }
+
     private fun stopRinging() {
+        unregisterScreenOffReceiver()
         handler.removeCallbacks(autoStop)
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = null
@@ -264,6 +312,7 @@ class RingService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterScreenOffReceiver()
         if (_ringing.value != null) stopRinging()
         super.onDestroy()
     }
@@ -414,5 +463,36 @@ class RingService : Service() {
                 Intent(context, RingService::class.java).setAction(action).putExtra(EXTRA_ALARM_ID, alarmId),
             )
         }
+    }
+}
+
+internal class ScreenOffSnoozeGuard(
+    private val guardMs: Long = DEFAULT_GUARD_MS,
+) {
+    private var screenWasInteractive = false
+    private var screenReadyAtElapsedMs = 0L
+
+    fun onRingingStarted(isInteractiveNow: Boolean, nowElapsedMs: Long) {
+        screenWasInteractive = isInteractiveNow
+        screenReadyAtElapsedMs = if (isInteractiveNow) nowElapsedMs else 0L
+    }
+
+    fun onScreenOn(nowElapsedMs: Long) {
+        screenWasInteractive = true
+        screenReadyAtElapsedMs = nowElapsedMs
+    }
+
+    fun shouldTriggerOnScreenOff(nowElapsedMs: Long): Boolean {
+        if (!screenWasInteractive) return false
+        return nowElapsedMs - screenReadyAtElapsedMs >= guardMs
+    }
+
+    fun reset() {
+        screenWasInteractive = false
+        screenReadyAtElapsedMs = 0L
+    }
+
+    companion object {
+        const val DEFAULT_GUARD_MS = 500L
     }
 }
