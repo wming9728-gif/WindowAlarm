@@ -12,7 +12,6 @@ import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.scheduler.AlarmScheduler
 import cn.xmeverylucky.pane.ui.clearFormatCaches
-import cn.xmeverylucky.pane.zone.ZoneStatusNotifier
 import java.io.File
 
 class App : Application() {
@@ -40,12 +39,10 @@ class App : Application() {
         } else {
             DiagLog.purge(storage.filesDir)
         }
-        migrateToDeviceStorage(storage)
         store = AlarmStore(File(storage.filesDir, ALARMS_FILE))
         settings = AppSettings(storage)
         scheduler = AlarmScheduler(this, store, settings, storage.getSharedPreferences(SCHEDULER_PREFS, MODE_PRIVATE))
         createChannels()
-        ZoneStatusNotifier.clearLegacy(this)
         if (settings.privacyAccepted.value) {
             scheduler.rescheduleAll("进程启动")
         }
@@ -69,22 +66,6 @@ class App : Application() {
     fun changeZone(change: AppSettings.() -> Unit) {
         settings.change()
         scheduler.rescheduleAll("修改时区")
-    }
-
-    private fun migrateToDeviceStorage(storage: Context) {
-        if (!getSystemService(UserManager::class.java).isUserUnlocked) return
-        for (name in arrayOf(ALARMS_FILE, HABITS_FILE)) {
-            val old = File(filesDir, name)
-            val new = File(storage.filesDir, name)
-            if (old.exists() && !new.exists()) {
-                old.copyTo(new)
-                old.delete()
-                DiagLog.log("已把 $name 迁移到设备加密存储")
-            }
-        }
-        if (File(dataDir, "shared_prefs/${AppSettings.PREFS_NAME}.xml").exists()) {
-            storage.moveSharedPreferencesFrom(this, AppSettings.PREFS_NAME)
-        }
     }
 
     private fun createChannels() {

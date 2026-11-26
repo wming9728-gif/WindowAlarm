@@ -1,9 +1,7 @@
 package cn.xmeverylucky.pane.ui
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.xmeverylucky.pane.BuildConfig
 import cn.xmeverylucky.pane.R
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -68,7 +67,6 @@ fun AboutScreen(
     onRevokePrivacy: () -> Unit,
 ) {
     val context = LocalContext.current
-    val versionInfo = remember(context) { readAppVersion(context) }
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
     var showRevokeConfirm by remember { mutableStateOf(false) }
 
@@ -118,7 +116,7 @@ fun AboutScreen(
                                 color = Glass.Ink,
                             )
                             Text(
-                                stringResource(R.string.about_version_format, versionInfo.first, versionInfo.second),
+                                stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                                 fontSize = 13.sp,
                                 color = Glass.InkSoft,
                             )
@@ -327,22 +325,6 @@ private fun AboutRow(title: String, onClick: () -> Unit) {
         Icon(GlassIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.InkSoft)
     }
 }
-
-private fun readAppVersion(context: android.content.Context): Pair<String, Long> = runCatching {
-    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0)
-    }
-    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        info.longVersionCode
-    } else {
-        @Suppress("DEPRECATION")
-        info.versionCode.toLong()
-    }
-    (info.versionName ?: "1.0") to code
-}.getOrDefault("1.0" to 1L)
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable

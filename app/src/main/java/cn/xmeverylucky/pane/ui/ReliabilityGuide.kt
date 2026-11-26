@@ -32,9 +32,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,9 +54,14 @@ import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.BuildConfig
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.ring.TestRingOutcome
+import cn.xmeverylucky.pane.ring.TestRingResult
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.util.Locale
 
 private val GuideTopBarHeight = 60.dp
 
@@ -61,6 +71,7 @@ data class ReliabilityPermissionState(
     val fullScreenGranted: Boolean,
     val batteryIgnoring: Boolean,
     val ringChannelHigh: Boolean,
+    val lockScreenPopupFailed: Boolean = false,
 )
 
 object OemPermissionNavigator {
@@ -337,7 +348,11 @@ fun ReliabilityGuideCards(
         OemGuideRow(
             title = stringResource(R.string.reliability_bg_popup_title),
             desc = stringResource(R.string.reliability_bg_popup_desc),
-            statusBadge = null,
+            statusBadge = if (permissions.lockScreenPopupFailed) {
+                stringResource(R.string.reliability_bg_popup_warning) to true
+            } else {
+                null
+            },
             actionLabel = stringResource(R.string.reliability_action_setup),
             onAction = onOpenBackgroundPopup,
         )
@@ -388,6 +403,10 @@ fun ReliabilityGuideCards(
 @Composable
 fun ReliabilityGuideScreen(
     permissions: ReliabilityPermissionState,
+    testScheduledAt: Instant? = null,
+    testResult: TestRingResult? = null,
+    onOpenLockScreenTest: () -> Unit = {},
+    onCancelLockScreenTest: () -> Unit = {},
     onBack: () -> Unit,
     onDone: () -> Unit,
     onRequestNotification: () -> Unit,
@@ -421,6 +440,14 @@ fun ReliabilityGuideScreen(
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = Glass.InkSoft,
+                    )
+
+                    LockScreenTestCard(
+                        permissions = permissions,
+                        scheduledAt = testScheduledAt,
+                        result = testResult,
+                        onOpenTestGuide = onOpenLockScreenTest,
+                        onCancelTest = onCancelLockScreenTest,
                     )
 
                     ReliabilityGuideCards(
@@ -499,6 +526,122 @@ private fun ReliabilityTopBar(
 }
 
 @Composable
+private fun LockScreenTestCard(
+    permissions: ReliabilityPermissionState,
+    scheduledAt: Instant?,
+    result: TestRingResult?,
+    onOpenTestGuide: () -> Unit,
+    onCancelTest: () -> Unit,
+) {
+    var remainingSeconds by remember(scheduledAt) { mutableIntStateOf(0) }
+    LaunchedEffect(scheduledAt) {
+        if (scheduledAt == null) {
+            remainingSeconds = 0
+            return@LaunchedEffect
+        }
+        while (true) {
+            val diffMs = scheduledAt.toEpochMilli() - System.currentTimeMillis()
+            if (diffMs <= 0L) {
+                remainingSeconds = 0
+                break
+            }
+            remainingSeconds = ((diffMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+            delay(250)
+        }
+    }
+
+    val outcome = result?.outcome
+    val delayText = result?.let { String.format(Locale.US, "%.1f", it.delayMs / 1000.0) }
+    val statusBadge: Pair<String, Boolean>? = when {
+        permissions.lockScreenPopupFailed || outcome == TestRingOutcome.FAILED_LOCKED ->
+            stringResource(R.string.reliability_test_badge_failed) to true
+        outcome == TestRingOutcome.DELAYED && delayText != null ->
+            stringResource(R.string.reliability_test_badge_delayed_format, delayText) to true
+        outcome == TestRingOutcome.PASSED_LOCKED ->
+            stringResource(R.string.reliability_test_badge_passed) to false
+        outcome == TestRingOutcome.PASSED_UNLOCKED ->
+            stringResource(R.string.reliability_test_badge_unlocked) to true
+        else -> null
+    }
+    val missingBasePermission = !permissions.notificationGranted ||
+        !permissions.exactAlarmGranted ||
+        (Build.VERSION.SDK_INT >= 34 && !permissions.fullScreenGranted)
+
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        shape = cardShape(26.dp),
+        fill = Color.White.copy(alpha = 0.44f),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(R.string.reliability_test_title),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Glass.Ink,
+        )
+        if (remainingSeconds > 0) {
+            Text(
+                stringResource(R.string.reliability_test_countdown_format, remainingSeconds),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.Accent,
+            )
+            Text(
+                stringResource(R.string.reliability_test_waiting_hint),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LiquidButton(
+                    onClick = onOpenTestGuide,
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                ) {
+                    Text(stringResource(R.string.reliability_test_enter), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                TextButton(
+                    onClick = onCancelTest,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(stringResource(R.string.reliability_test_cancel), fontSize = 13.sp, color = Glass.InkSoft)
+                }
+            }
+        } else {
+            Text(
+                stringResource(R.string.reliability_test_desc),
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
+            if (statusBadge != null) {
+                StatusBadge(text = statusBadge.first, isWarning = statusBadge.second)
+            }
+            if (missingBasePermission) {
+                Text(
+                    stringResource(R.string.reliability_test_permission_hint),
+                    fontSize = 11.5.sp,
+                    lineHeight = 17.sp,
+                    color = Glass.Danger,
+                )
+            }
+            LiquidButton(
+                onClick = onOpenTestGuide,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                tint = Glass.Accent,
+            ) {
+                Text(
+                    stringResource(R.string.reliability_test_enter),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SystemPermissionRow(
     title: String,
     desc: String,
@@ -559,7 +702,7 @@ private fun OemGuideRow(
 }
 
 @Composable
-private fun StatusBadge(text: String, isWarning: Boolean) {
+internal fun StatusBadge(text: String, isWarning: Boolean) {
     val bg = if (isWarning) Color(0x28FF8A00) else Color(0x2634C759)
     val fg = if (isWarning) Color(0xFF9A4D00) else Color(0xFF1F7A3E)
     Text(

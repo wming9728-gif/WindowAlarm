@@ -1,3 +1,1 @@
--keepclassmembers class cn.xmeverylucky.pane.R$raw {
-    public static int ring_*;
-}
+# 项目暂无需额外 ProGuard 保留规则

@@ -101,9 +101,11 @@ import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.data.RingtoneFiles
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.ChinaHolidayCalendar
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ReminderStyle
+import cn.xmeverylucky.pane.domain.ScheduleMode
 import cn.xmeverylucky.pane.ring.GentleReminderNotifier
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -265,7 +267,11 @@ fun AlarmEditScreen(
     }
 
     dateDialog?.let { field ->
-        val initialDate = draft.oneShotDate?.takeIf { draft.oneShotDateExplicit } ?: LocalDate.now(alarmZone)
+        val initialDate = if (field == DateField.ONE_SHOT) {
+            draft.oneShotDate?.takeIf { draft.oneShotDateExplicit } ?: LocalDate.now(alarmZone)
+        } else {
+            LocalDate.now(alarmZone)
+        }
         val state = rememberDatePickerState(
             initialSelectedDateMillis = initialDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
         )
@@ -275,10 +281,16 @@ fun AlarmEditScreen(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         val date = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        draft = if (field == DateField.SKIP) {
-                            draft.copy(skipDates = draft.skipDates + date)
-                        } else {
-                            draft.copy(oneShotDate = date, oneShotDateExplicit = true)
+                        draft = when (field) {
+                            DateField.SKIP -> draft.copy(
+                                skipDates = draft.skipDates + date,
+                                includeDates = draft.includeDates - date,
+                            )
+                            DateField.INCLUDE -> draft.copy(
+                                includeDates = draft.includeDates + date,
+                                skipDates = draft.skipDates - date,
+                            )
+                            DateField.ONE_SHOT -> draft.copy(oneShotDate = date, oneShotDateExplicit = true)
                         }
                     }
                     dateDialog = null
@@ -304,7 +316,7 @@ fun AlarmEditScreen(
 }
 
 private enum class TimeField { START, END }
-private enum class DateField { ONE_SHOT, SKIP }
+private enum class DateField { ONE_SHOT, SKIP, INCLUDE }
 
 private val EditTopBarHeight = 60.dp
 
@@ -416,10 +428,12 @@ private fun TimingCard(
             draft.windowStart,
             draft.windowEnd,
             draft.intervalMinutes,
+            draft.scheduleMode,
             draft.weekdays,
             draft.oneShotDate,
             draft.oneShotDateExplicit,
             draft.skipDates,
+            draft.includeDates,
             draft.zoneId,
             alarmZone,
         ) {
@@ -556,32 +570,69 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
             Text("重复", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(describeDays(draft), fontSize = 12.sp, color = Glass.InkSoft)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            DayOfWeek.entries.forEach { day ->
-                DayCircle(day, draft.repeatsOn(day)) {
-                    val nextWeekdays = draft.weekdays xor Alarm.dayBit(day)
-                    onChange(
-                        if (nextWeekdays == 0) {
-                            draft.copy(weekdays = 0, oneShotDate = null, oneShotDateExplicit = false)
-                        } else {
-                            draft.copy(weekdays = nextWeekdays)
-                        },
-                    )
+        SegmentedSelector(
+            options = listOf(
+                ScheduleMode.WEEKDAYS to "按星期",
+                ScheduleMode.CN_WORKDAY to "法定工作日",
+                ScheduleMode.CN_HOLIDAY to "法定休息日",
+            ),
+            selected = draft.scheduleMode,
+            onSelect = { mode -> onChange(draft.copy(scheduleMode = mode)) },
+        )
+        when (draft.scheduleMode) {
+            ScheduleMode.WEEKDAYS -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    DayOfWeek.entries.forEach { day ->
+                        DayCircle(day, draft.repeatsOn(day)) {
+                            val nextWeekdays = draft.weekdays xor Alarm.dayBit(day)
+                            onChange(
+                                if (nextWeekdays == 0) {
+                                    draft.copy(weekdays = 0, oneShotDate = null, oneShotDateExplicit = false)
+                                } else {
+                                    draft.copy(weekdays = nextWeekdays)
+                                },
+                            )
+                        }
+                    }
                 }
             }
+            ScheduleMode.CN_WORKDAY -> Text(
+                "自动跳过中国大陆法定节假日，并在周末调休补班日响铃（已内置 ${ChinaHolidayCalendar.SUPPORTED_YEARS.first}–${ChinaHolidayCalendar.SUPPORTED_YEARS.last} 年官方安排，超出年份将按周一至周五推算）",
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
+            ScheduleMode.CN_HOLIDAY -> Text(
+                "在双休日及中国大陆法定节假日响铃，自动跳过周末调休补班日（已内置 ${ChinaHolidayCalendar.SUPPORTED_YEARS.first}–${ChinaHolidayCalendar.SUPPORTED_YEARS.last} 年官方安排，超出年份将按周六、周日推算）",
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
         }
         HorizontalDivider(color = Glass.Divider)
         if (draft.isRepeating) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("跳过的日期（如节假日）", fontSize = 12.sp, color = Glass.InkSoft)
+                Text("跳过的日期（如请假、临时休息）", fontSize = 12.sp, color = Glass.InkSoft)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     draft.skipDates.sorted().forEach { date ->
-                        SkipDateChip(date) { onChange(draft.copy(skipDates = draft.skipDates - date)) }
+                        DateChip(date) { onChange(draft.copy(skipDates = draft.skipDates - date)) }
                     }
                     AddChip { onPickDate(DateField.SKIP) }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("额外响铃日期（如临时加班、自定义补班）", fontSize = 12.sp, color = Glass.InkSoft)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    draft.includeDates.sorted().forEach { date ->
+                        DateChip(date) { onChange(draft.copy(includeDates = draft.includeDates - date)) }
+                    }
+                    AddChip { onPickDate(DateField.INCLUDE) }
                 }
             }
         } else {
@@ -624,7 +675,7 @@ private fun DayCircle(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun SkipDateChip(date: LocalDate, onRemove: () -> Unit) {
+private fun DateChip(date: LocalDate, onRemove: () -> Unit) {
     Row(
         Modifier
             .height(32.dp)
@@ -757,7 +808,7 @@ private fun SettingsCard(
         HorizontalDivider(color = Glass.Divider)
 
         val ringtoneTitle = remember(draft.ringtoneUri, draft.reminderStyle) {
-            val uri = draft.ringtoneUri?.takeUnless { it.startsWith("android.resource://") }
+            val uri = draft.ringtoneUri
             when (uri) {
                 GentleReminderNotifier.SILENT_URI -> "静音（仅震动）"
                 null -> if (draft.reminderStyle == ReminderStyle.GENTLE) "系统默认通知音" else "系统默认闹铃"
@@ -958,22 +1009,32 @@ private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
         draft.windowStart,
         draft.windowEnd,
         draft.intervalMinutes,
+        draft.scheduleMode,
         draft.weekdays,
         draft.oneShotDate,
         draft.oneShotDateExplicit,
         draft.skipDates,
+        draft.includeDates,
         draft.zoneId,
         appZone,
     ) {
         val now = Instant.now()
         val probe = probeForPreview(draft, appZone, now)
         val times = NextTriggerCalculator.upcoming(probe, now, appZone, 5)
+        val ownZone = NextTriggerCalculator.zoneOf(draft, appZone)
         val fixedZone = draft.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
         val today = now.atZone(appZone).toLocalDate()
         times.mapIndexed { i, t ->
             val local = t.atZone(appZone)
+            val ownDate = t.atZone(ownZone).toLocalDate()
             val sameDayAsPrevious = i > 0 && times[i - 1].atZone(appZone).toLocalDate() == local.toLocalDate()
-            val day = if (sameDayAsPrevious) "" else dayLabel(local.toLocalDate(), today) + " "
+            val tag = when {
+                ownDate in draft.includeDates -> "(额外)"
+                draft.scheduleMode == ScheduleMode.CN_WORKDAY && ChinaHolidayCalendar.isMakeupWorkday(ownDate) -> "(补班)"
+                draft.scheduleMode == ScheduleMode.CN_HOLIDAY && ChinaHolidayCalendar.isOfficialHoliday(ownDate) -> "(假日)"
+                else -> ""
+            }
+            val day = if (sameDayAsPrevious) "" else dayLabel(local.toLocalDate(), today) + tag + " "
             val alt = fixedZone?.let { "（${placeName(it)} ${t.atZone(it).toLocalTime().hm()}）" } ?: ""
             "$day${local.toLocalTime().hm()}$alt"
         }
@@ -1049,7 +1110,7 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
 }
 
 private fun startPreview(context: android.content.Context, ringtoneUri: String?, onDone: () -> Unit): MediaPlayer? {
-    val uri = ringtoneUri?.takeUnless { it.startsWith("android.resource://") }?.let(Uri::parse)
+    val uri = ringtoneUri?.let(Uri::parse)
         ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
     val mp = MediaPlayer()
     return runCatching {

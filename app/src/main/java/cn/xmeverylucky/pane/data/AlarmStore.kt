@@ -4,6 +4,7 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.ReminderStyle
+import cn.xmeverylucky.pane.domain.ScheduleMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,10 +72,12 @@ private fun Alarm.toJson() = JSONObject().apply {
     put("windowStart", windowStart.toString())
     putOpt("windowEnd", windowEnd?.toString())
     put("intervalMinutes", intervalMinutes)
+    put("scheduleMode", scheduleMode.name)
     put("weekdays", weekdays)
     putOpt("oneShotDate", oneShotDate?.toString())
     put("oneShotDateExplicit", oneShotDateExplicit)
     put("skipDates", JSONArray(skipDates.sorted().map { it.toString() }))
+    put("includeDates", JSONArray(includeDates.sorted().map { it.toString() }))
     putOpt("ringtoneUri", ringtoneUri)
     put("vibrate", vibrate)
     put("snoozeMinutes", snoozeMinutes)
@@ -86,6 +89,7 @@ private fun Alarm.toJson() = JSONObject().apply {
 
 private fun JSONObject.toAlarm(): Alarm {
     val skip = optJSONArray("skipDates")
+    val include = optJSONArray("includeDates")
     return Alarm(
         id = getLong("id"),
         label = optString("label"),
@@ -95,11 +99,15 @@ private fun JSONObject.toAlarm(): Alarm {
         windowStart = LocalTime.parse(getString("windowStart")),
         windowEnd = optStringOrNull("windowEnd")?.let(LocalTime::parse),
         intervalMinutes = optInt("intervalMinutes", 5),
+        scheduleMode = optStringOrNull("scheduleMode")
+            ?.let { runCatching { ScheduleMode.valueOf(it) }.getOrNull() }
+            ?: ScheduleMode.WEEKDAYS,
         weekdays = optInt("weekdays"),
         oneShotDate = optStringOrNull("oneShotDate")?.let(LocalDate::parse),
         oneShotDateExplicit = optBoolean("oneShotDateExplicit", false),
         skipDates = if (skip == null) emptySet() else (0 until skip.length()).map { LocalDate.parse(skip.getString(it)) }.toSet(),
-        ringtoneUri = optStringOrNull("ringtoneUri")?.takeUnless { it.startsWith("android.resource://") },
+        includeDates = if (include == null) emptySet() else (0 until include.length()).map { LocalDate.parse(include.getString(it)) }.toSet(),
+        ringtoneUri = optStringOrNull("ringtoneUri"),
         vibrate = optBoolean("vibrate", true),
         snoozeMinutes = optInt("snoozeMinutes", 5),
         dismissedUntil = if (has("dismissedUntil")) getLong("dismissedUntil") else null,

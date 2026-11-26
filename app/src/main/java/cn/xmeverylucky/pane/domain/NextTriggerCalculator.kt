@@ -90,29 +90,6 @@ object NextTriggerCalculator {
     fun zoneOf(alarm: Alarm, defaultZone: ZoneId): ZoneId =
         alarm.zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone
 
-    internal fun occurrence(alarm: Alarm, date: LocalDate, zone: ZoneId): List<Instant> =
-        localPoints(alarm, date)
-            .map { ZonedDateTime.of(it, zone).toInstant() }
-            .distinct()
-            .sorted()
-
-    internal fun localPoints(alarm: Alarm, date: LocalDate): List<LocalDateTime> {
-        val start = date.atTime(alarm.windowStart)
-        val end = windowEnd(alarm, start)
-        return when (alarm.mode) {
-            AlarmMode.FIXED -> listOf(start)
-            AlarmMode.REPEAT_IN_WINDOW -> {
-                val step = alarm.intervalMinutes.coerceAtLeast(1).toLong()
-                generateSequence(start) { it.plusMinutes(step) }
-                    .takeWhile { !it.isAfter(end) }
-                    .toList()
-            }
-            AlarmMode.RANDOM_IN_WINDOW -> {
-                listOf(randomPointInWindow(alarm, date, start, end))
-            }
-        }
-    }
-
     private fun randomPointInWindow(
         alarm: Alarm,
         date: LocalDate,
@@ -137,7 +114,6 @@ object NextTriggerCalculator {
                 val lastLocal = start.plusMinutes((totalMinutes / step) * step)
                 val latestPossible = ZonedDateTime.of(lastLocal, zone).toInstant().plusSeconds(DST_SAFETY_SECONDS)
                 if (!latestPossible.isAfter(threshold)) return false
-                // 若最后一个点本身就晚于阈值，必然存在满足条件的触发点
                 if (ZonedDateTime.of(lastLocal, zone).toInstant().isAfter(threshold)) return true
                 // 仅在夏令时跳变临界区（2 小时窗口内）检查末尾若干步长
                 val safeStartLocal = threshold.minusSeconds(DST_SAFETY_SECONDS).atZone(zone).toLocalDateTime()
@@ -247,8 +223,14 @@ object NextTriggerCalculator {
             .take(MAX_DAYS_AHEAD.toInt())
             .filter { matchesDate(alarm, it) }
 
-    private fun matchesDate(alarm: Alarm, date: LocalDate): Boolean {
+    internal fun matchesDate(alarm: Alarm, date: LocalDate): Boolean {
         if (date in alarm.skipDates) return false
-        return if (alarm.isRepeating) alarm.repeatsOn(date.dayOfWeek) else date == alarm.oneShotDate
+        if (!alarm.isRepeating) return date == alarm.oneShotDate
+        if (date in alarm.includeDates) return true
+        return when (alarm.scheduleMode) {
+            ScheduleMode.WEEKDAYS -> alarm.repeatsOn(date.dayOfWeek)
+            ScheduleMode.CN_WORKDAY -> ChinaHolidayCalendar.isWorkday(date)
+            ScheduleMode.CN_HOLIDAY -> ChinaHolidayCalendar.isRestDay(date)
+        }
     }
 }

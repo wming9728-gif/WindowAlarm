@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.domain.Alarm
-import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import com.kyant.backdrop.Backdrop
@@ -343,7 +342,6 @@ private fun HabitHistoryCard(
     today: LocalDate,
     records: Map<LocalDate, HabitStore.DailyCounts>,
 ) {
-    // 按时间正序排列：左起 6 天前 -> 右侧今天，与宣传片柱状图完全一致
     val days = remember(today) { (6L downTo 0L).map { today.minusDays(it) } }
     val totalWater = remember(days, records) { days.sumOf { records[it]?.water ?: 0 } }
     val totalStand = remember(days, records) { days.sumOf { records[it]?.stand ?: 0 } }
@@ -573,19 +571,4 @@ private fun HabitReminderCard(
             }
         }
     }
-}
-
-private fun describeHabitReminderMeta(alarm: Alarm): String {
-    val end = alarm.windowEnd
-    val windowPart = when {
-        alarm.mode == AlarmMode.FIXED || end == null -> "${alarm.windowStart.hm()} 准时"
-        alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> "${alarm.windowStart.hm()}–${end.hm()} · 每 ${alarm.intervalMinutes} 分钟"
-        else -> "${alarm.windowStart.hm()}–${end.hm()} · 随机一次"
-    }
-    val tail = when {
-        !alarm.enabled -> "已关闭"
-        alarm.reminderStyle == ReminderStyle.GENTLE -> "仅横幅"
-        else -> describeDays(alarm)
-    }
-    return "$windowPart · $tail"
 }

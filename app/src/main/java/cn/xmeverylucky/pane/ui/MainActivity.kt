@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
     private val permissionIssues = mutableStateOf<List<PermissionIssue>>(emptyList())
     private val batteryIgnoringState = mutableStateOf(false)
+    private val testRingScheduledAtState = mutableStateOf<Instant?>(null)
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshPermissions() }
@@ -66,10 +67,12 @@ class MainActivity : ComponentActivity() {
                 val alarms by app.store.alarms.collectAsState()
                 val habitRecords by app.habitStore.records.collectAsState()
                 val zoneState by app.settings.zone.collectAsState()
+                val testResult by RingService.testRingResult.collectAsState()
                 var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
                 var showHabitPage by rememberSaveable { mutableStateOf(false) }
                 var showAboutPage by rememberSaveable { mutableStateOf(false) }
                 var showReliabilityGuide by rememberSaveable { mutableStateOf(false) }
+                var showLockScreenTest by rememberSaveable { mutableStateOf(false) }
                 var replayOnboarding by rememberSaveable { mutableStateOf(false) }
                 var zoneDialog by rememberSaveable { mutableStateOf<ZoneDialog?>(null) }
                 var showDiagnostics by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +86,7 @@ class MainActivity : ComponentActivity() {
                     fullScreenGranted = PermissionIssue.FULL_SCREEN !in issues,
                     batteryIgnoring = batteryIgnoringState.value,
                     ringChannelHigh = PermissionIssue.RING_CHANNEL !in issues,
+                    lockScreenPopupFailed = PermissionIssue.LOCK_SCREEN_POPUP in issues,
                 )
 
                 val editing = editingId?.let { id ->
@@ -145,10 +149,39 @@ class MainActivity : ComponentActivity() {
                             onFinish = { replayOnboarding = false },
                         )
                     }
+                    showLockScreenTest -> {
+                        BackHandler { showLockScreenTest = false }
+                        LockScreenTestScreen(
+                            permissions = reliabilityPermissions,
+                            scheduledAt = testRingScheduledAtState.value,
+                            testResult = testResult,
+                            onBack = { showLockScreenTest = false },
+                            onStartTest = {
+                                testRingScheduledAtState.value = app.scheduler.scheduleLockScreenTest()
+                            },
+                            onCancelTest = {
+                                app.scheduler.cancelLockScreenTest()
+                                testRingScheduledAtState.value = null
+                            },
+                            onRequestNotification = ::requestNotificationPermission,
+                            onRequestExactAlarm = { fix(PermissionIssue.EXACT_ALARM) },
+                            onRequestFullScreen = { fix(PermissionIssue.FULL_SCREEN) },
+                            onOpenBackgroundRun = { OemPermissionNavigator.openBackgroundRun(this, batteryIgnoringState.value) },
+                            onOpenAutostart = { OemPermissionNavigator.openAutostart(this) },
+                            onOpenBackgroundPopup = { OemPermissionNavigator.openBackgroundPopup(this) },
+                        )
+                    }
                     showReliabilityGuide -> {
                         BackHandler { showReliabilityGuide = false }
                         ReliabilityGuideScreen(
                             permissions = reliabilityPermissions,
+                            testScheduledAt = testRingScheduledAtState.value,
+                            testResult = testResult,
+                            onOpenLockScreenTest = { showLockScreenTest = true },
+                            onCancelLockScreenTest = {
+                                app.scheduler.cancelLockScreenTest()
+                                testRingScheduledAtState.value = null
+                            },
                             onBack = { showReliabilityGuide = false },
                             onDone = {
                                 app.settings.dismissReliabilityGuide()
@@ -194,6 +227,9 @@ class MainActivity : ComponentActivity() {
                             onOpenOnboarding = { replayOnboarding = true },
                             onRevokePrivacy = {
                                 RingService.ringing.value?.let { stopIfRinging(it.alarmId) }
+                                testRingScheduledAtState.value = null
+                                showLockScreenTest = false
+                                RingService.clearTestRingResult()
                                 app.scheduler.cancelAll("撤回隐私政策同意")
                                 app.settings.revokePrivacy()
                                 showAboutPage = false
@@ -374,6 +410,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshPermissions()
         val app = App.of(this)
+        testRingScheduledAtState.value = app.scheduler.scheduledLockScreenTestAt()
         if (app.settings.privacyAccepted.value) {
             app.scheduler.reconcileOnResume()
         }

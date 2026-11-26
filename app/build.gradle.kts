@@ -38,6 +38,9 @@ android {
         create("cn") {
             dimension = "region"
             buildConfigField("boolean", "SHOW_BATTERY_GUIDE", "true")
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
         }
         create("global") {
             dimension = "region"

@@ -23,8 +23,25 @@ class AlarmReceiver : BroadcastReceiver() {
             app.scheduler.cancel(id)
             return
         }
+        if (id == RingService.TEST_ALARM_ID) {
+            val scheduled = app.scheduler.scheduledAt(id)
+            val delayMs = scheduled?.let { Duration.between(it, Instant.now()).toMillis().coerceAtLeast(0L) } ?: 0L
+            app.scheduler.cancel(id)
+            DiagLog.log("锁屏模拟响铃测试触发，${deviceState(context, scheduled)}")
+            try {
+                RingService.acquireHandoffWakeLock(context)
+                RingService.start(context, id, delayMs)
+            } catch (e: RuntimeException) {
+                RingService.releaseHandoffWakeLock()
+                DiagLog.error("锁屏模拟响铃测试启动失败", e)
+                throw e
+            }
+            return
+        }
         val alarm = app.store.get(id)
-        DiagLog.log("闹钟#$id 触发：${if (alarm == null) "找不到这个闹钟" else if (alarm.enabled) "开始响铃" else "已关闭，忽略"}，${deviceState(context, app.scheduler.scheduledAt(id))}")
+        val scheduled = app.scheduler.scheduledAt(id)
+        val delayMs = scheduled?.let { Duration.between(it, Instant.now()).toMillis().coerceAtLeast(0L) } ?: 0L
+        DiagLog.log("闹钟#$id 触发：${if (alarm == null) "找不到这个闹钟" else if (alarm.enabled) "开始响铃" else "已关闭，忽略"}，${deviceState(context, scheduled)}")
         if (alarm == null || !alarm.enabled) return
 
         var pendingResult: PendingResult? = null
@@ -33,9 +50,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 pendingResult = goAsync()
                 GentleReminderNotifier.notify(context, alarm, pendingResult)
             } else {
-                RingService.start(context, id)
+                RingService.acquireHandoffWakeLock(context)
+                RingService.start(context, id, delayMs)
             }
         } catch (e: RuntimeException) {
+            RingService.releaseHandoffWakeLock()
             pendingResult?.finish()
             DiagLog.error("闹钟#$id 启动提醒失败", e)
             throw e

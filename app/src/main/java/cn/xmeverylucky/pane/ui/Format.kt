@@ -4,6 +4,8 @@ import android.icu.text.TimeZoneNames
 import android.icu.util.ULocale
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.ReminderStyle
+import cn.xmeverylucky.pane.domain.ScheduleMode
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -28,14 +30,34 @@ fun LocalTime.hm(): String = format(HM)
 
 fun LocalDate.mdE(): String = format(MD_E)
 
-fun describeWindow(alarm: Alarm): String {
+fun describeWindow(alarm: Alarm, ruleSeparator: String = " "): String {
     val end = alarm.windowEnd
-    return when {
-        alarm.mode == AlarmMode.FIXED || end == null -> "${alarm.windowStart.hm()} 准时响"
-        alarm.mode == AlarmMode.REPEAT_IN_WINDOW ->
-            "${alarm.windowStart.hm()}–${end.hm()}${crossMidnight(alarm)} 每 ${alarm.intervalMinutes} 分钟"
-        else -> "${alarm.windowStart.hm()}–${end.hm()}${crossMidnight(alarm)} 随机一次"
+    if (alarm.mode == AlarmMode.FIXED || end == null) {
+        return "${alarm.windowStart.hm()} 准时响"
     }
+    return "${alarm.windowStart.hm()}–${end.hm()}${crossMidnight(alarm)}$ruleSeparator${windowRule(alarm)}"
+}
+
+fun describeWindowTail(alarm: Alarm): String {
+    val end = alarm.windowEnd
+    if (alarm.mode == AlarmMode.FIXED || end == null) return "准时响"
+    return "– ${end.hm()}${crossMidnight(alarm)} · ${windowRule(alarm)}"
+}
+
+fun describeHabitReminderMeta(alarm: Alarm): String {
+    val windowPart = describeWindow(alarm, ruleSeparator = " · ")
+    val tail = when {
+        !alarm.enabled -> "已关闭"
+        alarm.reminderStyle == ReminderStyle.GENTLE -> "仅横幅"
+        else -> describeDays(alarm)
+    }
+    return "$windowPart · $tail"
+}
+
+private fun windowRule(alarm: Alarm): String = when (alarm.mode) {
+    AlarmMode.FIXED -> "准时响"
+    AlarmMode.REPEAT_IN_WINDOW -> "每 ${alarm.intervalMinutes} 分钟"
+    AlarmMode.RANDOM_IN_WINDOW -> "随机一次"
 }
 
 private fun crossMidnight(alarm: Alarm): String {
@@ -43,12 +65,16 @@ private fun crossMidnight(alarm: Alarm): String {
     return if (end.isBefore(alarm.windowStart)) "（次日）" else ""
 }
 
-fun describeDays(alarm: Alarm): String = when {
-    !alarm.isRepeating -> alarm.oneShotDate?.let { "仅 ${it.monthValue}月${it.dayOfMonth}日" } ?: "仅一次"
-    alarm.weekdays == Alarm.EVERYDAY -> "每天"
-    alarm.weekdays == Alarm.MON_TO_FRI -> "周一至周五"
-    alarm.weekdays == Alarm.SAT_SUN -> "周六、周日"
-    else -> DayOfWeek.entries.filter { alarm.repeatsOn(it) }.joinToString(" ") { it.shortCn() }
+fun describeDays(alarm: Alarm): String = when (alarm.scheduleMode) {
+    ScheduleMode.CN_WORKDAY -> "法定工作日"
+    ScheduleMode.CN_HOLIDAY -> "法定休息日"
+    ScheduleMode.WEEKDAYS -> when {
+        !alarm.isRepeating -> alarm.oneShotDate?.let { "仅 ${it.monthValue}月${it.dayOfMonth}日" } ?: "仅一次"
+        alarm.weekdays == Alarm.EVERYDAY -> "每天"
+        alarm.weekdays == Alarm.MON_TO_FRI -> "周一至周五"
+        alarm.weekdays == Alarm.SAT_SUN -> "周六、周日"
+        else -> DayOfWeek.entries.filter { alarm.repeatsOn(it) }.joinToString(" ") { it.shortCn() }
+    }
 }
 
 fun DayOfWeek.shortCn(): String = getDisplayName(TextStyle.NARROW, UI_LOCALE).let { "周$it" }

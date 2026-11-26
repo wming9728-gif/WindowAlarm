@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
+import java.time.LocalTime
 
 class RingService : Service() {
 
@@ -50,8 +51,9 @@ class RingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getLongExtra(EXTRA_ALARM_ID, -1) ?: -1
+        val triggerDelayMs = intent?.getLongExtra(EXTRA_TRIGGER_DELAY_MS, 0L) ?: 0L
         when (intent?.action) {
-            ACTION_RING -> ring(id)
+            ACTION_RING -> ring(id, triggerDelayMs)
             ACTION_SNOOZE -> snooze(id)
             ACTION_END_WINDOW -> endWindow(id)
             else -> stopRinging()
@@ -59,35 +61,43 @@ class RingService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun ring(id: Long) {
-        val alarm = App.of(this).store.get(id)
+    private fun ring(id: Long, triggerDelayMs: Long) {
+        val isTest = id == TEST_ALARM_ID
+        val alarm = if (isTest) testAlarm() else App.of(this).store.get(id)
         if (alarm == null) {
             startInForeground(buildNotification(Alarm(id = id)))
+            releaseHandoffWakeLock()
             return stopRinging()
         }
         startInForeground(buildNotification(alarm))
-        DiagLog.log("闹钟#$id 响铃服务已在前台运行，全屏通知权限=${canFullScreen()}，响铃通知重要程度=${ringChannelImportance(this)}")
-        _ringing.value = Ringing(alarm.id, Instant.now())
-        showRingScreen(alarm.id)
+        DiagLog.log("闹钟#$id 响铃服务已在前台运行，延迟=${triggerDelayMs}ms，全屏通知权限=${canFullScreen()}，响铃通知重要程度=${ringChannelImportance(this)}")
+        _ringing.value = Ringing(alarm.id, Instant.now(), triggerDelayMs)
+        showRingScreen(alarm.id, triggerDelayMs)
 
         val wl = wakeLock ?: getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WindowAlarm:ring")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pane:ring")
             .apply { setReferenceCounted(false) }
             .also { wakeLock = it }
         wl.acquire(MAX_RING_MS + 10_000)
+        releaseHandoffWakeLock()
         startSound(alarm)
         if (alarm.vibrate) startVibration() else stopVibration()
 
-        val duration = if (alarm.mode == AlarmMode.REPEAT_IN_WINDOW) {
-            (alarm.intervalMinutes * 60_000L - 10_000).coerceIn(20_000, 60_000)
-        } else {
-            MAX_RING_MS
+        val duration = when {
+            isTest -> TEST_RING_MAX_MS
+            alarm.mode == AlarmMode.REPEAT_IN_WINDOW ->
+                (alarm.intervalMinutes * 60_000L - 10_000).coerceIn(20_000, 60_000)
+            else -> MAX_RING_MS
         }
         handler.removeCallbacks(autoStop)
         handler.postDelayed(autoStop, duration)
     }
 
     private fun snooze(id: Long) {
+        if (id == TEST_ALARM_ID) {
+            stopRinging()
+            return
+        }
         val app = App.of(this)
         app.store.update(id) {
             it.copy(enabled = true, snoozeAt = Instant.now().plusSeconds(it.snoozeMinutes * 60L).toEpochMilli())
@@ -96,6 +106,10 @@ class RingService : Service() {
     }
 
     private fun endWindow(id: Long) {
+        if (id == TEST_ALARM_ID) {
+            stopRinging()
+            return
+        }
         val app = App.of(this)
         val firedAt = _ringing.value?.takeIf { it.alarmId == id }?.firedAt ?: Instant.now()
         app.store.update(id) { alarm ->
@@ -121,7 +135,7 @@ class RingService : Service() {
             return
         }
         val uris = listOfNotNull(
-            alarm.ringtoneUri?.takeUnless { it.startsWith("android.resource://") }?.let(Uri::parse),
+            alarm.ringtoneUri?.let(Uri::parse),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
         )
@@ -173,8 +187,23 @@ class RingService : Service() {
         audioFocusRequest = null
     }
 
-    private fun showRingScreen(id: Long) {
-        if (RingActivity.shown) return
+    private fun showRingScreen(id: Long, triggerDelayMs: Long) {
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val screenOff = !getSystemService(PowerManager::class.java).isInteractive
+        val startedLockedOrOff = locked || screenOff
+        // 先建立监视状态再拉起 Activity，防止 onCreate 回调早于初始化
+        synchronized(watchLock) {
+            popupWatch = PopupWatchState(
+                alarmId = id,
+                isTest = id == TEST_ALARM_ID,
+                startedLockedOrOff = startedLockedOrOff,
+                triggerDelayMs = triggerDelayMs,
+            )
+        }
+        if (RingActivity.shown) {
+            onRingActivityShown(this, id)
+            return
+        }
         runCatching {
             startActivity(
                 Intent(this, RingActivity::class.java)
@@ -182,17 +211,20 @@ class RingService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             )
         }.onFailure { DiagLog.error("闹钟#$id 直接打开响铃界面失败", it) }
-        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = Runnable {
             if (_ringing.value?.alarmId != id) return@Runnable
-            when {
-                RingActivity.shown -> setLockScreenPopupFailed(this, false)
-                locked -> {
-                    DiagLog.log("闹钟#$id 锁屏响铃时响铃界面没有自动弹出")
-                    setLockScreenPopupFailed(this, true)
-                }
+            val decision = synchronized(watchLock) {
+                val current = popupWatch ?: return@Runnable
+                val result = RingPopupPolicy.onCheckTimeout(current, RingActivity.shown)
+                popupWatch = result.nextState
+                result
             }
+            decision.lockScreenPopupFailed?.let { failed ->
+                setLockScreenPopupFailed(this, failed)
+                if (failed) DiagLog.log("闹钟#$id 锁屏响铃时响铃界面没有自动弹出")
+            }
+            decision.testResult?.let { _testRingResult.value = it }
         }.also { handler.postDelayed(it, POPUP_CHECK_MS) }
     }
 
@@ -219,11 +251,13 @@ class RingService : Service() {
         handler.removeCallbacks(autoStop)
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = null
+        synchronized(watchLock) { popupWatch = null }
         releasePlayer()
         abandonAudioFocus()
         stopVibration()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
+        releaseHandoffWakeLock()
         _ringing.value = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -243,6 +277,7 @@ class RingService : Service() {
     }
 
     private fun buildNotification(alarm: Alarm): Notification {
+        val isTest = alarm.id == TEST_ALARM_ID
         val open = PendingIntent.getActivity(
             this, alarm.id.toInt(),
             Intent(this, RingActivity::class.java)
@@ -252,17 +287,21 @@ class RingService : Service() {
         )
         val builder = NotificationCompat.Builder(this, App.CHANNEL_RING)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(alarm.label.ifBlank { "闹钟" })
-            .setContentText(describeWindow(alarm))
+            .setContentTitle(if (isTest) "锁屏模拟响铃测试" else alarm.label.ifBlank { "闹钟" })
+            .setContentText(
+                if (isTest) "若能自动亮屏弹出关闭界面，说明防拦截配置已生效" else describeWindow(alarm),
+            )
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .addAction(0, "贪睡 ${alarm.snoozeMinutes} 分钟", actionIntent(ACTION_SNOOZE, alarm.id))
-            .addAction(0, "关闭", actionIntent(ACTION_DISMISS, alarm.id))
-        if (alarm.mode == AlarmMode.REPEAT_IN_WINDOW) {
+        if (!isTest) {
+            builder.addAction(0, "贪睡 ${alarm.snoozeMinutes} 分钟", actionIntent(ACTION_SNOOZE, alarm.id))
+        }
+        builder.addAction(0, "关闭", actionIntent(ACTION_DISMISS, alarm.id))
+        if (!isTest && alarm.mode == AlarmMode.REPEAT_IN_WINDOW) {
             builder.addAction(0, "结束本轮", actionIntent(ACTION_END_WINDOW, alarm.id))
         }
         return builder.build()
@@ -275,16 +314,20 @@ class RingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    data class Ringing(val alarmId: Long, val firedAt: Instant)
+    data class Ringing(val alarmId: Long, val firedAt: Instant, val triggerDelayMs: Long = 0L)
 
     companion object {
+        const val TEST_ALARM_ID = -100L
         const val EXTRA_ALARM_ID = "alarm_id"
+        const val EXTRA_TRIGGER_DELAY_MS = "trigger_delay_ms"
         const val ACTION_RING = "cn.xmeverylucky.pane.RING"
         const val ACTION_SNOOZE = "cn.xmeverylucky.pane.SNOOZE"
         const val ACTION_DISMISS = "cn.xmeverylucky.pane.DISMISS"
         const val ACTION_END_WINDOW = "cn.xmeverylucky.pane.END_WINDOW"
         private const val NOTIFICATION_ID = 1
         private const val MAX_RING_MS = 5 * 60_000L
+        private const val TEST_RING_MAX_MS = 30_000L
+        private const val HANDOFF_WAKELOCK_MS = 5_000L
         private const val POPUP_CHECK_MS = 4_000L
         private const val PREFS = "ring"
         private const val KEY_POPUP_FAILED = "lock_screen_popup_failed"
@@ -292,9 +335,63 @@ class RingService : Service() {
         private val _ringing = MutableStateFlow<Ringing?>(null)
         val ringing: StateFlow<Ringing?> = _ringing.asStateFlow()
 
-        fun start(context: Context, alarmId: Long) {
+        private val _testRingResult = MutableStateFlow<TestRingResult?>(null)
+        val testRingResult: StateFlow<TestRingResult?> = _testRingResult.asStateFlow()
+
+        private val watchLock = Any()
+        @Volatile
+        private var popupWatch: PopupWatchState? = null
+
+        private val handoffLock = Any()
+        private var handoffWakeLock: PowerManager.WakeLock? = null
+
+        fun testAlarm(): Alarm = Alarm(
+            id = TEST_ALARM_ID,
+            label = "锁屏模拟响铃测试",
+            mode = AlarmMode.FIXED,
+            windowStart = LocalTime.now(),
+            vibrate = true,
+            snoozeMinutes = 1,
+        )
+
+        fun clearTestRingResult() {
+            _testRingResult.value = null
+        }
+
+        fun acquireHandoffWakeLock(context: Context) {
+            synchronized(handoffLock) {
+                val wl = handoffWakeLock ?: context.applicationContext
+                    .getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pane:alarm_handoff")
+                    .apply { setReferenceCounted(false) }
+                    .also { handoffWakeLock = it }
+                wl.acquire(HANDOFF_WAKELOCK_MS)
+            }
+        }
+
+        fun releaseHandoffWakeLock() {
+            synchronized(handoffLock) {
+                handoffWakeLock?.takeIf { it.isHeld }?.release()
+            }
+        }
+
+        fun onRingActivityShown(context: Context, alarmId: Long) {
+            val decision = synchronized(watchLock) {
+                val current = popupWatch ?: return
+                val result = RingPopupPolicy.onActivityShown(current, alarmId)
+                popupWatch = result.nextState
+                result
+            }
+            decision.lockScreenPopupFailed?.let { setLockScreenPopupFailed(context, it) }
+            decision.testResult?.let { _testRingResult.value = it }
+        }
+
+        fun start(context: Context, alarmId: Long, triggerDelayMs: Long = 0L) {
             context.startForegroundService(
-                Intent(context, RingService::class.java).setAction(ACTION_RING).putExtra(EXTRA_ALARM_ID, alarmId),
+                Intent(context, RingService::class.java)
+                    .setAction(ACTION_RING)
+                    .putExtra(EXTRA_ALARM_ID, alarmId)
+                    .putExtra(EXTRA_TRIGGER_DELAY_MS, triggerDelayMs),
             )
         }
 

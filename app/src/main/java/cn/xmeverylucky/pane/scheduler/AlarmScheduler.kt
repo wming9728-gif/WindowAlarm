@@ -14,6 +14,7 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.ring.GentleReminderNotifier
+import cn.xmeverylucky.pane.ring.RingService
 import cn.xmeverylucky.pane.ui.MainActivity
 import java.time.Duration
 import java.time.Instant
@@ -119,6 +120,22 @@ class AlarmScheduler(
         prefs.edit().remove(keyScheduled(id)).apply()
     }
 
+    fun scheduleLockScreenTest(delaySeconds: Long = TEST_RING_DELAY_SECONDS): Instant {
+        val target = Instant.now().plusSeconds(delaySeconds)
+        cancel(RingService.TEST_ALARM_ID)
+        RingService.clearTestRingResult()
+        DiagLog.log("已安排 ${delaySeconds} 秒后锁屏模拟响铃测试")
+        set(RingService.TEST_ALARM_ID, target)
+        return target
+    }
+
+    fun cancelLockScreenTest() {
+        cancel(RingService.TEST_ALARM_ID)
+    }
+
+    fun scheduledLockScreenTestAt(): Instant? =
+        scheduledAt(RingService.TEST_ALARM_ID)?.takeIf { it.isAfter(Instant.now()) }
+
     private fun recoverMissed(now: Instant) {
         store.alarms.value.forEach { alarm ->
             val missed = scheduledAt(alarm.id)?.takeIf { alarm.enabled && !it.isAfter(now) } ?: return@forEach
@@ -184,12 +201,13 @@ class AlarmScheduler(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-    private companion object {
-        const val KEY_SCHEDULED_PREFIX = "scheduled_"
-        const val KEY_BOOT_COUNT = "boot_count"
-        const val KEY_BOOT_RECEIVED = "boot_broadcast_received"
-        const val KEY_RAN_IN_EARLIER_BOOT = "ran_in_earlier_boot"
-        val BOOT_BROADCAST_DELAY: Duration = Duration.ofMinutes(3)
-        val LATE_RING_GRACE: Duration = Duration.ofMinutes(30)
+    companion object {
+        const val TEST_RING_DELAY_SECONDS = 10L
+        private const val KEY_SCHEDULED_PREFIX = "scheduled_"
+        private const val KEY_BOOT_COUNT = "boot_count"
+        private const val KEY_BOOT_RECEIVED = "boot_broadcast_received"
+        private const val KEY_RAN_IN_EARLIER_BOOT = "ran_in_earlier_boot"
+        private val BOOT_BROADCAST_DELAY: Duration = Duration.ofMinutes(3)
+        private val LATE_RING_GRACE: Duration = Duration.ofMinutes(30)
     }
 }

@@ -595,6 +595,18 @@ private fun AlarmCard(
     val activeSkips = remember(alarm.skipDates, alarm.windowStart, alarm.windowEnd, now, ownZone) {
         activeSkippedDates(alarm, now, ownZone)
     }
+    val activeIncludes = remember(
+        alarm.includeDates,
+        alarm.skipDates,
+        alarm.scheduleMode,
+        alarm.weekdays,
+        alarm.windowStart,
+        alarm.windowEnd,
+        now,
+        ownZone,
+    ) {
+        if (alarm.isRepeating) activeIncludedDates(alarm, now, ownZone) else emptyList()
+    }
     val skipDate = remember(alarm, now, appZone) {
         if (alarm.enabled && alarm.isRepeating) {
             NextTriggerCalculator.nextOccurrenceDate(alarm, now, appZone)
@@ -629,7 +641,7 @@ private fun AlarmCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        windowTail(alarm),
+                        describeWindowTail(alarm),
                         Modifier.alignByBaseline(),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -670,6 +682,19 @@ private fun AlarmCard(
                         if (activeSkips.size > 2) " 等 ${activeSkips.size} 天" else ""
                     Text(
                         "已跳过 $summary",
+                        Modifier.padding(top = 2.dp),
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = soft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (activeIncludes.isNotEmpty()) {
+                    val summary = activeIncludes.take(2).joinToString("、") { shortSkipDate(it, todayInOwnZone) } +
+                        if (activeIncludes.size > 2) " 等 ${activeIncludes.size} 天" else ""
+                    Text(
+                        "额外响铃 $summary",
                         Modifier.padding(top = 2.dp),
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
@@ -746,13 +771,25 @@ private fun AlarmCard(
     }
 }
 
-private fun activeSkippedDates(alarm: Alarm, now: Instant, alarmZone: ZoneId): List<LocalDate> {
+private fun activeSkippedDates(alarm: Alarm, now: Instant, alarmZone: ZoneId): List<LocalDate> =
+    activeUpcomingDates(alarm.skipDates, alarm, now, alarmZone)
+
+private fun activeIncludedDates(alarm: Alarm, now: Instant, alarmZone: ZoneId): List<LocalDate> =
+    activeUpcomingDates(alarm.includeDates, alarm, now, alarmZone).filterNot { it in alarm.skipDates }
+
+private fun activeUpcomingDates(
+    dates: Set<LocalDate>,
+    alarm: Alarm,
+    now: Instant,
+    alarmZone: ZoneId,
+): List<LocalDate> {
+    if (dates.isEmpty()) return emptyList()
     val localNow = now.atZone(alarmZone)
     val today = localNow.toLocalDate()
     val end = alarm.windowEnd
     val inCrossMidnightTail = end != null && end.isBefore(alarm.windowStart) && !localNow.toLocalTime().isAfter(end)
     val cutoff = if (inCrossMidnightTail) today.minusDays(1) else today
-    return alarm.skipDates.filter { !it.isBefore(cutoff) }.sorted()
+    return dates.filter { !it.isBefore(cutoff) }.sorted()
 }
 
 private fun skipButtonLabel(date: LocalDate, today: LocalDate): String = when (date) {
@@ -765,16 +802,6 @@ private fun shortSkipDate(date: LocalDate, today: LocalDate): String = when (dat
     today -> "今天"
     today.plusDays(1) -> "明天"
     else -> "${date.monthValue}月${date.dayOfMonth}日"
-}
-
-private fun windowTail(alarm: Alarm): String {
-    val end = alarm.windowEnd
-    val nextDay = if (end != null && end.isBefore(alarm.windowStart)) "（次日）" else ""
-    return when {
-        alarm.mode == AlarmMode.FIXED || end == null -> "准时响"
-        alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> "– ${end.hm()}$nextDay · 每 ${alarm.intervalMinutes} 分钟"
-        else -> "– ${end.hm()}$nextDay · 随机一次"
-    }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

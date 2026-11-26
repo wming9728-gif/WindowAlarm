@@ -92,6 +92,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalTime
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class RingActivity : ComponentActivity() {
@@ -117,12 +118,14 @@ class RingActivity : ComponentActivity() {
         initialAlarmId = id
         DiagLog.log("闹钟#$id 响铃界面已显示")
         shown = true
+        RingService.onRingActivityShown(this, id)
         setContent {
             GlassTheme {
                 val ringing by RingService.ringing.collectAsState()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
                 RingScreen(
                     alarmId = ringing?.alarmId ?: initialAlarmId,
+                    triggerDelayMs = ringing?.triggerDelayMs ?: 0L,
                     onAction = { action, alarmId ->
                         RingService.send(this, action, alarmId)
                         finish()
@@ -138,6 +141,7 @@ class RingActivity : ComponentActivity() {
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
         if (id != -1L) {
             initialAlarmId = id
+            RingService.onRingActivityShown(this, id)
         }
     }
 
@@ -145,7 +149,8 @@ class RingActivity : ComponentActivity() {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (event.repeatCount == 0) {
                 val currentId = RingService.ringing.value?.alarmId ?: initialAlarmId
-                RingService.send(this, RingService.ACTION_SNOOZE, currentId)
+                val action = if (currentId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_SNOOZE
+                RingService.send(this, action, currentId)
                 finish()
             }
             return true
@@ -173,7 +178,7 @@ class RingActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RingScreen(alarmId: Long, onAction: (String, Long) -> Unit) {
+private fun RingScreen(alarmId: Long, triggerDelayMs: Long = 0L, onAction: (String, Long) -> Unit) {
     val context = LocalContext.current
     val app = remember(context) { App.of(context) }
     val alarms by app.store.alarms.collectAsState()
@@ -194,14 +199,22 @@ private fun RingScreen(alarmId: Long, onAction: (String, Long) -> Unit) {
         }
     }
 
+    val isTest = alarmId == RingService.TEST_ALARM_ID
+    val testDesc = if (triggerDelayMs > RingPopupPolicy.MAX_ACCEPTABLE_DELAY_MS) {
+        "已弹出，但唤醒延迟 ${String.format(Locale.US, "%.1f", triggerDelayMs / 1000.0)} 秒（超过 2 秒）"
+    } else {
+        "弹出成功 · 防拦截配置已生效"
+    }
     RingScreenContent(
         zoneName = zoneName,
         timeText = timeText.value,
-        label = alarm?.label?.ifBlank { "闹钟" } ?: "闹钟",
-        windowDesc = windowDesc,
+        label = if (isTest) "锁屏模拟响铃测试" else alarm?.label?.ifBlank { "闹钟" } ?: "闹钟",
+        windowDesc = if (isTest) testDesc else windowDesc,
         snoozeMinutes = alarm?.snoozeMinutes ?: 5,
-        showEndWindow = alarm?.mode == AlarmMode.REPEAT_IN_WINDOW,
-        showSkip = alarm == null || alarm.mode == AlarmMode.FIXED,
+        showSnooze = !isTest,
+        showEndWindow = !isTest && alarm?.mode == AlarmMode.REPEAT_IN_WINDOW,
+        showSkip = isTest || alarm == null || alarm.mode == AlarmMode.FIXED,
+        dismissSecondaryLabel = if (isTest) "结束测试" else "跳过",
         onDismiss = { onAction(RingService.ACTION_DISMISS, alarmId) },
         onSnooze = { onAction(RingService.ACTION_SNOOZE, alarmId) },
         onEndWindow = { onAction(RingService.ACTION_END_WINDOW, alarmId) },
@@ -215,8 +228,10 @@ private fun RingScreenContent(
     label: String,
     windowDesc: String?,
     snoozeMinutes: Int,
+    showSnooze: Boolean = true,
     showEndWindow: Boolean,
     showSkip: Boolean,
+    dismissSecondaryLabel: String = "跳过",
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
     onEndWindow: () -> Unit,
@@ -290,11 +305,13 @@ private fun RingScreenContent(
                             onDismiss = onDismiss,
                             modifier = Modifier.fillMaxWidth().height(58.dp),
                         )
-                        LiquidButton(
-                            onClick = onSnooze,
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                        ) {
-                            Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        if (showSnooze) {
+                            LiquidButton(
+                                onClick = onSnooze,
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                            ) {
+                                Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                            }
                         }
                         if (showEndWindow) {
                             LiquidButton(
@@ -308,7 +325,7 @@ private fun RingScreenContent(
                                 onClick = onDismiss,
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                             ) {
-                                Text("跳过", fontSize = 15.sp, color = Glass.InkSoft)
+                                Text(dismissSecondaryLabel, fontSize = 15.sp, color = Glass.InkSoft)
                             }
                         }
                     }
@@ -397,7 +414,6 @@ private fun SlideToDismissButton(
                         resetJob?.cancel()
                         val next = (offsetPx + delta).coerceIn(0f, maxOffsetPx)
                         offsetPx = next
-                        // 拖动到达最右侧时立即触发关闭，无需等待松手或额外动画
                         if (next >= maxOffsetPx * 0.96f) {
                             dismissed = true
                             offsetPx = maxOffsetPx
