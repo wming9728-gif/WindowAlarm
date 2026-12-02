@@ -58,8 +58,8 @@ object DiagLog {
 
     fun nextAlarmClock(alarmManager: AlarmManager): String {
         if (!BuildConfig.DEBUG) return ""
-        val next = alarmManager.nextAlarmClock ?: return "系统中没有待响的闹钟"
-        val owner = next.showIntent?.creatorPackage ?: "未知"
-        return "系统下一个闹钟 ${time(Instant.ofEpochMilli(next.triggerTime))}，来自 $owner"
+        val next = alarmManager.nextAlarmClock ?: return "No scheduled alarm clock in system"
+        val owner = next.showIntent?.creatorPackage ?: "unknown"
+        return "System next alarm clock ${time(Instant.ofEpochMilli(next.triggerTime))}, owner=$owner"
     }
 }

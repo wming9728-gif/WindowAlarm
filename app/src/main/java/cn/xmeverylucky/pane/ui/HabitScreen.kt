@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -53,16 +55,25 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.ReminderStyle
+import cn.xmeverylucky.pane.format.describeHabitReminderMeta
+import cn.xmeverylucky.pane.format.formatHistoryAxisDay
+import cn.xmeverylucky.pane.format.formatRelativeDay
+import cn.xmeverylucky.pane.format.mdE
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -167,9 +178,14 @@ private fun HabitTopBar(
             contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
         ) {
             Icon(GlassIcons.ChevronLeft, contentDescription = null, Modifier.size(16.dp))
-            Text("返回", fontSize = 16.sp)
+            Text(stringResource(R.string.about_back), fontSize = 16.sp)
         }
-        Text("习惯打卡", Modifier.align(Alignment.Center), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.habit_title),
+            Modifier.align(Alignment.Center),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -190,7 +206,7 @@ private fun HabitTodayCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("今日习惯打卡", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(stringResource(R.string.habit_today_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
             Text(today.mdE(), fontSize = 12.sp, color = Glass.InkSoft)
         }
         Spacer(Modifier.height(14.dp))
@@ -199,21 +215,21 @@ private fun HabitTodayCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HabitCounterTile(
-                title = "喝水",
+                title = stringResource(R.string.habit_water_title),
                 icon = GlassIcons.WaterDrop,
                 iconTint = Glass.WaterBlue,
                 count = counts.water,
-                unit = "次",
+                unit = stringResource(R.string.habit_count_unit),
                 modifier = Modifier.weight(1f),
                 onMinus = { onDelta(HabitType.WATER, -1) },
                 onPlus = { onDelta(HabitType.WATER, 1) },
             )
             HabitCounterTile(
-                title = "起身活动",
+                title = stringResource(R.string.habit_stand_title),
                 icon = GlassIcons.Stand,
                 iconTint = Glass.StandOrange,
                 count = counts.stand,
-                unit = "次",
+                unit = stringResource(R.string.habit_count_unit),
                 modifier = Modifier.weight(1f),
                 onMinus = { onDelta(HabitType.STAND, -1) },
                 onPlus = { onDelta(HabitType.STAND, 1) },
@@ -275,7 +291,14 @@ private fun HabitCounterTile(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = iconTint)
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Glass.InkSoft)
+            Text(
+                title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.InkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Row(verticalAlignment = Alignment.Bottom) {
             AnimatedContent(
@@ -298,14 +321,16 @@ private fun HabitCounterTile(
                     color = Glass.Ink,
                 )
             }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                unit,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = Glass.InkSoft,
-                modifier = Modifier.alignByBaseline(),
-            )
+            if (unit.isNotEmpty()) {
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    unit,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.InkSoft,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
             if (badgeAlpha.value > 0.01f) {
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -333,7 +358,13 @@ private fun HabitCounterTile(
                 modifier = Modifier.height(32.dp),
                 tint = Glass.Accent,
                 contentPadding = PaddingValues(horizontal = 14.dp),
-            ) { Text("+1 打卡", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+            ) {
+                Text(
+                    stringResource(R.string.habit_checkin_plus_one),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
@@ -364,7 +395,7 @@ private fun HabitHistoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("最近 7 天记录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(stringResource(R.string.habit_history_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -376,7 +407,7 @@ private fun HabitHistoryCard(
                     tint = Glass.WaterBlue,
                 )
                 Text(
-                    "$totalWater 次",
+                    stringResource(R.string.habit_total_count_format, totalWater),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Glass.WaterBlue,
@@ -389,7 +420,7 @@ private fun HabitHistoryCard(
                     tint = Glass.StandOrange,
                 )
                 Text(
-                    "$totalStand 次",
+                    stringResource(R.string.habit_total_count_format, totalStand),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Glass.Ink,
@@ -401,7 +432,7 @@ private fun HabitHistoryCard(
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             days.forEach { date ->
@@ -420,17 +451,20 @@ private fun HabitHistoryCard(
                     dayTotal > 0 -> Glass.ChartIdle
                     else -> Glass.ChartEmpty
                 }
-                val dayLabel = when (date) {
-                    today -> "今天"
-                    today.minusDays(1) -> "昨天"
-                    else -> date.dayOfWeek.shortCn()
-                }
+                val axisLabel = formatHistoryAxisDay(date, today)
+                val dayA11yLabel = formatRelativeDay(date, today)
+                val dayA11y = stringResource(
+                    R.string.habit_history_day_a11y_format,
+                    dayA11yLabel,
+                    counts.water,
+                    counts.stand,
+                )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .semantics(mergeDescendants = true) {
-                            contentDescription = "$dayLabel 喝水 ${counts.water} 次，起身活动 ${counts.stand} 次"
+                            contentDescription = dayA11y
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -447,12 +481,25 @@ private fun HabitHistoryCard(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = dayLabel,
-                        fontSize = 12.sp,
-                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isToday) Glass.Ink else Glass.InkSoft,
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = axisLabel,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = TextStyle(
+                                fontSize = 11.sp,
+                                fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isToday) Glass.Ink else Glass.InkSoft,
+                                textAlign = TextAlign.Center,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp),
+                        )
+                    }
                 }
             }
         }
@@ -468,6 +515,11 @@ private fun HabitReminderCard(
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
 ) {
+    val waterLegacyLabel = stringResource(R.string.habit_template_water_label)
+    val standLegacyLabel = stringResource(R.string.habit_template_stand_label)
+    val waterGentleLabel = stringResource(R.string.habit_gentle_water_title)
+    val standGentleLabel = stringResource(R.string.habit_gentle_stand_title)
+
     GlassCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
@@ -475,10 +527,10 @@ private fun HabitReminderCard(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         if (habitAlarms.isEmpty()) {
-            Text("习惯轻提醒", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(stringResource(R.string.habit_reminder_empty_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
             Spacer(Modifier.height(4.dp))
             Text(
-                "开启后在工作时段通过顶部横幅温柔提醒，通知栏顺手点 +1 即可记录",
+                stringResource(R.string.habit_reminder_empty_desc),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = Glass.InkSoft,
@@ -489,13 +541,14 @@ private fun HabitReminderCard(
                 val isWater = alarm.habitType == HabitType.WATER
                 val main = if (alarm.enabled) Glass.Ink else Glass.InkMuted
                 val soft = if (alarm.enabled) Glass.InkSoft else Glass.InkMuted
-                val defaultTitle = if (isWater) "喝水轻提醒" else "起身轻提醒"
+                val defaultTitle = if (isWater) waterGentleLabel else standGentleLabel
                 val title = when {
                     alarm.label.isBlank() -> defaultTitle
-                    alarm.label == "喝水提醒" && alarm.reminderStyle == ReminderStyle.GENTLE -> "喝水轻提醒"
-                    alarm.label == "起身活动" && alarm.reminderStyle == ReminderStyle.GENTLE -> "起身轻提醒"
+                    alarm.label == waterLegacyLabel && alarm.reminderStyle == ReminderStyle.GENTLE -> waterGentleLabel
+                    alarm.label == standLegacyLabel && alarm.reminderStyle == ReminderStyle.GENTLE -> standGentleLabel
                     else -> alarm.label
                 }
+                val switchA11y = stringResource(R.string.habit_switch_a11y_format, title)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -519,19 +572,29 @@ private fun HabitReminderCard(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = main)
+                        Text(
+                            title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = main,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             describeHabitReminderMeta(alarm),
-                            Modifier.padding(top = 2.dp),
+                            Modifier.padding(top = 3.dp),
                             fontSize = 12.sp,
+                            lineHeight = 16.sp,
                             color = soft,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     GlassSwitch(
                         checked = alarm.enabled,
                         onCheckedChange = { onToggleAlarm(alarm, it) },
-                        modifier = Modifier.semantics { contentDescription = "$title 开关" },
+                        modifier = Modifier.semantics { contentDescription = switchA11y },
                     )
                 }
             }
@@ -551,7 +614,12 @@ private fun HabitReminderCard(
                             modifier = Modifier.size(13.dp),
                             tint = Glass.WaterBlue,
                         )
-                        Text("添加喝水轻提醒", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                        Text(
+                            stringResource(R.string.habit_quick_add_water),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Glass.Ink,
+                        )
                     }
                 }
                 if (!hasStandReminder) {
@@ -566,7 +634,12 @@ private fun HabitReminderCard(
                             modifier = Modifier.size(13.dp),
                             tint = Glass.StandOrange,
                         )
-                        Text("添加起身轻提醒", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                        Text(
+                            stringResource(R.string.habit_quick_add_stand),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Glass.Ink,
+                        )
                     }
                 }
             }

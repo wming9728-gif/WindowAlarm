@@ -3,17 +3,20 @@ package cn.xmeverylucky.pane.scheduler
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.domain.Alarm
-import cn.xmeverylucky.pane.ui.MainActivity
-import cn.xmeverylucky.pane.ui.formatInstant
+import cn.xmeverylucky.pane.format.formatInstant
 import java.time.Instant
 import java.time.ZoneId
 
 object MissedAlarmNotifier {
+
+    enum class MissedReason {
+        POWER_OFF,
+        DELAYED,
+    }
 
     private const val NOTIFICATION_ID_BASE = 1000
 
@@ -24,15 +27,28 @@ object MissedAlarmNotifier {
         }
     }
 
-    fun notify(context: Context, alarm: Alarm, missedAt: Instant, zone: ZoneId) {
+    fun notify(
+        context: Context,
+        alarm: Alarm,
+        missedAt: Instant,
+        zone: ZoneId,
+        reason: MissedReason = MissedReason.POWER_OFF,
+    ) {
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context,
+            0,
+            App.launchAppIntent(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val alarmName = alarm.label.ifBlank { context.getString(R.string.alarm_default_label) }
+        val bodyRes = when (reason) {
+            MissedReason.POWER_OFF -> R.string.missed_alarm_body_format
+            MissedReason.DELAYED -> R.string.missed_alarm_delayed_body_format
+        }
         val notification = NotificationCompat.Builder(context, App.CHANNEL_MISSED)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle("错过的闹钟：${alarm.label.ifBlank { "闹钟" }}")
-            .setContentText("手机关机期间错过了 ${formatInstant(missedAt, zone)} 的响铃")
+            .setContentTitle(context.getString(R.string.missed_alarm_title_format, alarmName))
+            .setContentText(context.getString(bodyRes, formatInstant(missedAt, zone)))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)

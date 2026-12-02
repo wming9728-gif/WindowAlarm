@@ -25,23 +25,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.AppSettings
+import cn.xmeverylucky.pane.domain.PinnedZone
+import cn.xmeverylucky.pane.format.hm
+import cn.xmeverylucky.pane.format.placeName
+import cn.xmeverylucky.pane.format.shortUtcOffset
+import cn.xmeverylucky.pane.format.zoneLabel
 import com.kyant.shapes.RoundedRectangle
 import java.time.Instant
 import java.time.ZoneId
-
-data class PinnedZone(val id: String, val tag: String)
 
 private data class ZoneOption(
     val id: String,
@@ -50,7 +51,7 @@ private data class ZoneOption(
     val offsetSeconds: Int,
 )
 
-private fun optionOf(id: String, now: Instant): ZoneOption {
+private fun optionOf(id: String, now: Instant, localTimePrefix: String): ZoneOption {
     val zone = ZoneId.of(id)
     val place = placeName(zone)
     val label = zoneLabel(zone, now)
@@ -58,7 +59,7 @@ private fun optionOf(id: String, now: Instant): ZoneOption {
     return ZoneOption(
         id = id,
         title = "$place  $id",
-        subtitle = "$label · 当地 $localHm",
+        subtitle = "$label · $localTimePrefix $localHm",
         offsetSeconds = zone.rules.getOffset(now).totalSeconds,
     )
 }
@@ -71,16 +72,19 @@ fun TimeZoneList(
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val localTimePrefix = stringResource(R.string.timezone_local_prefix)
     val now = remember { Instant.now() }
-    val all = remember {
+    val all = remember(localTimePrefix) {
         ZoneId.getAvailableZoneIds()
             .asSequence()
             .filter { it.contains('/') && !it.startsWith("Etc/") && !it.startsWith("SystemV/") }
-            .map { optionOf(it, now) }
+            .map { optionOf(it, now, localTimePrefix) }
             .sortedWith(compareBy({ it.offsetSeconds }, { it.id }))
             .toList()
     }
-    val pinnedOptions = remember(pinned) { pinned.distinctBy { it.id }.map { optionOf(it.id, now) to it.tag } }
+    val pinnedOptions = remember(pinned, localTimePrefix) {
+        pinned.distinctBy { it.id }.map { optionOf(it.id, now, localTimePrefix) to it.tag }
+    }
     var query by remember { mutableStateOf("") }
     val filtered = remember(query, all) {
         val q = query.trim()
@@ -89,6 +93,7 @@ fun TimeZoneList(
             it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true)
         }
     }
+    val searchA11y = stringResource(R.string.timezone_search_a11y)
 
     Column(modifier) {
         val searchShape = RoundedRectangle(14.dp)
@@ -98,7 +103,7 @@ fun TimeZoneList(
             singleLine = true,
             textStyle = TextStyle(fontSize = 14.sp, color = Glass.Ink),
             cursorBrush = SolidColor(Glass.Accent),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "搜索时区" },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = searchA11y },
             decorationBox = { inner ->
                 Box(
                     Modifier
@@ -110,7 +115,11 @@ fun TimeZoneList(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (query.isEmpty()) {
-                        Text("搜索：城市英文名 / 中文地名 / +09", fontSize = 13.sp, color = Glass.InkSoft.copy(alpha = 0.7f))
+                        Text(
+                            stringResource(R.string.timezone_search_placeholder),
+                            fontSize = 13.sp,
+                            color = Glass.InkSoft.copy(alpha = 0.7f),
+                        )
                     }
                     inner()
                 }
@@ -130,7 +139,7 @@ fun TimeZoneList(
                 if (pinnedOptions.isNotEmpty() || followOption != null) {
                     item {
                         Text(
-                            "全部时区",
+                            stringResource(R.string.timezone_all_header),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = Glass.InkSoft,
@@ -159,15 +168,15 @@ fun TimeZonePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = { TimeZoneList(selected, followOption, pinned, onSelect, Modifier.height(480.dp)) },
     )
 }
 
-private enum class ZoneSettingsTab(val label: String) {
-    TEMPORARY("临时切换"),
-    HOME("更改常驻"),
+private enum class ZoneSettingsTab {
+    TEMPORARY,
+    HOME,
 }
 
 @Composable
@@ -187,7 +196,7 @@ fun ZoneSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
         dismissButton = if (zoneState.isAway) {
             {
                 TextButton(
@@ -196,27 +205,46 @@ fun ZoneSettingsDialog(
                         onDismiss()
                     },
                 ) {
-                    Text("切回${placeName(homeZone)}")
+                    Text(stringResource(R.string.zone_switch_back_format, placeName(homeZone)))
                 }
             }
         } else {
             null
         },
-        title = { Text("时区设置", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text(stringResource(R.string.settings_zone_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().height(500.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ZoneSettingsTabBar(selected = tab, onSelect = { tab = it })
+                GlassSegmentedSelector(
+                    options = listOf(
+                        ZoneSettingsTab.TEMPORARY to stringResource(R.string.zone_tab_temporary),
+                        ZoneSettingsTab.HOME to stringResource(R.string.zone_tab_home),
+                    ),
+                    selected = tab,
+                    onSelect = { tab = it },
+                )
                 val hint = when (tab) {
                     ZoneSettingsTab.TEMPORARY -> if (zoneState.isAway) {
-                        "当前临时：${placeName(alarmZone)}（${shortUtcOffset(alarmZone, now)}）· 常驻：${placeName(homeZone)}"
+                        stringResource(
+                            R.string.zone_hint_temp_away_format,
+                            placeName(alarmZone),
+                            shortUtcOffset(alarmZone, now),
+                            placeName(homeZone),
+                        )
                     } else {
-                        "当前按常驻时区「${placeName(alarmZone)} · ${shortUtcOffset(alarmZone, now)}」响铃，出行时可在此临时切换"
+                        stringResource(
+                            R.string.zone_hint_temp_home_format,
+                            placeName(alarmZone),
+                            shortUtcOffset(alarmZone, now),
+                        )
                     }
-                    ZoneSettingsTab.HOME ->
-                        "当前常驻：${placeName(homeZone)}（${shortUtcOffset(homeZone, now)}），修改后默认闹钟将按新常驻时区计算"
+                    ZoneSettingsTab.HOME -> stringResource(
+                        R.string.zone_hint_change_home_format,
+                        placeName(homeZone),
+                        shortUtcOffset(homeZone, now),
+                    )
                 }
                 Text(
                     hint,
@@ -243,50 +271,6 @@ fun ZoneSettingsDialog(
             }
         },
     )
-}
-
-@Composable
-private fun ZoneSettingsTabBar(
-    selected: ZoneSettingsTab,
-    onSelect: (ZoneSettingsTab) -> Unit,
-) {
-    val trackShape = RoundedRectangle(14.dp)
-    val itemShape = RoundedRectangle(11.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(trackShape)
-            .background(Glass.SegmentTrack)
-            .border(0.6.dp, Glass.Rim, trackShape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ZoneSettingsTab.entries.forEach { item ->
-            val isSelected = item == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(itemShape)
-                    .background(if (isSelected) Glass.SegmentActive else Color.Transparent)
-                    .then(
-                        if (isSelected) Modifier.border(0.6.dp, Glass.Rim, itemShape) else Modifier,
-                    )
-                    .semantics { this.selected = isSelected }
-                    .clickable(role = Role.Tab) { onSelect(item) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    item.label,
-                    fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) Glass.Ink else Glass.InkSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
 }
 
 @Composable

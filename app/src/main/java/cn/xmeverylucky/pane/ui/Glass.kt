@@ -32,6 +32,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -670,15 +674,22 @@ fun <T> GlassSegmentedSelector(
                     .then(if (isSelected) Modifier.shadow(2.dp, shape, spotColor = Glass.Shadow) else Modifier)
                     .clip(shape)
                     .background(if (isSelected) Glass.SegmentActive else Color.Transparent)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(value) }),
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(value) })
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (isSelected) Glass.Ink else Glass.InkSoft,
+                BasicText(
+                    text = label,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isSelected) Glass.Ink else Glass.InkSoft,
+                        textAlign = TextAlign.Center,
+                    ),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp),
                 )
             }
         }

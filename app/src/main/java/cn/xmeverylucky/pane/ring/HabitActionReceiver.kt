@@ -8,7 +8,6 @@ import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.HabitType
-import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import java.time.Instant
 import java.time.LocalDate
 
@@ -28,22 +27,16 @@ class HabitActionReceiver : BroadcastReceiver() {
                 if (type != HabitType.NONE) {
                     val today = LocalDate.now(app.settings.alarmZone())
                     val updated = app.habitStore.add(type, today, 1)
-                    DiagLog.log("轻提醒#$alarmId 打卡成功：类型=$type，今日喝水=${updated.water}，今日起身=${updated.stand}")
+                    DiagLog.log("Habit#$alarmId checked in: type=$type, water=${updated.water}, stand=${updated.stand}")
                 }
                 GentleReminderNotifier.cancel(context, alarmId)
             }
             ACTION_SNOOZE -> {
-                app.store.update(alarmId) {
-                    it.copy(enabled = true, snoozeAt = Instant.now().plusSeconds(it.snoozeMinutes * 60L).toEpochMilli())
-                }?.let { app.scheduler.sync(it) }
+                app.coordinator.snooze(alarmId, Instant.now())
                 GentleReminderNotifier.cancel(context, alarmId)
             }
             ACTION_END_WINDOW -> {
-                val now = Instant.now()
-                app.store.update(alarmId) { alarm ->
-                    val end = NextTriggerCalculator.currentWindowEnd(alarm, now, app.settings.alarmZone())
-                    alarm.copy(dismissedUntil = (end ?: now).toEpochMilli(), snoozeAt = null)
-                }?.let { app.scheduler.sync(it) }
+                app.coordinator.endWindow(alarmId, Instant.now())
                 GentleReminderNotifier.cancel(context, alarmId)
             }
         }

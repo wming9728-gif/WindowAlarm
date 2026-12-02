@@ -29,22 +29,20 @@ android {
         applicationId = "cn.xmeverylucky.pane"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.1.2"
     }
 
     flavorDimensions += "region"
     productFlavors {
         create("cn") {
             dimension = "region"
-            buildConfigField("boolean", "SHOW_BATTERY_GUIDE", "true")
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
         }
         create("global") {
             dimension = "region"
-            buildConfigField("boolean", "SHOW_BATTERY_GUIDE", "false")
         }
     }
 
@@ -81,6 +79,15 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withFlavor("region" to "cn")) { variant ->
+        variant.androidResources.localeFilters.add("zh-rCN")
+    }
+    onVariants(selector().withFlavor("region" to "global")) { variant ->
+        variant.androidResources.localeFilters.add("en")
     }
 }
 

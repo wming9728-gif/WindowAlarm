@@ -55,6 +55,8 @@ data class Alarm(
     fun repeatsOn(day: DayOfWeek): Boolean = weekdays and dayBit(day) != 0
 
     companion object {
+        const val SILENT_URI = "silent"
+
         fun dayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
 
         const val MON_TO_FRI = 0b0011111
@@ -62,3 +64,5 @@ data class Alarm(
         const val EVERYDAY = 0b1111111
     }
 }
+
+data class PinnedZone(val id: String, val tag: String)

@@ -411,7 +411,7 @@ private fun ExpandableLicenseSection(
         } else {
             runCatching {
                 context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
-            }.getOrDefault("无法加载许可全文（$assetPath）")
+            }.getOrDefault(context.getString(R.string.license_load_failed_format, assetPath))
         }
     }
 
@@ -462,7 +462,7 @@ internal fun openUrlSafely(context: Context, url: String) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }.onFailure {
-        Toast.makeText(context, "未找到可打开网页的应用", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.common_no_browser), Toast.LENGTH_SHORT).show()
     }
 }
 

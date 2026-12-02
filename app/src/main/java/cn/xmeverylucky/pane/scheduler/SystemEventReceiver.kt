@@ -12,7 +12,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         if (action !in ALLOWED_ACTIONS) return
         val app = App.of(context)
         if (!app.settings.privacyAccepted.value) return
-        DiagLog.log("收到系统事件 $action")
+        DiagLog.log("Received system event $action")
         if (action in BOOT_ACTIONS) app.scheduler.markBootBroadcastReceived()
         app.scheduler.rescheduleAll(action.substringAfterLast('.'))
     }

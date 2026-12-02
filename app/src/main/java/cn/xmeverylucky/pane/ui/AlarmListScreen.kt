@@ -1,5 +1,21 @@
 package cn.xmeverylucky.pane.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -24,16 +41,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,7 +61,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -54,12 +75,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ReminderStyle
+import cn.xmeverylucky.pane.format.describeDays
+import cn.xmeverylucky.pane.format.describeWindow
+import cn.xmeverylucky.pane.format.describeWindowTail
+import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.formatShortMonthDay
+import cn.xmeverylucky.pane.format.formatShortSkipDate
+import cn.xmeverylucky.pane.format.formatSkipButtonLabel
+import cn.xmeverylucky.pane.format.hm
+import cn.xmeverylucky.pane.format.placeName
+import cn.xmeverylucky.pane.ui.permission.PermissionIssue
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
@@ -76,9 +112,13 @@ fun AlarmListScreen(
     alarmZone: ZoneId,
     issues: List<PermissionIssue>,
     showReliabilityBanner: Boolean,
+    habitHintDismissed: Boolean,
     onFixIssue: (PermissionIssue) -> Unit,
     onOpenReliabilityGuide: () -> Unit,
     onDismissReliabilityBanner: () -> Unit,
+    onDismissHabitHint: () -> Unit,
+    onQuickCreateWakeUp: () -> Unit,
+    onQuickCreateWater: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwitchBack: () -> Unit,
     onAdd: () -> Unit,
@@ -93,12 +133,40 @@ fun AlarmListScreen(
     onUndoExpired: () -> Unit,
 ) {
     var now by remember { mutableStateOf(Instant.now()) }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(alarms) {
         now = Instant.now()
     }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                now = Instant.now()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        val timeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                now = Instant.now()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(context, timeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { context.unregisterReceiver(timeReceiver) }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30_000)
+            val waitMs = (60_000L - System.currentTimeMillis() % 60_000L + 50L).coerceIn(500L, 60_050L)
+            delay(waitMs)
             now = Instant.now()
         }
     }
@@ -162,26 +230,21 @@ fun AlarmListScreen(
                             )
                         }
                     }
-                    items(issues, key = { "issue-${it.name}" }) { issue ->
-                        IssueBanner(issue, onFix = { onFixIssue(issue) })
-                    }
-                    if (showReliabilityBanner) {
-                        item(key = "reliability-banner") {
-                            ReliabilityBanner(
+                    if (issues.isNotEmpty() || showReliabilityBanner) {
+                        item(key = "compact-reliability") {
+                            CompactReliabilityStrip(
+                                issues = issues,
+                                onFixNotification = { onFixIssue(PermissionIssue.NOTIFICATIONS) },
                                 onOpenGuide = onOpenReliabilityGuide,
-                                onDismiss = onDismissReliabilityBanner,
+                                onDismissGuideOnly = if (issues.isEmpty()) onDismissReliabilityBanner else null,
                             )
                         }
                     }
                     if (alarms.isEmpty()) {
-                        item {
-                            Text(
-                                "还没有闹钟\n点下方的「新建闹钟」：可以设固定时刻、时段内重复响或随机响",
-                                Modifier.fillMaxWidth().padding(top = 72.dp),
-                                fontSize = 15.sp,
-                                lineHeight = 24.sp,
-                                textAlign = TextAlign.Center,
-                                color = Glass.InkSoft,
+                        item(key = "empty-quick-start") {
+                            EmptyQuickStartSection(
+                                onQuickCreateWakeUp = onQuickCreateWakeUp,
+                                onQuickCreateWater = onQuickCreateWater,
                             )
                         }
                     }
@@ -228,7 +291,7 @@ fun AlarmListScreen(
                     ) {
                         val title = deleted.label.ifBlank { deleted.windowStart.hm() }
                         Text(
-                            "已删除「$title」",
+                            stringResource(R.string.list_deleted_undo_format, title),
                             modifier = Modifier.weight(1f),
                             fontSize = 14.sp,
                             color = Glass.Ink,
@@ -245,9 +308,28 @@ fun AlarmListScreen(
                             tint = Glass.Accent,
                             contentPadding = PaddingValues(horizontal = 14.dp),
                         ) {
-                            Text("撤销", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.list_undo), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                     }
+                }
+            }
+            val showHabitHint = alarms.isNotEmpty() &&
+                alarms.none { it.habitType != HabitType.NONE } &&
+                !habitHintDismissed &&
+                deletedUndo == null
+            AnimatedVisibility(
+                visible = showHabitHint,
+                enter = fadeIn(tween(260)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    HabitHintBubble(
+                        onClick = {
+                            onDismissHabitHint()
+                            onOpenHabits()
+                        },
+                    )
                 }
             }
             Row(
@@ -256,7 +338,10 @@ fun AlarmListScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LiquidButton(
-                    onClick = onOpenHabits,
+                    onClick = {
+                        onDismissHabitHint()
+                        onOpenHabits()
+                    },
                     modifier = Modifier.weight(0.45f).height(54.dp),
                     backdrop = pageLayer,
                     contentPadding = PaddingValues(horizontal = 18.dp),
@@ -267,7 +352,7 @@ fun AlarmListScreen(
                         modifier = Modifier.size(16.dp),
                         tint = Glass.WaterBlue,
                     )
-                    Text("习惯打卡", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(stringResource(R.string.habit_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 LiquidButton(
                     onClick = onAdd,
@@ -277,7 +362,7 @@ fun AlarmListScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                 ) {
                     Icon(GlassIcons.Plus, contentDescription = null, Modifier.size(16.dp))
-                    Text("新建闹钟", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(stringResource(R.string.list_new_alarm), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -288,6 +373,7 @@ fun AlarmListScreen(
 private fun ListHeader(
     onOpenSettings: () -> Unit,
 ) {
+    val settingsLabel = stringResource(R.string.settings_title)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BasicText(
             text = stringResource(R.string.app_name),
@@ -307,9 +393,9 @@ private fun ListHeader(
             onClick = onOpenSettings,
             modifier = Modifier.size(40.dp),
             contentPadding = PaddingValues(0.dp),
-            onClickLabel = "设置",
+            onClickLabel = settingsLabel,
         ) {
-            Icon(GlassIcons.Settings, contentDescription = "设置", Modifier.size(19.dp), tint = Glass.Ink)
+            Icon(GlassIcons.Settings, contentDescription = settingsLabel, Modifier.size(19.dp), tint = Glass.Ink)
         }
     }
 }
@@ -323,12 +409,20 @@ private fun AwayCard(alarmZone: ZoneId, home: ZoneId, now: Instant, onSwitchBack
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Text(
-            "闹钟正按「${placeName(alarmZone)}」时间响（当地 ${now.atZone(alarmZone).toLocalTime().hm()}）",
+            stringResource(
+                R.string.list_away_title_format,
+                placeName(alarmZone),
+                now.atZone(alarmZone).toLocalTime().hm(),
+            ),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
         )
         Text(
-            "常驻时区：${placeName(home)}（当地 ${now.atZone(home).toLocalTime().hm()}）· 回去后记得切回",
+            stringResource(
+                R.string.list_away_home_format,
+                placeName(home),
+                now.atZone(home).toLocalTime().hm(),
+            ),
             Modifier.padding(top = 2.dp),
             fontSize = 12.sp,
             color = Glass.InkSoft,
@@ -338,7 +432,7 @@ private fun AwayCard(alarmZone: ZoneId, home: ZoneId, now: Instant, onSwitchBack
             onClick = onSwitchBack,
             modifier = Modifier.height(36.dp),
             contentPadding = PaddingValues(horizontal = 18.dp),
-        ) { Text("切回${placeName(home)}", fontSize = 13.sp) }
+        ) { Text(stringResource(R.string.zone_switch_back_format, placeName(home)), fontSize = 13.sp) }
     }
 }
 
@@ -364,8 +458,13 @@ private fun NextAlarmCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("下一次响铃", fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
-                Text("没有要响的闹钟", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Glass.InkSoft)
+                Text(stringResource(R.string.list_next_alarm_label), fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
+                Text(
+                    stringResource(R.string.list_next_alarm_none),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.InkSoft,
+                )
             }
         } else {
             val (alarm, at) = next
@@ -378,17 +477,19 @@ private fun NextAlarmCard(
                 null
             }
             val fixedZone = alarm.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
-            val window = describeWindow(alarm) + (fixedZone?.let { "（${placeName(it)}时间）" } ?: "")
+            val zoneTag = fixedZone?.let { stringResource(R.string.list_alarm_zone_paren_format, placeName(it)) }.orEmpty()
+            val window = describeWindow(alarm) + zoneTag
             val summary = listOfNotNull(alarm.label.ifBlank { null }, window).joinToString(" · ")
+            val snoozePrefix = if (snoozing) stringResource(R.string.list_snoozing_prefix) else ""
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("下一次响铃", fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
+                Text(stringResource(R.string.list_next_alarm_label), fontSize = 12.sp, lineHeight = 16.sp, color = Glass.InkSoft)
                 Text(
-                    (if (snoozing) "贪睡中 · " else "") + formatRemaining(now, at),
+                    snoozePrefix + formatRemaining(now, at),
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     fontWeight = if (snoozing) FontWeight.Medium else FontWeight.Normal,
@@ -414,21 +515,21 @@ private fun NextAlarmCard(
                                 onClick = { onCancelSnooze(alarm) },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 13.dp),
-                            ) { Text("取消贪睡", fontSize = 12.sp, maxLines = 1) }
+                            ) { Text(stringResource(R.string.list_cancel_snooze), fontSize = 12.sp, maxLines = 1) }
                         }
                         skipDate != null -> {
                             LiquidButton(
                                 onClick = { onSkipNext(alarm, skipDate) },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 13.dp),
-                            ) { Text(skipButtonLabel(skipDate, todayInOwnZone), fontSize = 12.sp, maxLines = 1) }
+                            ) { Text(formatSkipButtonLabel(skipDate, todayInOwnZone), fontSize = 12.sp, maxLines = 1) }
                         }
                         else -> {
                             LiquidButton(
                                 onClick = { onToggle(alarm, false) },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 13.dp),
-                            ) { Text("关闭这次闹钟", fontSize = 12.sp, maxLines = 1) }
+                            ) { Text(stringResource(R.string.list_disable_once), fontSize = 12.sp, maxLines = 1) }
                         }
                     }
                 }
@@ -447,76 +548,249 @@ private fun NextAlarmCard(
 }
 
 @Composable
-private fun IssueBanner(issue: PermissionIssue, onFix: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), shape = cardShape(18.dp), fill = Glass.WarningFill) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                issue.message,
-                Modifier.weight(1f).padding(vertical = 10.dp),
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                color = Glass.WarningInk,
+private fun CompactReliabilityStrip(
+    issues: List<PermissionIssue>,
+    onFixNotification: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onDismissGuideOnly: (() -> Unit)?,
+) {
+    val onlyNotifMissing = issues.size == 1 && issues.first() == PermissionIssue.NOTIFICATIONS
+    val text = when {
+        onlyNotifMissing -> stringResource(R.string.list_reliability_compact_notif)
+        issues.isNotEmpty() -> stringResource(R.string.list_reliability_compact_issues_format, issues.size)
+        else -> stringResource(R.string.list_reliability_compact_guide)
+    }
+    val onClick = if (onlyNotifMissing) onFixNotification else onOpenGuide
+    val ink = Glass.WarningInk
+    val dismissA11y = stringResource(R.string.list_reliability_dismiss_a11y)
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = cardShape(16.dp),
+        fill = Glass.WarningFill,
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = if (onlyNotifMissing) GlassIcons.Bell else GlassIcons.Shield,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = ink,
             )
-            TextButton(onClick = onFix, colors = ButtonDefaults.textButtonColors(contentColor = Glass.WarningAction)) {
-                Text("去设置", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = text,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (onDismissGuideOnly != null) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onDismissGuideOnly)
+                        .semantics { contentDescription = dismissA11y },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(GlassIcons.Close, contentDescription = null, modifier = Modifier.size(13.dp), tint = Glass.WarningAction)
+                }
+            } else {
+                Icon(
+                    GlassIcons.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = Glass.WarningAction,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ReliabilityBanner(
-    onOpenGuide: () -> Unit,
-    onDismiss: () -> Unit,
+private fun EmptyQuickStartSection(
+    onQuickCreateWakeUp: () -> Unit,
+    onQuickCreateWater: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.list_empty_title),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.Ink,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.list_empty_subtitle),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = Glass.InkSoft,
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        QuickCreatePresetCard(
+            icon = GlassIcons.Clock,
+            iconTint = Glass.Ink,
+            iconBg = Glass.Chip,
+            title = stringResource(R.string.list_quick_wakeup_title),
+            desc = stringResource(R.string.list_quick_wakeup_desc),
+            onClick = onQuickCreateWakeUp,
+        )
+
+        QuickCreatePresetCard(
+            icon = GlassIcons.WaterDrop,
+            iconTint = Glass.WaterBlue,
+            iconBg = Glass.WaterTint,
+            title = stringResource(R.string.list_quick_water_title),
+            desc = stringResource(R.string.list_quick_water_desc),
+            onClick = onQuickCreateWater,
+        )
+    }
+}
+
+@Composable
+private fun QuickCreatePresetCard(
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    title: String,
+    desc: String,
+    onClick: () -> Unit,
 ) {
     GlassCard(
-        Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.FillSoft,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        fill = Glass.Fill,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(iconBg)
+                    .border(0.6.dp, Glass.Rim, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = iconTint)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Glass.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = desc,
+                    fontSize = 12.sp,
+                    color = Glass.InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(Glass.Chip)
+                    .border(0.6.dp, Glass.Rim, PillShape)
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(GlassIcons.Plus, contentDescription = null, modifier = Modifier.size(12.dp), tint = Glass.Ink)
+                Text(
+                    text = stringResource(R.string.list_quick_add_action),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.Ink,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitHintBubble(
+    onClick: () -> Unit,
+) {
+    val floatTransition = rememberInfiniteTransition(label = "habitHintFloat")
+    val offsetY by floatTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "habitBubbleY",
+    )
+    val bubbleFill = Glass.Fill
+    val borderColor = Glass.CardBorder
+
+    Column(
+        modifier = Modifier
+            .offset(y = offsetY.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(PillShape)
+                .background(bubbleFill)
+                .border(0.8.dp, borderColor, PillShape)
+                .padding(horizontal = 13.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(GlassIcons.Shield, contentDescription = null, modifier = Modifier.size(15.dp), tint = Glass.Ink)
+            Icon(
+                GlassIcons.WaterDrop,
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
+                tint = Glass.WaterBlue,
+            )
             Text(
-                stringResource(R.string.reliability_banner_title),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = stringResource(R.string.list_habit_hint_bubble),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = Glass.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            stringResource(R.string.reliability_banner_desc),
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = Glass.InkSoft,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LiquidButton(
-                onClick = onOpenGuide,
-                modifier = Modifier.height(34.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                tint = Glass.Accent,
-            ) {
-                Text(
-                    stringResource(R.string.reliability_banner_action),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+        // 指向下方左侧「习惯」按钮的小三角
+        Canvas(modifier = Modifier.padding(start = 28.dp).size(width = 12.dp, height = 6.dp)) {
+            val triangle = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width / 2f, size.height)
+                close()
             }
-            TextButton(onClick = onDismiss) {
-                Text(
-                    stringResource(R.string.reliability_banner_dismiss),
-                    fontSize = 13.sp,
-                    color = Glass.InkSoft,
-                )
-            }
+            drawPath(triangle, color = bubbleFill)
         }
     }
 }
@@ -568,6 +842,9 @@ private fun AlarmCard(
 
     val main = if (alarm.enabled) Glass.Ink else Glass.InkMuted
     val soft = if (alarm.enabled) Glass.InkSoft else Glass.InkMuted
+    val alarmTitle = alarm.label.ifBlank { alarm.windowStart.hm() }
+    val moreA11y = stringResource(R.string.list_more_actions_a11y_format, alarmTitle)
+    val switchA11y = stringResource(R.string.list_switch_a11y_format, alarmTitle)
 
     GlassCard(
         Modifier.fillMaxWidth(),
@@ -600,9 +877,14 @@ private fun AlarmCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val styleTag = if (alarm.reminderStyle == ReminderStyle.GENTLE) "轻提醒" else null
+                val styleTag = if (alarm.reminderStyle == ReminderStyle.GENTLE) {
+                    stringResource(R.string.alarm_style_gentle)
+                } else {
+                    null
+                }
+                val statusOrDays = if (alarm.enabled) describeDays(alarm) else stringResource(R.string.list_alarm_off)
                 Text(
-                    listOfNotNull(alarm.label.ifBlank { null }, styleTag, if (alarm.enabled) describeDays(alarm) else "已关闭")
+                    listOfNotNull(alarm.label.ifBlank { null }, styleTag, statusOrDays)
                         .joinToString(" · "),
                     Modifier.padding(top = 2.dp),
                     fontSize = 12.sp,
@@ -618,7 +900,12 @@ private fun AlarmCard(
                         Icon(GlassIcons.Globe, contentDescription = null, Modifier.size(12.dp), tint = soft)
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            "${placeName(fixedZone)}时间（= ${placeName(appZone)} ${converted.hm()}）",
+                            stringResource(
+                                R.string.list_fixed_zone_equiv_format,
+                                placeName(fixedZone),
+                                placeName(appZone),
+                                converted.hm(),
+                            ),
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
                             color = soft,
@@ -628,10 +915,14 @@ private fun AlarmCard(
                     }
                 }
                 if (activeSkips.isNotEmpty()) {
-                    val summary = activeSkips.take(2).joinToString("、") { shortSkipDate(it, todayInOwnZone) } +
-                        if (activeSkips.size > 2) " 等 ${activeSkips.size} 天" else ""
+                    val dateList = activeSkips.take(2).joinToString(", ") { formatShortSkipDate(it, todayInOwnZone) }
+                    val summaryText = if (activeSkips.size > 2) {
+                        stringResource(R.string.list_dates_more_format, dateList, activeSkips.size)
+                    } else {
+                        dateList
+                    }
                     Text(
-                        "已跳过 $summary",
+                        stringResource(R.string.list_skipped_dates_format, summaryText),
                         Modifier.padding(top = 2.dp),
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
@@ -641,10 +932,14 @@ private fun AlarmCard(
                     )
                 }
                 if (activeIncludes.isNotEmpty()) {
-                    val summary = activeIncludes.take(2).joinToString("、") { shortSkipDate(it, todayInOwnZone) } +
-                        if (activeIncludes.size > 2) " 等 ${activeIncludes.size} 天" else ""
+                    val dateList = activeIncludes.take(2).joinToString(", ") { formatShortSkipDate(it, todayInOwnZone) }
+                    val summaryText = if (activeIncludes.size > 2) {
+                        stringResource(R.string.list_dates_more_format, dateList, activeIncludes.size)
+                    } else {
+                        dateList
+                    }
                     Text(
-                        "额外响铃 $summary",
+                        stringResource(R.string.list_extra_dates_format, summaryText),
                         Modifier.padding(top = 2.dp),
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
@@ -655,7 +950,7 @@ private fun AlarmCard(
                 }
                 if (snoozing) {
                     Text(
-                        "贪睡中 · ${next!!.atZone(appZone).toLocalTime().hm()} 响",
+                        stringResource(R.string.list_card_snoozing_format, next!!.atZone(appZone).toLocalTime().hm()),
                         Modifier.padding(top = 2.dp),
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
@@ -673,7 +968,7 @@ private fun AlarmCard(
                         .size(30.dp)
                         .clip(PillShape)
                         .clickable(onClick = { menu = true })
-                        .semantics { contentDescription = "${alarm.label.ifBlank { alarm.windowStart.hm() }} 更多操作" },
+                        .semantics { contentDescription = moreA11y },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(GlassIcons.More, contentDescription = null, modifier = Modifier.size(16.dp), tint = soft)
@@ -685,28 +980,30 @@ private fun AlarmCard(
                 ) {
                     if (snoozing) {
                         DropdownMenuItem(
-                            text = { Text("取消贪睡") },
+                            text = { Text(stringResource(R.string.list_cancel_snooze)) },
                             onClick = { menu = false; onCancelSnooze() },
                         )
                     }
                     if (skipDate != null) {
                         DropdownMenuItem(
-                            text = { Text("${skipButtonLabel(skipDate, todayInOwnZone)}（${skipDate.monthValue}月${skipDate.dayOfMonth}日）") },
+                            text = {
+                                Text("${formatSkipButtonLabel(skipDate, todayInOwnZone)} (${formatShortMonthDay(skipDate)})")
+                            },
                             onClick = { menu = false; onSkipNext(skipDate) },
                         )
                     }
                     if (activeSkips.isNotEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("恢复已跳过的日期") },
+                            text = { Text(stringResource(R.string.list_restore_skips)) },
                             onClick = { menu = false; onClearSkips() },
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("编辑闹钟") },
+                        text = { Text(stringResource(R.string.list_menu_edit)) },
                         onClick = { menu = false; onClick() },
                     )
                     DropdownMenuItem(
-                        text = { Text("删除闹钟", color = Glass.Danger) },
+                        text = { Text(stringResource(R.string.alarm_delete), color = Glass.Danger) },
                         onClick = { menu = false; onDelete() },
                     )
                 }
@@ -715,7 +1012,7 @@ private fun AlarmCard(
             GlassSwitch(
                 checked = alarm.enabled,
                 onCheckedChange = onToggle,
-                modifier = Modifier.semantics { contentDescription = "${alarm.label.ifBlank { alarm.windowStart.hm() }} 闹钟开关" },
+                modifier = Modifier.semantics { contentDescription = switchA11y },
             )
         }
     }
@@ -742,18 +1039,6 @@ private fun activeUpcomingDates(
     return dates.filter { !it.isBefore(cutoff) }.sorted()
 }
 
-private fun skipButtonLabel(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> "跳过今天"
-    today.plusDays(1) -> "跳过明天"
-    else -> "跳过 ${date.monthValue}月${date.dayOfMonth}日"
-}
-
-private fun shortSkipDate(date: LocalDate, today: LocalDate): String = when (date) {
-    today -> "今天"
-    today.plusDays(1) -> "明天"
-    else -> "${date.monthValue}月${date.dayOfMonth}日"
-}
-
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun AlarmListScreenPreview() {
@@ -761,7 +1046,7 @@ fun AlarmListScreenPreview() {
     val sampleAlarms = listOf(
         Alarm(
             id = 1,
-            label = "起床",
+            label = "Wake up",
             enabled = true,
             mode = AlarmMode.REPEAT_IN_WINDOW,
             windowStart = LocalTime.of(7, 30),
@@ -771,7 +1056,7 @@ fun AlarmListScreenPreview() {
         ),
         Alarm(
             id = 2,
-            label = "喝水提醒",
+            label = "Drink water",
             enabled = true,
             mode = AlarmMode.REPEAT_IN_WINDOW,
             windowStart = LocalTime.of(10, 0),
@@ -782,7 +1067,7 @@ fun AlarmListScreenPreview() {
         ),
         Alarm(
             id = 3,
-            label = "午休",
+            label = "Nap",
             enabled = true,
             mode = AlarmMode.FIXED,
             windowStart = LocalTime.of(13, 20),
@@ -790,7 +1075,7 @@ fun AlarmListScreenPreview() {
         ),
         Alarm(
             id = 4,
-            label = "晚上复盘",
+            label = "Evening review",
             enabled = false,
             mode = AlarmMode.RANDOM_IN_WINDOW,
             windowStart = LocalTime.of(21, 0),
@@ -805,9 +1090,13 @@ fun AlarmListScreenPreview() {
             alarmZone = zone,
             issues = emptyList(),
             showReliabilityBanner = false,
+            habitHintDismissed = true,
             onFixIssue = {},
             onOpenReliabilityGuide = {},
             onDismissReliabilityBanner = {},
+            onDismissHabitHint = {},
+            onQuickCreateWakeUp = {},
+            onQuickCreateWater = {},
             onOpenSettings = {},
             onSwitchBack = {},
             onAdd = {},

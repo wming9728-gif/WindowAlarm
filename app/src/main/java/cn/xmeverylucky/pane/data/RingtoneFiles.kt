@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.net.Uri
 import android.provider.OpenableColumns
+import cn.xmeverylucky.pane.R
 import java.io.File
 
 object RingtoneFiles {
@@ -16,13 +17,15 @@ object RingtoneFiles {
 
     fun import(context: Context, source: Uri): Result<Uri> = runCatching {
         val (name, size) = queryNameAndSize(context, source)
-        require(size == null || size <= MAX_BYTES) { "文件太大（超过 30MB）" }
+        val tooLargeMsg = context.getString(R.string.ringtone_too_large)
+        require(size == null || size <= MAX_BYTES) { tooLargeMsg }
         val target = File(dir(context), "${System.currentTimeMillis()}_${name.replace(Regex("[\\\\/:*?\"<>|]"), "_")}")
-        val input = context.contentResolver.openInputStream(source) ?: error("无法读取这个文件")
+        val input = context.contentResolver.openInputStream(source)
+            ?: error(context.getString(R.string.ringtone_unreadable))
         input.use { inp -> target.outputStream().use { inp.copyTo(it) } }
         val problem = when {
-            target.length() > MAX_BYTES -> "文件太大（超过 30MB）"
-            !isPlayable(target) -> "这个文件无法播放"
+            target.length() > MAX_BYTES -> tooLargeMsg
+            !isPlayable(target) -> context.getString(R.string.ringtone_unplayable)
             else -> null
         }
         if (problem != null) {
@@ -45,15 +48,16 @@ object RingtoneFiles {
     }
 
     private fun queryNameAndSize(context: Context, uri: Uri): Pair<String, Long?> {
+        val defaultName = context.getString(R.string.ringtone_default_name)
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
             ?.use { c ->
                 if (c.moveToFirst()) {
-                    val name = c.getString(0)?.takeIf { it.isNotBlank() } ?: "铃声"
+                    val name = c.getString(0)?.takeIf { it.isNotBlank() } ?: defaultName
                     val size = if (c.isNull(1)) null else c.getLong(1)
                     return name to size
                 }
             }
-        return "铃声" to null
+        return defaultName to null
     }
 
     private fun isPlayable(file: File): Boolean {

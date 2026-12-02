@@ -44,6 +44,10 @@ class AppSettings(context: Context) {
         MutableStateFlow(prefs.getBoolean(KEY_RELIABILITY_GUIDE_DISMISSED, false))
     val reliabilityGuideDismissed: StateFlow<Boolean> = _reliabilityGuideDismissed.asStateFlow()
 
+    private val _habitHintDismissed =
+        MutableStateFlow(prefs.getBoolean(KEY_HABIT_HINT_DISMISSED, false))
+    val habitHintDismissed: StateFlow<Boolean> = _habitHintDismissed.asStateFlow()
+
     private val _themeMode = MutableStateFlow(readThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
@@ -58,12 +62,20 @@ class AppSettings(context: Context) {
     fun homeZone(): ZoneId? = parse(_zone.value.home)
 
     fun acceptPrivacy() {
+        ensureHomeZoneInitialized()
         prefs.edit()
             .putBoolean(KEY_PRIVACY_ACCEPTED, true)
             .putBoolean(KEY_REVOKED_ALARMS_NOTICE, false)
             .apply()
         _privacyAccepted.value = true
         _revokedAlarmsNotice.value = false
+    }
+
+    /** 首次启动静默将常驻时区初始化为系统默认时区，已配置的老用户保持原值不覆盖。 */
+    fun ensureHomeZoneInitialized() {
+        if (_zone.value.home == null) {
+            setHome(ZoneId.systemDefault().id)
+        }
     }
 
     fun revokePrivacy() {
@@ -83,6 +95,13 @@ class AppSettings(context: Context) {
     fun dismissReliabilityGuide() {
         prefs.edit().putBoolean(KEY_RELIABILITY_GUIDE_DISMISSED, true).apply()
         _reliabilityGuideDismissed.value = true
+    }
+
+    fun dismissHabitHint() {
+        if (!_habitHintDismissed.value) {
+            prefs.edit().putBoolean(KEY_HABIT_HINT_DISMISSED, true).apply()
+            _habitHintDismissed.value = true
+        }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -152,6 +171,7 @@ class AppSettings(context: Context) {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         private const val KEY_RELIABILITY_GUIDE_DISMISSED = "reliability_guide_dismissed"
+        private const val KEY_HABIT_HINT_DISMISSED = "habit_hint_dismissed"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_GLOBAL_VIBRATE = "global_vibrate"
         private const val KEY_CRESCENDO_SECONDS = "crescendo_seconds"

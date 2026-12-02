@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -18,13 +17,13 @@ import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.HabitType
-import cn.xmeverylucky.pane.ui.MainActivity
-import cn.xmeverylucky.pane.ui.describeWindow
+import cn.xmeverylucky.pane.domain.NextTriggerCalculator
+import cn.xmeverylucky.pane.format.describeWindow
+import java.time.Instant
 import java.time.LocalDate
 
 object GentleReminderNotifier {
 
-    const val SILENT_URI = "silent"
     private const val NOTIFICATION_BASE_ID = 2000
     private const val MAX_SOUND_MS = 2_500L
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -47,21 +46,21 @@ object GentleReminderNotifier {
 
         val title = alarm.label.ifBlank {
             when (alarm.habitType) {
-                HabitType.WATER -> "💧 该喝水了"
-                HabitType.STAND -> "🧍 该站起来活动了"
-                HabitType.NONE -> "轻提醒"
+                HabitType.WATER -> context.getString(R.string.gentle_title_water)
+                HabitType.STAND -> context.getString(R.string.gentle_title_stand)
+                HabitType.NONE -> context.getString(R.string.gentle_title_default)
             }
         }
         val text = when (alarm.habitType) {
-            HabitType.WATER -> "今日已喝水 ${counts.water} 次 · 喝一口再点下方打卡"
-            HabitType.STAND -> "今日已起身活动 ${counts.stand} 次 · 站起来伸展一下"
+            HabitType.WATER -> context.getString(R.string.gentle_body_water_format, counts.water)
+            HabitType.STAND -> context.getString(R.string.gentle_body_stand_format, counts.stand)
             HabitType.NONE -> describeWindow(alarm)
         }
 
         val openApp = PendingIntent.getActivity(
             context,
             notificationId(alarm.id),
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            App.launchAppIntent(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -76,30 +75,43 @@ object GentleReminderNotifier {
             .setContentIntent(openApp)
 
         if (alarm.habitType != HabitType.NONE) {
-            val checkInText = if (alarm.habitType == HabitType.WATER) "已喝水 (+1)" else "已活动 (+1)"
+            val checkInText = context.getString(
+                if (alarm.habitType == HabitType.WATER) {
+                    R.string.gentle_action_checkin_water
+                } else {
+                    R.string.gentle_action_checkin_stand
+                },
+            )
             builder.addAction(
                 0,
                 checkInText,
                 HabitActionReceiver.actionIntent(context, HabitActionReceiver.ACTION_CHECK_IN, alarm),
             )
         }
-        builder.addAction(
-            0,
-            "${alarm.snoozeMinutes}分钟后再提醒",
-            HabitActionReceiver.actionIntent(context, HabitActionReceiver.ACTION_SNOOZE, alarm),
-        )
-        if (alarm.mode == AlarmMode.REPEAT_IN_WINDOW) {
+        val now = Instant.now()
+        val alarmZone = app.settings.alarmZone()
+        val canSnooze = NextTriggerCalculator.computeSnoozeTarget(alarm, now, alarmZone) != null
+        val hasMoreInWindow = alarm.mode == AlarmMode.REPEAT_IN_WINDOW &&
+            NextTriggerCalculator.hasRemainingGridPointsInWindow(alarm, now, alarmZone)
+        if (canSnooze) {
             builder.addAction(
                 0,
-                "结束本轮",
+                context.getString(R.string.gentle_action_snooze_format, alarm.snoozeMinutes),
+                HabitActionReceiver.actionIntent(context, HabitActionReceiver.ACTION_SNOOZE, alarm),
+            )
+        }
+        if (hasMoreInWindow) {
+            builder.addAction(
+                0,
+                context.getString(R.string.alarm_action_end_window),
                 HabitActionReceiver.actionIntent(context, HabitActionReceiver.ACTION_END_WINDOW, alarm),
             )
         }
 
         runCatching {
             context.getSystemService(NotificationManager::class.java).notify(notificationId(alarm.id), builder.build())
-        }.onFailure { DiagLog.error("闹钟#${alarm.id} 发送轻提醒通知失败", it) }
-        DiagLog.log("闹钟#${alarm.id} 已发送轻提醒通知（类型=${alarm.habitType}）")
+        }.onFailure { DiagLog.error("Alarm#${alarm.id} failed to post gentle notification", it) }
+        DiagLog.log("Alarm#${alarm.id} gentle notification posted (habit=${alarm.habitType})")
 
         if (app.settings.globalVibrate.value && alarm.vibrate) {
             vibrateOnce(context)
@@ -121,7 +133,7 @@ object GentleReminderNotifier {
         alarm: Alarm,
         pendingResult: BroadcastReceiver.PendingResult?,
     ) {
-        if (alarm.ringtoneUri == SILENT_URI) {
+        if (alarm.ringtoneUri == Alarm.SILENT_URI) {
             pendingResult?.finish()
             return
         }

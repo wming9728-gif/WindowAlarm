@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -44,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,10 +57,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,10 +71,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.App
+import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
+import cn.xmeverylucky.pane.domain.RingBehavior
+import cn.xmeverylucky.pane.format.describeWindow
+import cn.xmeverylucky.pane.format.hm
+import cn.xmeverylucky.pane.format.placeName
+import cn.xmeverylucky.pane.region.withRegionLocale
 import cn.xmeverylucky.pane.ui.EditGlows
 import cn.xmeverylucky.pane.ui.Glass
 import cn.xmeverylucky.pane.ui.GlassCard
@@ -83,15 +94,13 @@ import cn.xmeverylucky.pane.ui.PillShape
 import cn.xmeverylucky.pane.ui.applyPaneWindowBackground
 import cn.xmeverylucky.pane.ui.cardShape
 import cn.xmeverylucky.pane.ui.clockStyle
-import cn.xmeverylucky.pane.ui.describeWindow
 import cn.xmeverylucky.pane.ui.glassBackground
-import cn.xmeverylucky.pane.ui.hm
-import cn.xmeverylucky.pane.ui.placeName
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -99,6 +108,11 @@ import kotlin.math.roundToInt
 class RingActivity : ComponentActivity() {
 
     private var initialAlarmId by mutableLongStateOf(-1L)
+    private var safeguardNudgeSeq by mutableIntStateOf(0)
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase.withRegionLocale())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,7 +132,7 @@ class RingActivity : ComponentActivity() {
         }
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
         initialAlarmId = id
-        DiagLog.log("闹钟#$id 响铃界面已显示")
+        DiagLog.log("Alarm#$id RingActivity displayed")
         shown = true
         RingService.onRingActivityShown(this, id)
         setContent {
@@ -129,8 +143,10 @@ class RingActivity : ComponentActivity() {
                 RingScreen(
                     alarmId = ringing?.alarmId ?: initialAlarmId,
                     triggerDelayMs = ringing?.triggerDelayMs ?: 0L,
-                    onAction = { action, alarmId ->
-                        RingService.send(this, action, alarmId)
+                    ringingBehavior = ringing?.behavior,
+                    safeguardNudgeSeq = safeguardNudgeSeq,
+                    onAction = { action, alarmId, forceStop ->
+                        RingService.send(this, action, alarmId, forceStop = forceStop)
                         finish()
                     },
                 )
@@ -149,13 +165,34 @@ class RingActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        val currentId = RingService.ringing.value?.alarmId ?: initialAlarmId
-        val action = hardwareKeyAction(keyCode, currentId)
-        if (action != null) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val currentRinging = RingService.ringing.value
+            val currentId = currentRinging?.alarmId ?: initialAlarmId
+            val isTest = currentId == RingService.TEST_ALARM_ID
+            val app = App.of(this)
+            val alarm = if (isTest) null else app.store.get(currentId)
+            val behavior = currentRinging?.behavior ?: NextTriggerCalculator.evaluateRingBehavior(
+                alarm = alarm,
+                isTest = isTest,
+                firedAt = currentRinging?.firedAt ?: Instant.now(),
+                defaultZone = app.settings.alarmZone(),
+            )
+            val action = hardwareKeyAction(keyCode, alarm, isTest, behavior)
             if (event.repeatCount == 0) {
-                DiagLog.log("闹钟#$currentId 响铃界面收到实体按键 keyCode=$keyCode -> $action")
-                RingService.send(this, action, currentId)
-                finish()
+                if (action != null) {
+                    DiagLog.log("Alarm#$currentId RingActivity hardware key=$keyCode -> $action")
+                    RingService.send(
+                        context = this,
+                        action = action,
+                        alarmId = currentId,
+                        forceStop = action == RingService.ACTION_DISMISS,
+                    )
+                    finish()
+                } else {
+                    // 时段闹钟最后一次兜底期间拦截音量键并提醒用户滑动关闭，防止误调低系统闹钟音量
+                    DiagLog.log("Alarm#$currentId RingActivity hardware key=$keyCode blocked by final window safeguard")
+                    safeguardNudgeSeq += 1
+                }
             }
             return true
         }
@@ -179,25 +216,53 @@ class RingActivity : ComponentActivity() {
         var shown = false
             private set
 
-        internal fun hardwareKeyAction(keyCode: Int, alarmId: Long): String? = when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP ->
-                if (alarmId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_SNOOZE
-            KeyEvent.KEYCODE_VOLUME_DOWN ->
-                if (alarmId == RingService.TEST_ALARM_ID) RingService.ACTION_DISMISS else RingService.ACTION_END_WINDOW
+        /**
+         * 统一实体按键（音量+ / 音量- / 亮屏电源键）路由：
+         * - 测试闹钟、习惯打卡闹钟、普通时段闹钟非末次：关闭本次响铃（不触发贪睡）
+         * - 普通单次闹钟（准时响 / 随机一次）：停铃并自动触发整分贪睡兜底
+         * - 普通时段闹钟末次兜底：完全禁用实体按键，返回 null 强制滑动关闭
+         */
+        internal fun resolveHardwareKeyAction(
+            alarm: Alarm?,
+            isTest: Boolean,
+            behavior: RingBehavior,
+        ): String? = when {
+            isTest -> RingService.ACTION_DISMISS
+            alarm == null -> RingService.ACTION_DISMISS
+            behavior.isFinalWindowSafeguard -> null
+            alarm.habitType != HabitType.NONE -> RingService.ACTION_DISMISS
+            alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> RingService.ACTION_DISMISS
+            else -> RingService.ACTION_SNOOZE
+        }
+
+        internal fun hardwareKeyAction(
+            keyCode: Int,
+            alarm: Alarm?,
+            isTest: Boolean,
+            behavior: RingBehavior,
+        ): String? = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN ->
+                resolveHardwareKeyAction(alarm, isTest, behavior)
             else -> null
         }
     }
 }
 
 @Composable
-private fun RingScreen(alarmId: Long, triggerDelayMs: Long = 0L, onAction: (String, Long) -> Unit) {
+private fun RingScreen(
+    alarmId: Long,
+    triggerDelayMs: Long = 0L,
+    ringingBehavior: RingBehavior? = null,
+    safeguardNudgeSeq: Int = 0,
+    onAction: (String, Long, Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val app = remember(context) { App.of(context) }
     val alarms by app.store.alarms.collectAsState()
     val alarm = remember(alarms, alarmId) { alarms.firstOrNull { it.id == alarmId } }
     val zoneState by app.settings.zone.collectAsState()
-    val zone = remember(alarm?.zoneId, zoneState.activeId) {
-        val appZone = app.settings.alarmZone()
+    val appZone = remember(zoneState.activeId) { app.settings.alarmZone() }
+    val zone = remember(alarm?.zoneId, appZone) {
         alarm?.let { NextTriggerCalculator.zoneOf(it, appZone) } ?: appZone
     }
     val zoneName = remember(zone) { placeName(zone) }
@@ -212,24 +277,33 @@ private fun RingScreen(alarmId: Long, triggerDelayMs: Long = 0L, onAction: (Stri
     }
 
     val isTest = alarmId == RingService.TEST_ALARM_ID
-    val testDesc = if (triggerDelayMs > RingPopupPolicy.MAX_ACCEPTABLE_DELAY_MS) {
-        "已弹出，但唤醒延迟 ${String.format(Locale.US, "%.1f", triggerDelayMs / 1000.0)} 秒（超过 2 秒）"
-    } else {
-        "弹出成功 · 防拦截配置已生效"
+    val behavior = remember(ringingBehavior, alarm, isTest, appZone) {
+        ringingBehavior ?: NextTriggerCalculator.evaluateRingBehavior(alarm, isTest, Instant.now(), appZone)
     }
+    val testDesc = if (triggerDelayMs > RingPopupPolicy.MAX_ACCEPTABLE_DELAY_MS) {
+        stringResource(
+            R.string.ring_test_delayed_format,
+            String.format(Locale.US, "%.1f", triggerDelayMs / 1000.0),
+        )
+    } else {
+        stringResource(R.string.ring_test_passed_desc)
+    }
+    val defaultAlarmLabel = stringResource(R.string.alarm_default_label)
     RingScreenContent(
         zoneName = zoneName,
         timeText = timeText.value,
-        label = if (isTest) "锁屏模拟响铃测试" else alarm?.label?.ifBlank { "闹钟" } ?: "闹钟",
+        label = if (isTest) stringResource(R.string.lock_test_screen_title) else alarm?.label?.ifBlank { defaultAlarmLabel } ?: defaultAlarmLabel,
         windowDesc = if (isTest) testDesc else windowDesc,
         snoozeMinutes = alarm?.snoozeMinutes ?: 5,
-        showSnooze = !isTest,
-        showEndWindow = !isTest && alarm?.mode == AlarmMode.REPEAT_IN_WINDOW,
-        showSkip = isTest || alarm == null || alarm.mode == AlarmMode.FIXED,
-        dismissSecondaryLabel = if (isTest) "结束测试" else "跳过",
-        onDismiss = { onAction(RingService.ACTION_DISMISS, alarmId) },
-        onSnooze = { onAction(RingService.ACTION_SNOOZE, alarmId) },
-        onEndWindow = { onAction(RingService.ACTION_END_WINDOW, alarmId) },
+        showSnooze = !isTest && behavior.canSnooze,
+        showEndWindow = !isTest && alarm?.mode == AlarmMode.REPEAT_IN_WINDOW && !behavior.isFinalWindowSafeguard && behavior.canSnooze,
+        showSkip = isTest,
+        isFinalWindowSafeguard = behavior.isFinalWindowSafeguard,
+        safeguardNudgeSeq = safeguardNudgeSeq,
+        dismissSecondaryLabel = stringResource(if (isTest) R.string.ring_end_test else R.string.ring_skip),
+        onDismiss = { onAction(RingService.ACTION_DISMISS, alarmId, true) },
+        onSnooze = { onAction(RingService.ACTION_SNOOZE, alarmId, false) },
+        onEndWindow = { onAction(RingService.ACTION_END_WINDOW, alarmId, false) },
     )
 }
 
@@ -243,12 +317,21 @@ private fun RingScreenContent(
     showSnooze: Boolean = true,
     showEndWindow: Boolean,
     showSkip: Boolean,
-    dismissSecondaryLabel: String = "跳过",
+    isFinalWindowSafeguard: Boolean = false,
+    safeguardNudgeSeq: Int = 0,
+    dismissSecondaryLabel: String = stringResource(R.string.ring_skip),
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
     onEndWindow: () -> Unit,
 ) {
     val backgroundLayer = rememberLayerBackdrop()
+    val bannerScale = remember { Animatable(1f) }
+    LaunchedEffect(safeguardNudgeSeq) {
+        if (safeguardNudgeSeq > 0) {
+            bannerScale.animateTo(1.04f, tween(90))
+            bannerScale.animateTo(1f, tween(140))
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
         CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
@@ -313,6 +396,37 @@ private fun RingScreenContent(
                         Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
+                        if (isFinalWindowSafeguard) {
+                            GlassCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scale(bannerScale.value),
+                                shape = cardShape(20.dp),
+                                fill = Glass.WarningFill,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = GlassIcons.Shield,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Glass.WarningInk,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ring_final_safeguard_banner),
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 19.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Glass.WarningInk,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
                         SlideToDismissButton(
                             onDismiss = onDismiss,
                             modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -322,7 +436,11 @@ private fun RingScreenContent(
                                 onClick = onSnooze,
                                 modifier = Modifier.fillMaxWidth().height(56.dp),
                             ) {
-                                Text("贪睡 $snoozeMinutes 分钟", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    stringResource(R.string.ring_snooze_button_format, snoozeMinutes),
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
                             }
                         }
                         if (showEndWindow) {
@@ -330,7 +448,11 @@ private fun RingScreenContent(
                                 onClick = onEndWindow,
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                             ) {
-                                Text("结束本轮（今天这个时段不再响）", fontSize = 14.sp, color = Glass.InkSoft)
+                                Text(
+                                    stringResource(R.string.ring_end_window_button),
+                                    fontSize = 14.sp,
+                                    color = Glass.InkSoft,
+                                )
                             }
                         } else if (showSkip) {
                             LiquidButton(
@@ -351,7 +473,7 @@ private fun RingScreenContent(
 @Composable
 fun RingScreenPreview() {
     val sample = Alarm(
-        label = "起床闹钟",
+        label = "Morning",
         mode = AlarmMode.REPEAT_IN_WINDOW,
         windowStart = LocalTime.of(7, 0),
         windowEnd = LocalTime.of(7, 30),
@@ -360,7 +482,7 @@ fun RingScreenPreview() {
     )
     GlassTheme {
         RingScreenContent(
-            zoneName = "上海",
+            zoneName = "Shanghai",
             timeText = "07:15",
             label = sample.label,
             windowDesc = describeWindow(sample),
@@ -384,6 +506,7 @@ private fun SlideToDismissButton(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val thumbSize = 50.dp
     val innerPadding = 4.dp
+    val slideAccessibility = stringResource(R.string.ring_slide_to_dismiss_a11y)
 
     BoxWithConstraints(
         modifier = modifier
@@ -392,7 +515,7 @@ private fun SlideToDismissButton(
             .background(Glass.ButtonFill)
             .border(0.8.dp, Glass.Rim, PillShape)
             .padding(innerPadding)
-            .semantics { contentDescription = "向右滑动关闭闹钟" },
+            .semantics { contentDescription = slideAccessibility },
         contentAlignment = Alignment.CenterStart,
     ) {
         val maxOffsetPx = with(density) { (maxWidth - thumbSize).toPx().coerceAtLeast(1f) }
@@ -403,7 +526,7 @@ private fun SlideToDismissButton(
         val progress = (clampedOffsetPx / maxOffsetPx).coerceIn(0f, 1f)
 
         Text(
-            text = "向右滑动关闭",
+            text = stringResource(R.string.ring_slide_to_dismiss),
             color = Glass.Ink,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,

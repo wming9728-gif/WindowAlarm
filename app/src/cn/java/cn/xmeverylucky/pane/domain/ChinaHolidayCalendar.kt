@@ -3,9 +3,11 @@ package cn.xmeverylucky.pane.domain
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-object ChinaHolidayCalendar {
+object ChinaHolidayCalendar : WorkdayCalendar {
 
     val SUPPORTED_YEARS: IntRange = 2025..2027
+
+    override val supportedYears: IntRange get() = SUPPORTED_YEARS
 
     enum class DayKind {
         WORKDAY,
@@ -68,17 +70,17 @@ object ChinaHolidayCalendar {
 
     fun isSupportedYear(year: Int): Boolean = year in SUPPORTED_YEARS
 
-    fun isOfficialHoliday(date: LocalDate): Boolean = date in HOLIDAYS
+    override fun isOfficialHoliday(date: LocalDate): Boolean = date in HOLIDAYS
 
-    fun isMakeupWorkday(date: LocalDate): Boolean = date in MAKEUP_WORKDAYS
+    override fun isMakeupWorkday(date: LocalDate): Boolean = date in MAKEUP_WORKDAYS
 
-    fun isWorkday(date: LocalDate): Boolean = when {
+    override fun isWorkday(date: LocalDate): Boolean = when {
         date in HOLIDAYS -> false
         date in MAKEUP_WORKDAYS -> true
         else -> date.dayOfWeek != DayOfWeek.SATURDAY && date.dayOfWeek != DayOfWeek.SUNDAY
     }
 
-    fun isRestDay(date: LocalDate): Boolean = !isWorkday(date)
+    override fun isRestDay(date: LocalDate): Boolean = !isWorkday(date)
 
     fun dayKind(date: LocalDate): DayKind = when {
         date in HOLIDAYS -> DayKind.HOLIDAY

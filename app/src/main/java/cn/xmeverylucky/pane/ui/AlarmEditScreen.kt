@@ -1,6 +1,7 @@
 package cn.xmeverylucky.pane.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -40,8 +41,6 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -71,23 +70,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -98,35 +93,48 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.RingtoneFiles
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
-import cn.xmeverylucky.pane.domain.ChinaHolidayCalendar
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
+import cn.xmeverylucky.pane.domain.PinnedZone
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.domain.ScheduleMode
-import cn.xmeverylucky.pane.ring.GentleReminderNotifier
+import cn.xmeverylucky.pane.format.describeDays
+import cn.xmeverylucky.pane.format.formatRelativeDay
+import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.hm
+import cn.xmeverylucky.pane.format.narrowWeekdayLabel
+import cn.xmeverylucky.pane.format.placeName
+import cn.xmeverylucky.pane.format.shortUtcOffset
+import cn.xmeverylucky.pane.format.shortWeekday
+import cn.xmeverylucky.pane.format.upcomingDateTag
+import cn.xmeverylucky.pane.region.RegionConfig
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditScreen(
     initial: Alarm,
+    isNew: Boolean = initial.id == 0L,
     alarmZone: ZoneId,
     pinned: List<PinnedZone>,
     globalVibrate: Boolean = true,
@@ -134,7 +142,17 @@ fun AlarmEditScreen(
     onDelete: (Alarm) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var draft by remember(initial.id) { mutableStateOf(initial) }
+    val normalizedInitial = remember(initial.id, isNew) {
+        if (!RegionConfig.supportsHolidaySchedule && initial.scheduleMode != ScheduleMode.WEEKDAYS) {
+            initial.copy(
+                scheduleMode = ScheduleMode.WEEKDAYS,
+                weekdays = if (initial.scheduleMode == ScheduleMode.CN_WORKDAY) Alarm.MON_TO_FRI else Alarm.SAT_SUN,
+            )
+        } else {
+            initial
+        }
+    }
+    var draft by remember(initial.id, isNew) { mutableStateOf(normalizedInitial) }
     var timeDialog by remember { mutableStateOf<TimeField?>(null) }
     var dateDialog by remember { mutableStateOf<DateField?>(null) }
     var zoneDialog by remember { mutableStateOf(false) }
@@ -154,6 +172,7 @@ fun AlarmEditScreen(
 
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
+    val importFailedMsg = stringResource(R.string.edit_import_failed)
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         importing = true
@@ -162,7 +181,7 @@ fun AlarmEditScreen(
             importing = false
             result
                 .onSuccess { draft = draft.copy(ringtoneUri = it.toString()) }
-                .onFailure { Toast.makeText(context, it.message ?: "导入失败", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, it.message ?: importFailedMsg, Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -171,6 +190,20 @@ fun AlarmEditScreen(
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val baseTop = Glass.BaseTop
+    val noRingtonePickerMsg = stringResource(R.string.edit_no_ringtone_picker)
+    val noFilePickerMsg = stringResource(R.string.edit_no_file_picker)
+    val invalidGridWindowMsg = stringResource(R.string.edit_invalid_grid_window_hint)
+    val hasValidWindowPoints = remember(draft.mode, draft.windowStart, draft.windowEnd, draft.intervalMinutes) {
+        NextTriggerCalculator.hasValidWindowPoints(draft)
+    }
+    val trySave = {
+        if (hasValidWindowPoints) {
+            onSave(draft)
+        } else {
+            Toast.makeText(context, invalidGridWindowMsg, Toast.LENGTH_LONG).show()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
             Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
@@ -204,26 +237,26 @@ fun AlarmEditScreen(
                                         .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri),
                                 )
                             }.onFailure {
-                                Toast.makeText(context, "当前设备不支持系统铃声选择器", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, noRingtonePickerMsg, Toast.LENGTH_SHORT).show()
                             }
                         },
                         onPickMusic = {
                             runCatching {
                                 musicPicker.launch(arrayOf("audio/*"))
                             }.onFailure {
-                                Toast.makeText(context, "当前设备不支持系统文件选择器", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, noFilePickerMsg, Toast.LENGTH_SHORT).show()
                             }
                         },
                     )
-                    UpcomingCard(draft, alarmZone)
+                    UpcomingCard(draft, alarmZone, hasValidWindowPoints)
 
                     LiquidButton(
-                        onClick = { onSave(draft) },
+                        onClick = trySave,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(54.dp),
-                    ) { Text("保存", fontSize = 16.sp, fontWeight = FontWeight.Medium) }
-                    if (initial.id != 0L) {
+                    ) { Text(stringResource(R.string.common_save), fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+                    if (!isNew) {
                         TextButton(onClick = { onDelete(initial) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("删除闹钟", fontSize = 14.sp, color = Glass.Danger)
+                            Text(stringResource(R.string.alarm_delete), fontSize = 14.sp, color = Glass.Danger)
                         }
                     }
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -246,10 +279,10 @@ fun AlarmEditScreen(
             )
         }
         EditTopBar(
-            title = if (initial.id == 0L) "新建闹钟" else "编辑闹钟",
+            title = stringResource(if (isNew) R.string.edit_title_new else R.string.edit_title_edit),
             backdrop = pageLayer,
             onCancel = onCancel,
-            onSave = { onSave(draft) },
+            onSave = trySave,
             modifier = Modifier.windowInsetsPadding(topInsets),
         )
     }
@@ -297,17 +330,22 @@ fun AlarmEditScreen(
                         }
                     }
                     dateDialog = null
-                }) { Text("确定") }
+                }) { Text(stringResource(R.string.common_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { dateDialog = null }) { Text("取消") } },
+            dismissButton = {
+                TextButton(onClick = { dateDialog = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         ) { DatePicker(state) }
     }
 
     if (zoneDialog) {
         TimeZonePickerDialog(
-            title = "这个闹钟按哪个时区响？",
+            title = stringResource(R.string.edit_zone_dialog_title),
             selected = draft.zoneId,
-            followOption = "跟随闹钟时区" to "首页切换时区时一起变（当前：${placeName(alarmZone)}）",
+            followOption = stringResource(R.string.edit_zone_follow_title) to
+                stringResource(R.string.edit_zone_follow_desc_format, placeName(alarmZone)),
             pinned = pinned,
             onDismiss = { zoneDialog = false },
             onSelect = {
@@ -337,14 +375,14 @@ private fun EditTopBar(
             modifier = Modifier.align(Alignment.CenterStart).height(44.dp),
             backdrop = backdrop,
             contentPadding = PaddingValues(horizontal = 20.dp),
-        ) { Text("取消", fontSize = 16.sp) }
+        ) { Text(stringResource(R.string.common_cancel), fontSize = 16.sp) }
         Text(title, Modifier.align(Alignment.Center), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         LiquidButton(
             onClick = onSave,
             modifier = Modifier.align(Alignment.CenterEnd).height(44.dp),
             backdrop = backdrop,
             contentPadding = PaddingValues(horizontal = 20.dp),
-        ) { Text("保存", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text(stringResource(R.string.common_save), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -368,10 +406,14 @@ private fun TimingCard(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (draft.mode == AlarmMode.FIXED) {
-                TimeBlock("时间", draft.windowStart, Modifier.weight(1f)) { onPickTime(TimeField.START) }
+                TimeBlock(stringResource(R.string.edit_time_label), draft.windowStart, Modifier.weight(1f)) {
+                    onPickTime(TimeField.START)
+                }
             } else {
                 val end = draft.windowEnd ?: draft.windowStart
-                TimeBlock("开始", draft.windowStart, Modifier.weight(1f)) { onPickTime(TimeField.START) }
+                TimeBlock(stringResource(R.string.edit_time_start), draft.windowStart, Modifier.weight(1f)) {
+                    onPickTime(TimeField.START)
+                }
                 Box(
                     Modifier
                         .padding(start = 10.dp, top = 18.dp, end = 10.dp)
@@ -380,7 +422,13 @@ private fun TimingCard(
                         .background(Glass.InkSoft),
                 )
                 TimeBlock(
-                    if (end.isBefore(draft.windowStart)) "结束（次日）" else "结束",
+                    stringResource(
+                        if (end.isBefore(draft.windowStart)) {
+                            R.string.edit_time_end_next_day
+                        } else {
+                            R.string.edit_time_end
+                        },
+                    ),
                     end,
                     Modifier.weight(1f),
                 ) { onPickTime(TimeField.END) }
@@ -388,7 +436,11 @@ private fun TimingCard(
         }
         when (draft.mode) {
             AlarmMode.REPEAT_IN_WINDOW -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LabelValue("间隔", "每 ${draft.intervalMinutes} 分钟", labelSize = 13)
+                LabelValue(
+                    stringResource(R.string.edit_interval_label),
+                    stringResource(R.string.edit_interval_value_format, draft.intervalMinutes),
+                    labelSize = 13,
+                )
                 GlassSlider(
                     value = draft.intervalMinutes.toFloat().coerceIn(1f, 120f),
                     onValueChange = { onChange(draft.copy(intervalMinutes = it.roundToInt())) },
@@ -409,7 +461,7 @@ private fun TimingCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "${mins}分",
+                                stringResource(R.string.edit_interval_chip_format, mins),
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                                 color = if (selected) Glass.Accent else Glass.InkSoft,
@@ -419,7 +471,7 @@ private fun TimingCard(
                 }
             }
             AlarmMode.RANDOM_IN_WINDOW -> Text(
-                "每天在这个时段内随机选一个时刻响，同一天内保持不变",
+                stringResource(R.string.edit_random_hint),
                 fontSize = 12.sp,
                 color = Glass.InkSoft,
             )
@@ -444,11 +496,24 @@ private fun TimingCard(
             now to nextTriggerForPreview(draft, alarmZone, now)
         }
         val (now, nextAt) = previewPair
-        if (nextAt != null) {
+        val hasValidPoints = remember(draft.mode, draft.windowStart, draft.windowEnd, draft.intervalMinutes) {
+            NextTriggerCalculator.hasValidWindowPoints(draft)
+        }
+        if (!hasValidPoints) {
             HorizontalDivider(color = Glass.Divider)
-            val prefix = if (draft.enabled) "将在 " else "开启后将在 "
             Text(
-                "$prefix${formatRemaining(now, nextAt)}响铃",
+                stringResource(R.string.edit_invalid_grid_window_hint),
+                fontSize = 13.sp,
+                color = Glass.Danger,
+            )
+        } else if (nextAt != null) {
+            HorizontalDivider(color = Glass.Divider)
+            val remaining = formatRemaining(now, nextAt)
+            Text(
+                stringResource(
+                    if (draft.enabled) R.string.edit_next_ring_enabled_format else R.string.edit_next_ring_disabled_format,
+                    remaining,
+                ),
                 fontSize = 13.sp,
                 color = Glass.InkSoft,
             )
@@ -458,13 +523,14 @@ private fun TimingCard(
 
 @Composable
 private fun NameField(value: String, onValueChange: (String) -> Unit) {
+    val nameA11y = stringResource(R.string.edit_name_a11y)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("名称", fontSize = 12.sp, color = Glass.InkSoft)
+        Text(stringResource(R.string.edit_name_label), fontSize = 12.sp, color = Glass.InkSoft)
         val shape = RoundedRectangle(12.dp)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "名称（可选）" },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = nameA11y },
             singleLine = true,
             textStyle = TextStyle(fontSize = 16.sp, color = Glass.Ink),
             cursorBrush = SolidColor(Glass.Accent),
@@ -478,7 +544,13 @@ private fun NameField(value: String, onValueChange: (String) -> Unit) {
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (value.isEmpty()) Text("可选，例如：起床", fontSize = 16.sp, color = Glass.InkSoft.copy(alpha = 0.6f))
+                    if (value.isEmpty()) {
+                        Text(
+                            stringResource(R.string.edit_name_placeholder),
+                            fontSize = 16.sp,
+                            color = Glass.InkSoft.copy(alpha = 0.6f),
+                        )
+                    }
                     inner()
                 }
             },
@@ -490,9 +562,9 @@ private fun NameField(value: String, onValueChange: (String) -> Unit) {
 private fun ModeSelector(selected: AlarmMode, onSelect: (AlarmMode) -> Unit) {
     GlassSegmentedSelector(
         options = listOf(
-            AlarmMode.FIXED to "固定时刻",
-            AlarmMode.REPEAT_IN_WINDOW to "时段内重复",
-            AlarmMode.RANDOM_IN_WINDOW to "时段内随机",
+            AlarmMode.FIXED to stringResource(R.string.alarm_mode_fixed),
+            AlarmMode.REPEAT_IN_WINDOW to stringResource(R.string.alarm_mode_repeat),
+            AlarmMode.RANDOM_IN_WINDOW to stringResource(R.string.alarm_mode_random),
         ),
         selected = selected,
         onSelect = onSelect,
@@ -501,10 +573,11 @@ private fun ModeSelector(selected: AlarmMode, onSelect: (AlarmMode) -> Unit) {
 
 @Composable
 private fun TimeBlock(label: String, time: LocalTime, modifier: Modifier, onClick: () -> Unit) {
+    val clickLabel = stringResource(R.string.edit_pick_time_a11y_format, label)
     Column(
         modifier
             .clip(RoundedRectangle(16.dp))
-            .clickable(onClickLabel = "修改$label", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -529,25 +602,29 @@ private fun LabelValue(label: String, value: String, labelSize: Int = 15) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (DateField) -> Unit) {
+    val supportedYears = RegionConfig.workdayCalendar.supportedYears
+    val effectiveScheduleMode = if (RegionConfig.supportsHolidaySchedule) draft.scheduleMode else ScheduleMode.WEEKDAYS
     GlassCard(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("重复", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.edit_repeat_label), Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(describeDays(draft), fontSize = 12.sp, color = Glass.InkSoft)
         }
-        GlassSegmentedSelector(
-            options = listOf(
-                ScheduleMode.WEEKDAYS to "按星期",
-                ScheduleMode.CN_WORKDAY to "法定工作日",
-                ScheduleMode.CN_HOLIDAY to "法定休息日",
-            ),
-            selected = draft.scheduleMode,
-            onSelect = { mode -> onChange(draft.copy(scheduleMode = mode)) },
-        )
-        when (draft.scheduleMode) {
+        if (RegionConfig.supportsHolidaySchedule) {
+            GlassSegmentedSelector(
+                options = listOf(
+                    ScheduleMode.WEEKDAYS to stringResource(R.string.edit_schedule_weekdays),
+                    ScheduleMode.CN_WORKDAY to stringResource(R.string.edit_schedule_cn_workday),
+                    ScheduleMode.CN_HOLIDAY to stringResource(R.string.edit_schedule_cn_holiday),
+                ),
+                selected = draft.scheduleMode,
+                onSelect = { mode -> onChange(draft.copy(scheduleMode = mode)) },
+            )
+        }
+        when (effectiveScheduleMode) {
             ScheduleMode.WEEKDAYS -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     DayOfWeek.entries.forEach { day ->
@@ -565,13 +642,13 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
                 }
             }
             ScheduleMode.CN_WORKDAY -> Text(
-                "自动跳过中国大陆法定节假日，并在周末调休补班日响铃（已内置 ${ChinaHolidayCalendar.SUPPORTED_YEARS.first}–${ChinaHolidayCalendar.SUPPORTED_YEARS.last} 年官方安排，超出年份将按周一至周五推算）",
+                stringResource(R.string.edit_cn_workday_desc_format, supportedYears.first, supportedYears.last),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = Glass.InkSoft,
             )
             ScheduleMode.CN_HOLIDAY -> Text(
-                "在双休日及中国大陆法定节假日响铃，自动跳过周末调休补班日（已内置 ${ChinaHolidayCalendar.SUPPORTED_YEARS.first}–${ChinaHolidayCalendar.SUPPORTED_YEARS.last} 年官方安排，超出年份将按周六、周日推算）",
+                stringResource(R.string.edit_cn_holiday_desc_format, supportedYears.first, supportedYears.last),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = Glass.InkSoft,
@@ -580,7 +657,7 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
         HorizontalDivider(color = Glass.Divider)
         if (draft.isRepeating) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("跳过的日期（如请假、临时休息）", fontSize = 12.sp, color = Glass.InkSoft)
+                Text(stringResource(R.string.edit_skip_dates_label), fontSize = 12.sp, color = Glass.InkSoft)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -592,7 +669,7 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("额外响铃日期（如临时加班、自定义补班）", fontSize = 12.sp, color = Glass.InkSoft)
+                Text(stringResource(R.string.edit_include_dates_label), fontSize = 12.sp, color = Glass.InkSoft)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -605,10 +682,13 @@ private fun RepeatCard(draft: Alarm, onChange: (Alarm) -> Unit, onPickDate: (Dat
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("只响一次", fontSize = 12.sp, color = Glass.InkSoft)
+                Text(stringResource(R.string.edit_one_shot_label), fontSize = 12.sp, color = Glass.InkSoft)
+                val oneShotText = draft.oneShotDate
+                    ?.takeIf { draft.oneShotDateExplicit }
+                    ?.let { stringResource(R.string.edit_one_shot_selected_format, it.toString()) }
+                    ?: stringResource(R.string.edit_one_shot_next_available)
                 Text(
-                    draft.oneShotDate?.takeIf { draft.oneShotDateExplicit }?.let { "只在 $it 响 · 点击更改" }
-                        ?: "最近的那天 · 点击指定日期",
+                    oneShotText,
                     Modifier
                         .clip(PillShape)
                         .background(Glass.Chip)
@@ -630,11 +710,11 @@ private fun DayCircle(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
             .background(if (selected) Glass.Accent else Glass.FillSoft)
             .then(if (selected) Modifier else Modifier.border(1.dp, Glass.Rim, CircleShape))
             .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
-            .semantics { contentDescription = day.shortCn() },
+            .semantics { contentDescription = day.shortWeekday() },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            day.shortCn().removePrefix("周"),
+            day.narrowWeekdayLabel(),
             Modifier.clearAndSetSemantics {},
             fontSize = 14.sp,
             color = if (selected) Glass.OnAccent else Glass.Ink,
@@ -644,12 +724,13 @@ private fun DayCircle(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
 
 @Composable
 private fun DateChip(date: LocalDate, onRemove: () -> Unit) {
+    val removeLabel = stringResource(R.string.common_remove)
     Row(
         Modifier
             .height(32.dp)
             .clip(PillShape)
             .background(Glass.Chip)
-            .clickable(onClickLabel = "移除", onClick = onRemove)
+            .clickable(onClickLabel = removeLabel, onClick = onRemove)
             .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -680,7 +761,7 @@ private fun AddChip(onClick: () -> Unit) {
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("＋ 添加", fontSize = 13.sp, color = Glass.Accent)
+        Text(stringResource(R.string.edit_add_chip), fontSize = 13.sp, color = Glass.Accent)
     }
 }
 
@@ -700,17 +781,23 @@ private fun SettingsCard(
         val zone = NextTriggerCalculator.zoneOf(draft, alarmZone)
         Column(Modifier.clickable(onClick = onPickZone).padding(top = 14.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("时区", fontSize = 15.sp)
+                Text(stringResource(R.string.edit_zone_row_label), fontSize = 15.sp)
                 Spacer(Modifier.width(12.dp))
                 ValueWithChevron(
-                    if (draft.zoneId == null) "跟随 · ${placeName(alarmZone)}"
-                    else "${placeName(zone)} · ${shortUtcOffset(zone)}",
+                    if (draft.zoneId == null) {
+                        stringResource(R.string.edit_zone_follow_value_format, placeName(alarmZone))
+                    } else {
+                        "${placeName(zone)} · ${shortUtcOffset(zone)}"
+                    },
                     Modifier.weight(1f).wrapContentWidth(Alignment.End),
                 )
             }
             Text(
-                if (draft.zoneId == null) "在首页切换闹钟时区后，仍按那里的 ${draft.windowStart.hm()} 响"
-                else "无论首页切到哪个时区，都按${placeName(zone)}的 ${draft.windowStart.hm()} 响",
+                if (draft.zoneId == null) {
+                    stringResource(R.string.edit_zone_follow_hint_format, draft.windowStart.hm())
+                } else {
+                    stringResource(R.string.edit_zone_fixed_hint_format, placeName(zone), draft.windowStart.hm())
+                },
                 Modifier.padding(top = 4.dp),
                 fontSize = 12.sp,
                 color = Glass.InkSoft,
@@ -719,11 +806,11 @@ private fun SettingsCard(
         HorizontalDivider(color = Glass.Divider)
 
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("提醒方式", fontSize = 15.sp)
+            Text(stringResource(R.string.edit_reminder_style_label), fontSize = 15.sp)
             GlassSegmentedSelector(
                 options = listOf(
-                    ReminderStyle.FULL_ALARM to "全屏闹铃",
-                    ReminderStyle.GENTLE to "轻提醒",
+                    ReminderStyle.FULL_ALARM to stringResource(R.string.alarm_style_full),
+                    ReminderStyle.GENTLE to stringResource(R.string.alarm_style_gentle),
                 ),
                 selected = draft.reminderStyle,
                 onSelect = { style ->
@@ -731,31 +818,35 @@ private fun SettingsCard(
                 },
             )
             Text(
-                if (draft.reminderStyle == ReminderStyle.GENTLE) {
-                    "不弹全屏界面，仅横幅通知 + 短提示音或短震动，适合工作时提醒"
-                } else {
-                    "锁定屏幕时弹出全屏响铃界面并持续响铃"
-                },
+                stringResource(
+                    if (draft.reminderStyle == ReminderStyle.GENTLE) {
+                        R.string.edit_reminder_style_gentle_desc
+                    } else {
+                        R.string.edit_reminder_style_full_desc
+                    },
+                ),
                 fontSize = 12.sp,
                 color = Glass.InkSoft,
             )
         }
         HorizontalDivider(color = Glass.Divider)
 
+        val waterLabel = stringResource(R.string.habit_template_water_label)
+        val standLabel = stringResource(R.string.habit_template_stand_label)
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("打卡记录", fontSize = 15.sp)
+            Text(stringResource(R.string.edit_habit_label), fontSize = 15.sp)
             GlassSegmentedSelector(
                 options = listOf(
-                    HabitType.NONE to "普通",
-                    HabitType.WATER to "💧 喝水",
-                    HabitType.STAND to "🧍 起身活动",
+                    HabitType.NONE to stringResource(R.string.edit_habit_none),
+                    HabitType.WATER to stringResource(R.string.edit_habit_water_option),
+                    HabitType.STAND to stringResource(R.string.edit_habit_stand_option),
                 ),
                 selected = draft.habitType,
                 onSelect = { type ->
                     val autoLabel = when {
                         draft.label.isNotBlank() -> draft.label
-                        type == HabitType.WATER -> "喝水提醒"
-                        type == HabitType.STAND -> "起身活动"
+                        type == HabitType.WATER -> waterLabel
+                        type == HabitType.STAND -> standLabel
                         else -> ""
                     }
                     onChange(draft.copy(habitType = type, label = autoLabel))
@@ -763,7 +854,7 @@ private fun SettingsCard(
             )
             if (draft.habitType != HabitType.NONE) {
                 Text(
-                    "通知栏可直接点「+1」记录当日次数，并同步在首页统计",
+                    stringResource(R.string.edit_habit_desc),
                     fontSize = 12.sp,
                     color = Glass.InkSoft,
                 )
@@ -771,58 +862,59 @@ private fun SettingsCard(
         }
         HorizontalDivider(color = Glass.Divider)
 
-        val ringtoneTitle = remember(draft.ringtoneUri, draft.reminderStyle) {
+        val silentLabel = stringResource(R.string.edit_ringtone_silent)
+        val defaultNotifLabel = stringResource(R.string.edit_ringtone_default_notif)
+        val defaultAlarmLabel = stringResource(R.string.edit_ringtone_default_alarm)
+        val defaultFallbackLabel = stringResource(R.string.edit_ringtone_default)
+        val ringtoneTitle = remember(draft.ringtoneUri, draft.reminderStyle, silentLabel, defaultNotifLabel, defaultAlarmLabel, defaultFallbackLabel) {
             val uri = draft.ringtoneUri
             when (uri) {
-                GentleReminderNotifier.SILENT_URI -> "静音（仅震动）"
-                null -> if (draft.reminderStyle == ReminderStyle.GENTLE) "系统默认通知音" else "系统默认闹铃"
+                Alarm.SILENT_URI -> silentLabel
+                null -> if (draft.reminderStyle == ReminderStyle.GENTLE) defaultNotifLabel else defaultAlarmLabel
                 else -> RingtoneFiles.displayName(context, uri)
                     ?: runCatching { RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context) }.getOrNull()
-                    ?: "系统默认"
+                    ?: defaultFallbackLabel
             }
         }
         var menu by remember { mutableStateOf(false) }
-        SettingRow(Modifier.clickable(onClickLabel = "选择铃声") { menu = true }) {
-            Text(if (draft.reminderStyle == ReminderStyle.GENTLE) "提示音" else "铃声", fontSize = 15.sp)
+        val pickRingtoneA11y = stringResource(R.string.edit_pick_ringtone_a11y)
+        SettingRow(Modifier.clickable(onClickLabel = pickRingtoneA11y) { menu = true }) {
+            Text(
+                stringResource(if (draft.reminderStyle == ReminderStyle.GENTLE) R.string.edit_tone_label else R.string.edit_ringtone_label),
+                fontSize = 15.sp,
+            )
             Spacer(Modifier.width(12.dp))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (draft.ringtoneUri != GentleReminderNotifier.SILENT_URI) {
+                if (draft.ringtoneUri != Alarm.SILENT_URI) {
                     RingtonePreviewButton(draft.ringtoneUri)
                 }
                 Box(Modifier.weight(1f, fill = false)) {
-                    ValueWithChevron(if (importing) "正在导入…" else ringtoneTitle)
+                    ValueWithChevron(if (importing) stringResource(R.string.edit_ringtone_importing) else ringtoneTitle)
                     DropdownMenu(
                         expanded = menu,
                         onDismissRequest = { menu = false },
                         shape = RoundedRectangle(16.dp),
                     ) {
                         DropdownMenuItem(
-                            text = { Text("静音（仅震动）") },
+                            text = { Text(silentLabel) },
                             onClick = {
                                 menu = false
-                                onChange(draft.copy(ringtoneUri = GentleReminderNotifier.SILENT_URI, vibrate = true))
+                                onChange(draft.copy(ringtoneUri = Alarm.SILENT_URI, vibrate = true))
                             },
                         )
-                        if (draft.reminderStyle == ReminderStyle.GENTLE) {
-                            DropdownMenuItem(
-                                text = { Text("系统默认通知音") },
-                                onClick = {
-                                    menu = false
-                                    onChange(draft.copy(ringtoneUri = null))
-                                },
-                            )
-                        } else {
-                            DropdownMenuItem(
-                                text = { Text("系统默认闹铃") },
-                                onClick = {
-                                    menu = false
-                                    onChange(draft.copy(ringtoneUri = null))
-                                },
-                            )
-                        }
-                        DropdownMenuItem(text = { Text("系统铃声") }, onClick = { menu = false; onPickSystem() })
                         DropdownMenuItem(
-                            text = { Text("本机音乐") },
+                            text = { Text(if (draft.reminderStyle == ReminderStyle.GENTLE) defaultNotifLabel else defaultAlarmLabel) },
+                            onClick = {
+                                menu = false
+                                onChange(draft.copy(ringtoneUri = null))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_ringtone_system)) },
+                            onClick = { menu = false; onPickSystem() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.edit_ringtone_local)) },
                             enabled = !importing,
                             onClick = { menu = false; onPickMusic() },
                         )
@@ -843,12 +935,12 @@ private fun SettingsCard(
                     onValueChange = { onChange(draft.copy(vibrate = it)) },
                 ),
             ) {
-                Text("振动", Modifier.weight(1f), fontSize = 15.sp)
+                Text(stringResource(R.string.edit_vibrate_label), Modifier.weight(1f), fontSize = 15.sp)
                 GlassSwitch(checked = draft.vibrate, onCheckedChange = null, interactionSource = vibrateInteraction)
             }
             if (!globalVibrate) {
                 Text(
-                    "已在「设置」中关闭全局响铃震动，当前不会震动",
+                    stringResource(R.string.edit_global_vibrate_off_hint),
                     Modifier.padding(bottom = 10.dp),
                     fontSize = 12.sp,
                     color = Glass.WarningInk,
@@ -858,7 +950,10 @@ private fun SettingsCard(
         HorizontalDivider(color = Glass.Divider)
 
         Column(Modifier.padding(top = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            LabelValue(if (draft.reminderStyle == ReminderStyle.GENTLE) "稍后提醒" else "贪睡", "${draft.snoozeMinutes} 分钟")
+            LabelValue(
+                stringResource(if (draft.reminderStyle == ReminderStyle.GENTLE) R.string.edit_snooze_gentle_label else R.string.edit_snooze_label),
+                stringResource(R.string.edit_snooze_minutes_format, draft.snoozeMinutes),
+            )
             GlassSlider(
                 value = draft.snoozeMinutes.toFloat(),
                 onValueChange = { onChange(draft.copy(snoozeMinutes = it.roundToInt())) },
@@ -917,8 +1012,16 @@ private fun TimeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text("确定") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) {
+                Text(stringResource(R.string.common_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -926,12 +1029,17 @@ private fun TimeDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("选择时间", fontSize = 14.sp, color = Glass.InkSoft)
+                    Text(stringResource(R.string.edit_time_dialog_title), fontSize = 14.sp, color = Glass.InkSoft)
                     TextButton(
                         onClick = { useKeyboardInput = !useKeyboardInput },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) {
-                        Text(if (useKeyboardInput) "切换表盘" else "键盘输入", fontSize = 13.sp)
+                        Text(
+                            stringResource(
+                                if (useKeyboardInput) R.string.edit_time_switch_dial else R.string.edit_time_switch_keyboard,
+                            ),
+                            fontSize = 13.sp,
+                        )
                     }
                 }
                 if (useKeyboardInput) {
@@ -945,10 +1053,13 @@ private fun TimeDialog(
                     val now = Instant.now()
                     val nextAt = nextTriggerForPreview(previewDraft, alarmZone, now)
                     val hint = if (nextAt != null) {
-                        val prefix = if (draft.enabled) "将在 " else "开启后将在 "
-                        "$prefix${formatRemaining(now, nextAt)}响铃"
+                        val remaining = formatRemaining(now, nextAt)
+                        stringResource(
+                            if (draft.enabled) R.string.edit_next_ring_enabled_format else R.string.edit_next_ring_disabled_format,
+                            remaining,
+                        )
                     } else {
-                        "按当前设置不会再响"
+                        stringResource(R.string.edit_upcoming_none)
                     }
                     Text(
                         text = hint,
@@ -976,7 +1087,7 @@ private fun nextTriggerForPreview(alarm: Alarm, appZone: ZoneId, now: Instant): 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
+private fun UpcomingCard(draft: Alarm, appZone: ZoneId, hasValidWindowPoints: Boolean = true) {
     val labels = remember(
         draft.id,
         draft.mode,
@@ -1002,14 +1113,9 @@ private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
             val local = t.atZone(appZone)
             val ownDate = t.atZone(ownZone).toLocalDate()
             val sameDayAsPrevious = i > 0 && times[i - 1].atZone(appZone).toLocalDate() == local.toLocalDate()
-            val tag = when {
-                ownDate in draft.includeDates -> "(额外)"
-                draft.scheduleMode == ScheduleMode.CN_WORKDAY && ChinaHolidayCalendar.isMakeupWorkday(ownDate) -> "(补班)"
-                draft.scheduleMode == ScheduleMode.CN_HOLIDAY && ChinaHolidayCalendar.isOfficialHoliday(ownDate) -> "(假日)"
-                else -> ""
-            }
-            val day = if (sameDayAsPrevious) "" else dayLabel(local.toLocalDate(), today) + tag + " "
-            val alt = fixedZone?.let { "（${placeName(it)} ${t.atZone(it).toLocalTime().hm()}）" } ?: ""
+            val tag = upcomingDateTag(draft, ownDate)
+            val day = if (sameDayAsPrevious) "" else formatRelativeDay(local.toLocalDate(), today) + tag + " "
+            val alt = fixedZone?.let { " (${placeName(it)} ${t.atZone(it).toLocalTime().hm()})" } ?: ""
             "$day${local.toLocalTime().hm()}$alt"
         }
     }
@@ -1022,13 +1128,17 @@ private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "接下来的响铃（${placeName(appZone)}时间）",
+            stringResource(R.string.edit_upcoming_title_format, placeName(appZone)),
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = Glass.InkSoft,
         )
         HorizontalDivider(color = Glass.Divider)
-        if (labels.isEmpty()) Text("按当前设置不会再响", fontSize = 13.sp, color = Glass.Danger)
+        if (!hasValidWindowPoints) {
+            Text(stringResource(R.string.edit_invalid_grid_window_hint), fontSize = 13.sp, color = Glass.Danger)
+        } else if (labels.isEmpty()) {
+            Text(stringResource(R.string.edit_upcoming_none), fontSize = 13.sp, color = Glass.Danger)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEach { label ->
                 Text(
@@ -1043,13 +1153,6 @@ private fun UpcomingCard(draft: Alarm, appZone: ZoneId) {
             }
         }
     }
-}
-
-private fun dayLabel(date: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.between(today, date)) {
-    0L -> "今天"
-    1L -> "明天"
-    in 2L..6L -> date.dayOfWeek.shortCn()
-    else -> "${date.monthValue}月${date.dayOfMonth}日"
 }
 
 @Composable
@@ -1080,10 +1183,15 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
             player = startPreview(context, ringtoneUri) { stop() }
         },
         contentPadding = PaddingValues(horizontal = 10.dp),
-    ) { Text(if (player != null) "停止" else "试听", fontSize = 13.sp) }
+    ) {
+        Text(
+            stringResource(if (player != null) R.string.edit_ringtone_stop else R.string.edit_ringtone_preview),
+            fontSize = 13.sp,
+        )
+    }
 }
 
-private fun startPreview(context: android.content.Context, ringtoneUri: String?, onDone: () -> Unit): MediaPlayer? {
+private fun startPreview(context: Context, ringtoneUri: String?, onDone: () -> Unit): MediaPlayer? {
     val uri = ringtoneUri?.let(Uri::parse)
         ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
     val mp = MediaPlayer()
@@ -1105,7 +1213,7 @@ private fun startPreview(context: android.content.Context, ringtoneUri: String?,
         mp
     }.getOrElse {
         runCatching { mp.release() }
-        Toast.makeText(context, "无法播放这个铃声", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.ringtone_unplayable), Toast.LENGTH_SHORT).show()
         null
     }
 }

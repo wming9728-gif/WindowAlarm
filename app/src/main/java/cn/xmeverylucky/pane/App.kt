@@ -5,14 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.Intent
 import android.os.UserManager
 import cn.xmeverylucky.pane.data.AlarmStore
 import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.diag.DiagLog
+import cn.xmeverylucky.pane.format.clearFormatCaches
+import cn.xmeverylucky.pane.region.RegionConfig
+import cn.xmeverylucky.pane.region.StoreUpdateManager
+import cn.xmeverylucky.pane.region.withRegionLocale
+import cn.xmeverylucky.pane.scheduler.AlarmCoordinator
 import cn.xmeverylucky.pane.scheduler.AlarmScheduler
-import cn.xmeverylucky.pane.ui.clearFormatCaches
 import java.io.File
+import java.util.Locale
 
 class App : Application() {
 
@@ -27,24 +33,35 @@ class App : Application() {
         private set
     lateinit var scheduler: AlarmScheduler
         private set
+    lateinit var storeUpdateManager: StoreUpdateManager
+        private set
+    lateinit var coordinator: AlarmCoordinator
+        private set
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base.withRegionLocale())
+    }
 
     override fun onCreate() {
         super.onCreate()
+        Locale.setDefault(RegionConfig.appLocale)
         val storage = createDeviceProtectedStorageContext()
         deviceStorage = storage
         if (BuildConfig.DEBUG) {
             DiagLog.init(storage.filesDir)
             installCrashLogger()
-            DiagLog.log("进程启动 已解锁=${getSystemService(UserManager::class.java).isUserUnlocked}")
+            DiagLog.log("Process started unlocked=${getSystemService(UserManager::class.java).isUserUnlocked}")
         } else {
             DiagLog.purge(storage.filesDir)
         }
         store = AlarmStore(File(storage.filesDir, ALARMS_FILE))
         settings = AppSettings(storage)
         scheduler = AlarmScheduler(this, store, settings, storage.getSharedPreferences(SCHEDULER_PREFS, MODE_PRIVATE))
+        storeUpdateManager = RegionConfig.createStoreUpdateManager(this, storage, settings)
+        coordinator = AlarmCoordinator(this, store, settings, scheduler, storeUpdateManager)
         createChannels()
         if (settings.privacyAccepted.value) {
-            scheduler.rescheduleAll("进程启动")
+            scheduler.reconcileOnAppStart()
         }
     }
 
@@ -58,29 +75,41 @@ class App : Application() {
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
-            DiagLog.error("崩溃（线程 ${thread.name}）", e)
+            DiagLog.error("Crash (thread=${thread.name})", e)
             previous?.uncaughtException(thread, e)
         }
     }
 
     fun changeZone(change: AppSettings.() -> Unit) {
         settings.change()
-        scheduler.rescheduleAll("修改时区")
+        scheduler.rescheduleAll("zone_changed")
     }
 
     private fun createChannels() {
-        val ring = NotificationChannel(CHANNEL_RING, "闹钟响铃", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "闹钟响铃时的全屏提醒"
+        val ring = NotificationChannel(
+            CHANNEL_RING,
+            getString(R.string.channel_ring_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = getString(R.string.channel_ring_desc)
             setSound(null, null)
             enableVibration(false)
         }
-        val gentle = NotificationChannel(CHANNEL_GENTLE, "轻提醒", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "喝水、起身活动等轻量横幅提醒"
+        val gentle = NotificationChannel(
+            CHANNEL_GENTLE,
+            getString(R.string.channel_gentle_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = getString(R.string.channel_gentle_desc)
             setSound(null, null)
             enableVibration(false)
         }
-        val missed = NotificationChannel(CHANNEL_MISSED, "错过的闹钟", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "手机关机期间错过的闹钟，开机后提示"
+        val missed = NotificationChannel(
+            CHANNEL_MISSED,
+            getString(R.string.channel_missed_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = getString(R.string.channel_missed_desc)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(ring, gentle, missed))
     }
@@ -94,5 +123,12 @@ class App : Application() {
         private const val SCHEDULER_PREFS = "scheduler"
 
         fun of(context: Context): App = context.applicationContext as App
+
+        fun launchAppIntent(context: Context): Intent =
+            (context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setPackage(context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

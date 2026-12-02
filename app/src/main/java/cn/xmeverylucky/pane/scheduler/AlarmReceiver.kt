@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.PowerManager
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.diag.DiagLog
+import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.ring.GentleReminderNotifier
 import cn.xmeverylucky.pane.ring.RingService
@@ -19,7 +20,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(EXTRA_ALARM_ID, -1)
         val app = App.of(context)
         if (!app.settings.privacyAccepted.value) {
-            DiagLog.log("闹钟#$id 触发但隐私政策未同意，已注销并忽略")
+            DiagLog.log("Alarm#$id fired without privacy consent, cancelled")
             app.scheduler.cancel(id)
             return
         }
@@ -27,23 +28,50 @@ class AlarmReceiver : BroadcastReceiver() {
             val scheduled = app.scheduler.scheduledAt(id)
             val delayMs = scheduled?.let { Duration.between(it, Instant.now()).toMillis().coerceAtLeast(0L) } ?: 0L
             app.scheduler.cancel(id)
-            DiagLog.log("锁屏模拟响铃测试触发，${deviceState(context, scheduled)}")
+            DiagLog.log("Lock-screen test fired, ${deviceState(context, scheduled)}")
             try {
                 RingService.acquireHandoffWakeLock(context)
                 RingService.start(context, id, delayMs)
             } catch (e: RuntimeException) {
                 RingService.releaseHandoffWakeLock()
-                DiagLog.error("锁屏模拟响铃测试启动失败", e)
+                DiagLog.error("Lock-screen test failed to start", e)
                 throw e
             }
             return
         }
         val alarm = app.store.get(id)
-        val scheduled = app.scheduler.scheduledAt(id)
-        val delayMs = scheduled?.let { Duration.between(it, Instant.now()).toMillis().coerceAtLeast(0L) } ?: 0L
-        DiagLog.log("闹钟#$id 触发：${if (alarm == null) "找不到这个闹钟" else if (alarm.enabled) "开始响铃" else "已关闭，忽略"}，${deviceState(context, scheduled)}")
+        val now = Instant.now()
+        val extraScheduled = intent.getLongExtra(EXTRA_SCHEDULED_AT, -1L)
+            .takeIf { it > 0L }
+            ?.let(Instant::ofEpochMilli)
+        val scheduled = extraScheduled ?: app.scheduler.scheduledAt(id)
+        val delayMs = scheduled?.let { Duration.between(it, now).toMillis().coerceAtLeast(0L) } ?: 0L
+        val stateLabel = if (alarm == null) "missing" else if (alarm.enabled) "firing" else "disabled"
+        DiagLog.log("Alarm#$id fired ($stateLabel), ${deviceState(context, scheduled)}")
         if (alarm == null || !alarm.enabled) return
 
+        val appZone = app.settings.alarmZone()
+        if (!AlarmFiringPolicy.shouldFireNow(alarm, scheduled, now, appZone)) {
+            DiagLog.log(
+                "Alarm#$id skipped late/out-of-window firing (scheduled=${scheduled?.let(DiagLog::time) ?: "unknown"}, delay=${delayMs}ms)",
+            )
+            val cleaned = if (alarm.snoozeAt != null) {
+                app.store.upsert(alarm.copy(snoozeAt = null))
+            } else {
+                alarm
+            }
+            MissedAlarmNotifier.notify(
+                context = context,
+                alarm = cleaned,
+                missedAt = scheduled ?: now,
+                zone = NextTriggerCalculator.zoneOf(cleaned, appZone),
+                reason = MissedAlarmNotifier.MissedReason.DELAYED,
+            )
+            app.scheduler.sync(cleaned, now)
+            return
+        }
+
+        val referenceEpochMillis = scheduled?.toEpochMilli() ?: now.toEpochMilli()
         var pendingResult: PendingResult? = null
         try {
             if (alarm.reminderStyle == ReminderStyle.GENTLE) {
@@ -51,17 +79,17 @@ class AlarmReceiver : BroadcastReceiver() {
                 GentleReminderNotifier.notify(context, alarm, pendingResult)
             } else {
                 RingService.acquireHandoffWakeLock(context)
-                RingService.start(context, id, delayMs)
+                RingService.start(context, id, delayMs, referenceEpochMillis)
             }
         } catch (e: RuntimeException) {
             RingService.releaseHandoffWakeLock()
             pendingResult?.finish()
-            DiagLog.error("闹钟#$id 启动提醒失败", e)
+            DiagLog.error("Alarm#$id failed to start reminder", e)
             throw e
         }
 
-        val now = Instant.now()
-        val updated = if (alarm.snoozeAt != null && alarm.snoozeAt <= now.toEpochMilli() + 1000) {
+        // 闹钟已触发响铃，无条件清空此前残留的 snoozeAt，防止旧贪睡在后续非预期时间点诈尸
+        val updated = if (alarm.snoozeAt != null) {
             app.store.upsert(alarm.copy(snoozeAt = null))
         } else {
             alarm
@@ -71,12 +99,13 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun deviceState(context: Context, scheduled: Instant?): String {
         val power = context.getSystemService(PowerManager::class.java)
-        val late = scheduled?.let { "比预定晚 ${Duration.between(it, Instant.now()).toMillis() / 1000.0} 秒" } ?: "预定时刻未知"
-        return "$late，屏幕亮=${power.isInteractive}，锁屏=${context.getSystemService(KeyguardManager::class.java).isKeyguardLocked}，" +
-            "Doze=${power.isDeviceIdleMode}，省电模式=${power.isPowerSaveMode}"
+        val late = scheduled?.let { "delay=${Duration.between(it, Instant.now()).toMillis() / 1000.0}s" } ?: "scheduled=unknown"
+        return "$late, interactive=${power.isInteractive}, keyguard=${context.getSystemService(KeyguardManager::class.java).isKeyguardLocked}, " +
+            "doze=${power.isDeviceIdleMode}, powerSave=${power.isPowerSaveMode}"
     }
 
     companion object {
         const val EXTRA_ALARM_ID = "alarm_id"
+        const val EXTRA_SCHEDULED_AT = "scheduled_at"
     }
 }

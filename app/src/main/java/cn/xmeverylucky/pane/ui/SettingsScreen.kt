@@ -1,6 +1,7 @@
 package cn.xmeverylucky.pane.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.ThemeMode
+import cn.xmeverylucky.pane.format.placeName
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -66,6 +69,7 @@ fun SettingsScreen(
     onDeleteDisabledOneShots: () -> Unit,
     onOpenReliabilityGuide: () -> Unit,
     onShowDiagnostics: (() -> Unit)?,
+    hasStoreUpdate: Boolean = false,
     onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -88,17 +92,17 @@ fun SettingsScreen(
                         .padding(start = 20.dp, top = SettingsTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    SettingsSectionCard(title = "外观") {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_appearance)) {
                         Column(
                             Modifier.padding(vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("夜间模式", fontSize = 15.sp, color = Glass.Ink)
+                            Text(stringResource(R.string.settings_theme_label), fontSize = 15.sp, color = Glass.Ink)
                             GlassSegmentedSelector(
                                 options = listOf(
-                                    ThemeMode.SYSTEM to "跟随系统",
-                                    ThemeMode.LIGHT to "浅色",
-                                    ThemeMode.DARK to "深色",
+                                    ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                                    ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                                    ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
                                 ),
                                 selected = themeMode,
                                 onSelect = onChangeThemeMode,
@@ -106,7 +110,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsSectionCard(title = "响铃") {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_ringing)) {
                         val vibrateInteraction = remember { MutableInteractionSource() }
                         Row(
                             Modifier
@@ -125,9 +129,15 @@ fun SettingsScreen(
                                 Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                Text("响铃时震动", fontSize = 15.sp, color = Glass.Ink)
+                                Text(stringResource(R.string.settings_vibrate_title), fontSize = 15.sp, color = Glass.Ink)
                                 Text(
-                                    if (globalVibrate) "已开启，由各闹钟自身振动开关控制" else "已关闭，将屏蔽所有闹钟与轻提醒震动",
+                                    stringResource(
+                                        if (globalVibrate) {
+                                            R.string.settings_vibrate_desc_on
+                                        } else {
+                                            R.string.settings_vibrate_desc_off
+                                        },
+                                    ),
                                     fontSize = 12.sp,
                                     color = Glass.InkSoft,
                                 )
@@ -144,19 +154,19 @@ fun SettingsScreen(
                             Modifier.padding(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("铃声渐强", fontSize = 15.sp, color = Glass.Ink)
+                            Text(stringResource(R.string.settings_crescendo_title), fontSize = 15.sp, color = Glass.Ink)
                             GlassSegmentedSelector(
                                 options = listOf(
-                                    0 to "关闭",
-                                    10 to "10秒",
-                                    30 to "30秒",
-                                    60 to "60秒",
+                                    0 to stringResource(R.string.settings_crescendo_off),
+                                    10 to stringResource(R.string.settings_crescendo_sec_format, 10),
+                                    30 to stringResource(R.string.settings_crescendo_sec_format, 30),
+                                    60 to stringResource(R.string.settings_crescendo_sec_format, 60),
                                 ),
                                 selected = crescendoSeconds,
                                 onSelect = onChangeCrescendoSeconds,
                             )
                             Text(
-                                "仅对全屏闹铃生效：响铃起播时由小到大平滑递增音量，避免突然惊醒",
+                                stringResource(R.string.settings_crescendo_desc),
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
                                 color = Glass.InkSoft,
@@ -164,25 +174,26 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsSectionCard(title = "闹钟与时区") {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_alarms_zone)) {
                         SettingsLinkRow(
-                            label = "时区设置",
+                            label = stringResource(R.string.settings_zone_title),
                             value = placeName(alarmZone),
                             onClick = onOpenZoneSettings,
                         )
                         if (hasDisabledOneShots) {
                             GlassDivider()
+                            val clearedToast = stringResource(R.string.settings_clear_oneshots_done)
                             SettingsLinkRow(
-                                label = "清理已关闭的单次闹钟",
+                                label = stringResource(R.string.settings_clear_oneshots),
                                 onClick = {
                                     onDeleteDisabledOneShots()
-                                    Toast.makeText(context, "已清理关闭的单次闹钟", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, clearedToast, Toast.LENGTH_SHORT).show()
                                 },
                             )
                         }
                     }
 
-                    SettingsSectionCard(title = "帮助与关于") {
+                    SettingsSectionCard(title = stringResource(R.string.settings_section_help_about)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.reliability_menu_item),
                             onClick = onOpenReliabilityGuide,
@@ -190,13 +201,16 @@ fun SettingsScreen(
                         if (onShowDiagnostics != null) {
                             GlassDivider()
                             SettingsLinkRow(
-                                label = "诊断",
+                                label = stringResource(R.string.settings_diagnostics),
                                 onClick = onShowDiagnostics,
                             )
                         }
                         GlassDivider()
                         SettingsLinkRow(
                             label = stringResource(R.string.about_menu_item),
+                            value = if (hasStoreUpdate) stringResource(R.string.about_update_badge_new) else null,
+                            highlightValue = hasStoreUpdate,
+                            showDot = hasStoreUpdate,
                             onClick = onOpenAbout,
                         )
                     }
@@ -245,7 +259,7 @@ private fun SettingsTopBar(
             Text(stringResource(R.string.about_back), fontSize = 15.sp)
         }
         Text(
-            "设置",
+            stringResource(R.string.settings_title),
             Modifier.align(Alignment.Center),
             fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
@@ -280,6 +294,8 @@ private fun SettingsSectionCard(
 private fun SettingsLinkRow(
     label: String,
     value: String? = null,
+    highlightValue: Boolean = false,
+    showDot: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
@@ -290,11 +306,20 @@ private fun SettingsLinkRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), fontSize = 15.sp, color = Glass.Ink)
+        if (showDot) {
+            Box(
+                Modifier
+                    .padding(end = 6.dp)
+                    .size(7.dp)
+                    .background(Glass.Accent, CircleShape),
+            )
+        }
         if (value != null) {
             Text(
                 value,
                 fontSize = 13.sp,
-                color = Glass.InkSoft,
+                fontWeight = if (highlightValue) FontWeight.Medium else FontWeight.Normal,
+                color = if (highlightValue) Glass.Accent else Glass.InkSoft,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(end = 6.dp),

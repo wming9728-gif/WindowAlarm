@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -42,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -65,6 +65,9 @@ fun AboutScreen(
     onOpenReliabilityGuide: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onRevokePrivacy: () -> Unit,
+    availableUpdateVersion: String? = null,
+    isCheckingUpdate: Boolean = false,
+    onCheckUpdate: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
@@ -89,113 +92,134 @@ fun AboutScreen(
                         .padding(start = 20.dp, top = AboutTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                GlassCard(
-                    Modifier.fillMaxWidth(),
-                    shape = cardShape(26.dp),
-                    fill = Glass.FillSoft,
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    GlassCard(
+                        Modifier.fillMaxWidth(),
+                        shape = cardShape(26.dp),
+                        fill = Glass.FillSoft,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_pane_app_icon),
-                            contentDescription = stringResource(R.string.app_name),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(cardShape(14.dp))
-                                .border(0.7.dp, Glass.Rim, cardShape(14.dp)),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_pane_app_icon),
+                                contentDescription = stringResource(R.string.app_name),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(cardShape(14.dp))
+                                    .border(0.7.dp, Glass.Rim, cardShape(14.dp)),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.app_name),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Glass.Ink,
+                                )
+                                Text(
+                                    stringResource(
+                                        R.string.about_version_format,
+                                        BuildConfig.VERSION_NAME,
+                                        BuildConfig.VERSION_CODE,
+                                    ),
+                                    fontSize = 13.sp,
+                                    color = Glass.InkSoft,
+                                )
+                            }
+                        }
+                        GlassDivider()
+                        Text(
+                            stringResource(R.string.about_tagline),
+                            fontSize = 13.sp,
+                            color = Glass.InkSoft,
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    }
+
+                    AboutSectionCard(title = stringResource(R.string.about_section_legal)) {
+                        AboutRow(stringResource(R.string.about_item_privacy)) {
+                            activeDoc = LegalDoc.PRIVACY_POLICY
+                        }
+                        GlassDivider()
+                        AboutRow(stringResource(R.string.about_item_agreement)) {
+                            activeDoc = LegalDoc.USER_AGREEMENT
+                        }
+                        GlassDivider()
+                        AboutRow(stringResource(R.string.about_item_permissions)) {
+                            activeDoc = LegalDoc.PERMISSIONS
+                        }
+                    }
+
+                    AboutSectionCard(title = stringResource(R.string.about_section_help)) {
+                        if (onCheckUpdate != null) {
+                            val badgeText = when {
+                                isCheckingUpdate -> stringResource(R.string.about_update_checking)
+                                !availableUpdateVersion.isNullOrBlank() ->
+                                    stringResource(R.string.about_update_badge_version_format, availableUpdateVersion)
+                                else -> null
+                            }
+                            AboutRow(
+                                title = stringResource(R.string.about_item_check_update),
+                                trailingText = badgeText,
+                                highlightTrailing = !isCheckingUpdate && !availableUpdateVersion.isNullOrBlank(),
+                                showDot = !isCheckingUpdate && !availableUpdateVersion.isNullOrBlank(),
+                                enabled = !isCheckingUpdate,
+                                onClick = onCheckUpdate,
+                            )
+                            GlassDivider()
+                        }
+                        AboutRow(stringResource(R.string.about_item_reliability), onClick = onOpenReliabilityGuide)
+                        GlassDivider()
+                        AboutRow(stringResource(R.string.about_item_guide), onClick = onOpenOnboarding)
+                        GlassDivider()
+                        AboutRow(stringResource(R.string.about_item_licenses)) {
+                            activeDoc = LegalDoc.LICENSES
+                        }
+                        GlassDivider()
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Text(
-                                stringResource(R.string.app_name),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
+                                stringResource(R.string.about_contact_label),
+                                fontSize = 15.sp,
                                 color = Glass.Ink,
                             )
                             Text(
-                                stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                                fontSize = 13.sp,
+                                stringResource(R.string.developer_contact),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
                                 color = Glass.InkSoft,
                             )
                         }
                     }
-                    GlassDivider()
-                    Text(
-                        stringResource(R.string.about_tagline),
-                        fontSize = 13.sp,
-                        color = Glass.InkSoft,
-                    )
-                }
 
-                AboutSectionCard(title = stringResource(R.string.about_section_legal)) {
-                    AboutRow(stringResource(R.string.about_item_privacy)) {
-                        activeDoc = LegalDoc.PRIVACY_POLICY
+                    AboutSectionCard(title = stringResource(R.string.about_section_control)) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { showRevokeConfirm = true }
+                                .padding(vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.about_item_revoke),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Glass.Danger,
+                            )
+                            Text(
+                                stringResource(R.string.about_item_revoke_desc),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                color = Glass.InkSoft,
+                            )
+                        }
                     }
-                    GlassDivider()
-                    AboutRow(stringResource(R.string.about_item_agreement)) {
-                        activeDoc = LegalDoc.USER_AGREEMENT
-                    }
-                    GlassDivider()
-                    AboutRow(stringResource(R.string.about_item_permissions)) {
-                        activeDoc = LegalDoc.PERMISSIONS
-                    }
-                }
-
-                AboutSectionCard(title = stringResource(R.string.about_section_help)) {
-                    AboutRow(stringResource(R.string.about_item_reliability), onClick = onOpenReliabilityGuide)
-                    GlassDivider()
-                    AboutRow(stringResource(R.string.about_item_guide), onClick = onOpenOnboarding)
-                    GlassDivider()
-                    AboutRow(stringResource(R.string.about_item_licenses)) {
-                        activeDoc = LegalDoc.LICENSES
-                    }
-                    GlassDivider()
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.about_contact_label),
-                            fontSize = 15.sp,
-                            color = Glass.Ink,
-                        )
-                        Text(
-                            stringResource(R.string.developer_contact),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = Glass.InkSoft,
-                        )
-                    }
-                }
-
-                AboutSectionCard(title = stringResource(R.string.about_section_control)) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { showRevokeConfirm = true }
-                            .padding(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.about_item_revoke),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Glass.Danger,
-                        )
-                        Text(
-                            stringResource(R.string.about_item_revoke_desc),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = Glass.InkSoft,
-                        )
-                    }
-                }
 
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
@@ -258,7 +282,7 @@ fun AboutScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showRevokeConfirm = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -313,17 +337,44 @@ private fun AboutSectionCard(
 }
 
 @Composable
-private fun AboutRow(title: String, onClick: () -> Unit) {
+private fun AboutRow(
+    title: String,
+    trailingText: String? = null,
+    highlightTrailing: Boolean = false,
+    showDot: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, fontSize = 15.sp, color = Glass.Ink)
-        Icon(GlassIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.InkSoft)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (showDot) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .background(Glass.Accent, CircleShape),
+                )
+            }
+            if (!trailingText.isNullOrBlank()) {
+                Text(
+                    trailingText,
+                    fontSize = 13.sp,
+                    fontWeight = if (highlightTrailing) FontWeight.Medium else FontWeight.Normal,
+                    color = if (highlightTrailing) Glass.Accent else Glass.InkSoft,
+                )
+            }
+            Icon(GlassIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.InkSoft)
+        }
     }
 }
 
