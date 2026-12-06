@@ -86,6 +86,21 @@ fun describeWindowTail(alarm: Alarm): String {
     return "– ${end.hm()}${crossMidnight(alarm)} · ${windowRule(alarm)}"
 }
 
+/** 首页卡片主时间显示：定点为 HH:mm，时段为 HH:mm–HH:mm（跨日附带次日后缀）。 */
+fun describeMainTime(alarm: Alarm): String {
+    val end = alarm.windowEnd
+    if (alarm.mode == AlarmMode.FIXED || end == null) return alarm.windowStart.hm()
+    return "${alarm.windowStart.hm()}–${end.hm()}${crossMidnight(alarm)}"
+}
+
+/** 首页顶部与布局编辑页共用的紧凑响铃时间摘要，例如「明天 07:00」。 */
+fun formatCompactNextAlarm(at: Instant, now: Instant, appZone: ZoneId): String {
+    val local = at.atZone(appZone)
+    val today = now.atZone(appZone).toLocalDate()
+    val dayLabel = formatRelativeDay(local.toLocalDate(), today)
+    return "$dayLabel ${local.toLocalTime().hm()}"
+}
+
 fun describeHabitReminderMeta(alarm: Alarm): String {
     val windowPart = describeWindow(alarm, ruleSeparator = " · ")
     val tail = when {

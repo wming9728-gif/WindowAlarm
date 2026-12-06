@@ -21,20 +21,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -55,7 +58,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -81,7 +86,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private val HabitTopBarHeight = 60.dp
 private val PlusOneGreen = Color(0xFF28B446)
 
 @Composable
@@ -90,102 +94,134 @@ fun HabitScreen(
     todayCounts: HabitStore.DailyCounts,
     habitRecords: Map<LocalDate, HabitStore.DailyCounts>,
     alarms: List<Alarm>,
-    onBack: () -> Unit,
+    onOpenAlarms: () -> Unit,
+    onOpenWorldClock: () -> Unit,
+    onOpenTimer: () -> Unit,
+    onOpenSettings: () -> Unit,
     onHabitDelta: (HabitType, Int) -> Unit,
     onQuickAddHabit: (HabitType) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
+    showBottomNav: Boolean = true,
 ) {
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isCompactWidth = screenWidthDp < 360
+    val horizontalPadding = if (isCompactWidth) 12.dp else 16.dp
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    val baseTop = Glass.BaseTop
     val habitAlarms = remember(alarms) {
         alarms.filter { it.habitType != HabitType.NONE }.sortedBy { it.windowStart }
     }
     val hasWaterReminder = habitAlarms.any { it.habitType == HabitType.WATER }
     val hasStandReminder = habitAlarms.any { it.habitType == HabitType.STAND }
+    val settingsA11y = stringResource(R.string.settings_title)
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
+            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
             CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
                 Column(
-                    Modifier
+                    modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(topInsets)
-                        .fadeTopEdge(enabled = scrollState.canScrollBackward)
-                        .verticalScroll(scrollState)
-                        .padding(start = 20.dp, top = HabitTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .windowInsetsPadding(topInsets),
                 ) {
-                    HabitTodayCard(
-                        today = today,
-                        counts = todayCounts,
-                        onDelta = onHabitDelta,
-                    )
-                    HabitHistoryCard(
-                        today = today,
-                        records = habitRecords,
-                    )
-                    HabitReminderCard(
-                        habitAlarms = habitAlarms,
-                        hasWaterReminder = hasWaterReminder,
-                        hasStandReminder = hasStandReminder,
-                        onQuickAdd = onQuickAddHabit,
-                        onEditAlarm = onEditAlarm,
-                        onToggleAlarm = onToggleAlarm,
-                    )
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                }
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to baseTop.copy(alpha = 0.97f),
-                                0.72f to baseTop.copy(alpha = 0.92f),
-                                1f to baseTop.copy(alpha = 0.0f),
+                    // 一级 Tab 统一顶栏：左上大标题「习惯打卡」 + 右上设置
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = horizontalPadding)
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.habit_title),
+                            modifier = Modifier.weight(1f).padding(start = 4.dp),
+                            fontSize = 26.sp,
+                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Glass.Ink,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClickLabel = settingsA11y, onClick = onOpenSettings)
+                                .semantics { contentDescription = settingsA11y },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GlassIcons.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(23.dp),
+                                tint = Glass.HomeIconTint,
+                            )
+                        }
+                    }
+
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .fadeTopEdge(enabled = scrollState.canScrollBackward)
+                            .verticalScroll(scrollState)
+                            .padding(
+                                start = horizontalPadding,
+                                top = 8.dp,
+                                end = horizontalPadding,
+                                bottom = 92.dp + navBottom,
                             ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HabitTodayCard(
+                            today = today,
+                            counts = todayCounts,
+                            onDelta = onHabitDelta,
+                        )
+                        HabitHistoryCard(
+                            today = today,
+                            records = habitRecords,
+                        )
+                        HabitReminderCard(
+                            habitAlarms = habitAlarms,
+                            hasWaterReminder = hasWaterReminder,
+                            hasStandReminder = hasStandReminder,
+                            onQuickAdd = onQuickAddHabit,
+                            onEditAlarm = onEditAlarm,
+                            onToggleAlarm = onToggleAlarm,
                         )
                     }
-                    .windowInsetsPadding(topInsets)
-                    .height(HabitTopBarHeight + 24.dp),
-            )
+                }
+            }
         }
-        HabitTopBar(
-            backdrop = pageLayer,
-            onBack = onBack,
-            modifier = Modifier.windowInsetsPadding(topInsets),
-        )
-    }
-}
 
-@Composable
-private fun HabitTopBar(
-    backdrop: Backdrop,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().height(HabitTopBarHeight).padding(horizontal = 16.dp)) {
-        LiquidButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart).height(44.dp),
-            backdrop = backdrop,
-            contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-        ) {
-            Icon(GlassIcons.ChevronLeft, contentDescription = null, Modifier.size(16.dp))
-            Text(stringResource(R.string.about_back), fontSize = 16.sp)
+        // 与首页共用的 4 项透明液态水珠导航栏（选中 index = 2「习惯」）
+        if (showBottomNav) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = horizontalPadding)
+                    .padding(bottom = 12.dp),
+            ) {
+                PaneLiquidGlassNavBar(
+                    selectedIndex = 2,
+                    pageBackdrop = pageLayer,
+                    isCompact = isCompactWidth,
+                    onSelectTab = { index ->
+                        when (index) {
+                            0 -> onOpenAlarms()
+                            1 -> onOpenWorldClock()
+                            3 -> onOpenTimer()
+                        }
+                    },
+                )
+            }
         }
-        Text(
-            stringResource(R.string.habit_title),
-            Modifier.align(Alignment.Center),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
     }
 }
 
@@ -195,11 +231,11 @@ private fun HabitTodayCard(
     counts: HabitStore.DailyCounts,
     onDelta: (HabitType, Int) -> Unit,
 ) {
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        shape = cardShape(22.dp),
+        fill = Glass.HomeCardOnFill,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -384,11 +420,11 @@ private fun HabitHistoryCard(
         }?.coerceAtLeast(6) ?: 6
     }
 
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        shape = cardShape(22.dp),
+        fill = Glass.HomeCardOnFill,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -423,7 +459,7 @@ private fun HabitHistoryCard(
                     stringResource(R.string.habit_total_count_format, totalStand),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.Ink,
+                    color = Glass.StandOrange,
                 )
             }
         }
@@ -439,17 +475,57 @@ private fun HabitHistoryCard(
                 val counts = records[date] ?: HabitStore.DailyCounts()
                 val dayTotal = counts.water + counts.stand
                 val isToday = date == today
+                val hasWater = counts.water > 0
+                val hasStand = counts.stand > 0
+                val hasBoth = hasWater && hasStand
                 val fraction = (dayTotal.toFloat() / maxDayTotal.toFloat()).coerceIn(0f, 1f)
-                val targetHeight = (16f + fraction * 72f).dp
-                val barHeight by animateDpAsState(
-                    targetValue = targetHeight,
+                val targetTotalHeight = if (dayTotal == 0) 16f else (16f + fraction * 72f)
+                val segmentGapDp = 2f
+                val minSegmentDp = 6f
+                val targetWaterDp: Float
+                val targetStandDp: Float
+                when {
+                    hasBoth -> {
+                        val usable = (targetTotalHeight - segmentGapDp).coerceAtLeast(minSegmentDp * 2f)
+                        val rawWater = usable * (counts.water.toFloat() / dayTotal.toFloat())
+                        targetWaterDp = rawWater.coerceIn(minSegmentDp, (usable - minSegmentDp).coerceAtLeast(minSegmentDp))
+                        targetStandDp = (usable - targetWaterDp).coerceAtLeast(minSegmentDp)
+                    }
+                    hasWater -> {
+                        targetWaterDp = targetTotalHeight
+                        targetStandDp = 0f
+                    }
+                    hasStand -> {
+                        targetWaterDp = 0f
+                        targetStandDp = targetTotalHeight
+                    }
+                    else -> {
+                        targetWaterDp = 0f
+                        targetStandDp = 0f
+                    }
+                }
+                val waterBarHeight by animateDpAsState(
+                    targetValue = targetWaterDp.dp,
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-                    label = "barHeight",
+                    label = "waterBarHeight",
                 )
-                val barColor = when {
-                    isToday -> Glass.Accent
-                    dayTotal > 0 -> Glass.ChartIdle
-                    else -> Glass.ChartEmpty
+                val standBarHeight by animateDpAsState(
+                    targetValue = targetStandDp.dp,
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                    label = "standBarHeight",
+                )
+                val barAlpha = if (isToday) 1f else 0.52f
+                val waterBarColor = Glass.WaterBlue.copy(alpha = barAlpha)
+                val standBarColor = Glass.StandOrange.copy(alpha = barAlpha)
+                val standShape = if (hasBoth) {
+                    RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp, bottomStart = 3.dp, bottomEnd = 3.dp)
+                } else {
+                    PillShape
+                }
+                val waterShape = if (hasBoth) {
+                    RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp, bottomStart = 9.dp, bottomEnd = 9.dp)
+                } else {
+                    PillShape
                 }
                 val axisLabel = formatHistoryAxisDay(date, today)
                 val dayA11yLabel = formatRelativeDay(date, today)
@@ -472,13 +548,42 @@ private fun HabitHistoryCard(
                         modifier = Modifier.height(88.dp),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(18.dp)
-                                .height(barHeight)
-                                .clip(PillShape)
-                                .background(barColor),
-                        )
+                        if (dayTotal == 0) {
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height(16.dp)
+                                    .clip(PillShape)
+                                    .background(Glass.ChartEmpty),
+                            )
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                if (standBarHeight > 0.dp) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(18.dp)
+                                            .height(standBarHeight)
+                                            .clip(standShape)
+                                            .background(standBarColor),
+                                    )
+                                }
+                                if (standBarHeight > 0.dp && waterBarHeight > 0.dp) {
+                                    Spacer(Modifier.height(segmentGapDp.dp))
+                                }
+                                if (waterBarHeight > 0.dp) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(18.dp)
+                                            .height(waterBarHeight)
+                                            .clip(waterShape)
+                                            .background(waterBarColor),
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     Box(
@@ -514,6 +619,7 @@ private fun HabitReminderCard(
     onQuickAdd: (HabitType) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
+    showBottomNav: Boolean = true,
 ) {
     val waterLegacyLabel = stringResource(R.string.habit_template_water_label)
     val standLegacyLabel = stringResource(R.string.habit_template_stand_label)

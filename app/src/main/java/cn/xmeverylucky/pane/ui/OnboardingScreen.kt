@@ -1,4 +1,4 @@
-package cn.xmeverylucky.pane.ui
+﻿package cn.xmeverylucky.pane.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -83,15 +83,11 @@ import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
-import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
-import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.domain.ScheduleMode
 import cn.xmeverylucky.pane.format.formatRemaining
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.region.RegionConfig
-import cn.xmeverylucky.pane.ring.TestRingOutcome
-import cn.xmeverylucky.pane.ring.TestRingResult
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
@@ -101,18 +97,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import java.util.Locale
-
-private enum class OnboardingScene {
-    WAKE_UP,
-    WATER,
-}
-
-private enum class QuickTimeTarget {
-    WAKE_START,
-    WATER_START,
-    WATER_END,
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,15 +104,9 @@ fun OnboardingScreen(
     permissions: ReliabilityPermissionState,
     alarmZone: ZoneId,
     existingAlarmCount: Int,
-    testScheduledAt: Instant?,
-    testResult: TestRingResult?,
     isReplay: Boolean = false,
     createWakeUpTemplate: () -> Alarm,
-    createWaterTemplate: () -> Alarm,
     onSaveAlarm: (Alarm) -> Alarm,
-    onStartLockScreenTest: () -> Unit,
-    onCancelLockScreenTest: () -> Unit,
-    onDismissReliabilityGuide: () -> Unit,
     onRequestNotification: () -> Unit,
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
@@ -143,26 +121,14 @@ fun OnboardingScreen(
     val backgroundLayer = rememberLayerBackdrop()
 
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
-    var selectedScene by rememberSaveable { mutableStateOf(OnboardingScene.WAKE_UP) }
     var savedAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var wakeUpDraft by remember { mutableStateOf(createWakeUpTemplate()) }
-    var waterDraft by remember { mutableStateOf(createWaterTemplate()) }
-    var timePickerTarget by remember { mutableStateOf<QuickTimeTarget?>(null) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var savingInFlight by remember { mutableStateOf(false) }
 
     val previewOnlyReplay = isReplay && existingAlarmCount > 0
-
-    fun finishSafely(markReliabilityDismissed: Boolean = false) {
-        if (testScheduledAt != null) {
-            onCancelLockScreenTest()
-        }
-        if (markReliabilityDismissed) {
-            onDismissReliabilityGuide()
-        }
-        onFinish()
-    }
 
     BackHandler(enabled = currentStep > 0) {
         currentStep = (currentStep - 1).coerceAtLeast(0)
@@ -178,12 +144,12 @@ fun OnboardingScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                // 顶部栏：返回 + 3 段式步骤进度条 + 跳过
+                // 顶部栏：返回 + 2 段式步骤进度条 + 跳过
                 OnboardingTopBar(
                     currentStep = currentStep,
                     isReplay = isReplay,
                     onBack = { currentStep = (currentStep - 1).coerceAtLeast(0) },
-                    onSkip = { finishSafely() },
+                    onSkip = onFinish,
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -204,16 +170,12 @@ fun OnboardingScreen(
                 ) { step ->
                     when (step) {
                         0 -> OnboardingStep1CreateAlarm(
-                            scene = selectedScene,
                             wakeUpDraft = wakeUpDraft,
-                            waterDraft = waterDraft,
                             previewOnlyReplay = previewOnlyReplay,
                             saveFeedback = saveFeedback,
                             savingInFlight = savingInFlight,
-                            onSelectScene = { selectedScene = it },
                             onUpdateWakeUp = { wakeUpDraft = it },
-                            onUpdateWater = { waterDraft = it },
-                            onOpenTimePicker = { timePickerTarget = it },
+                            onOpenTimePicker = { showTimePicker = true },
                             onPrimaryAction = {
                                 if (savingInFlight) return@OnboardingStep1CreateAlarm
                                 if (previewOnlyReplay) {
@@ -221,8 +183,7 @@ fun OnboardingScreen(
                                     return@OnboardingStep1CreateAlarm
                                 }
                                 savingInFlight = true
-                                val baseDraft = if (selectedScene == OnboardingScene.WAKE_UP) wakeUpDraft else waterDraft
-                                val toSave = savedAlarmId?.let { baseDraft.copy(id = it) } ?: baseDraft
+                                val toSave = savedAlarmId?.let { wakeUpDraft.copy(id = it) } ?: wakeUpDraft
                                 val saved = onSaveAlarm(toSave)
                                 savedAlarmId = saved.id
                                 val now = Instant.now()
@@ -244,8 +205,9 @@ fun OnboardingScreen(
                             },
                         )
 
-                        1 -> OnboardingStep2Permissions(
+                        else -> OnboardingStep2Permissions(
                             permissions = permissions,
+                            isReplay = isReplay,
                             onRequestNotification = onRequestNotification,
                             onRequestExactAlarm = onRequestExactAlarm,
                             onRequestFullScreen = onRequestFullScreen,
@@ -253,25 +215,7 @@ fun OnboardingScreen(
                             onOpenAutostart = onOpenAutostart,
                             onOpenLockScreenNotification = onOpenLockScreenNotification,
                             onOpenBackgroundPopup = onOpenBackgroundPopup,
-                            onNextStep = { currentStep = 2 },
-                            onSkipToHome = { finishSafely() },
-                        )
-
-                        else -> OnboardingStep3LockTest(
-                            permissions = permissions,
-                            testScheduledAt = testScheduledAt,
-                            testResult = testResult,
-                            isReplay = isReplay,
-                            onStartTest = onStartLockScreenTest,
-                            onCancelTest = onCancelLockScreenTest,
-                            onRequestNotification = onRequestNotification,
-                            onRequestExactAlarm = onRequestExactAlarm,
-                            onRequestFullScreen = onRequestFullScreen,
-                            onOpenBackgroundRun = onOpenBackgroundRun,
-                            onOpenLockScreenNotification = onOpenLockScreenNotification,
-                            onOpenBackgroundPopup = onOpenBackgroundPopup,
-                            onCompleteSuccess = { finishSafely(markReliabilityDismissed = true) },
-                            onSkipForNow = { finishSafely(markReliabilityDismissed = false) },
+                            onFinish = onFinish,
                         )
                     }
                 }
@@ -279,38 +223,23 @@ fun OnboardingScreen(
         }
     }
 
-    timePickerTarget?.let { target ->
-        val initialTime = when (target) {
-            QuickTimeTarget.WAKE_START -> wakeUpDraft.windowStart
-            QuickTimeTarget.WATER_START -> waterDraft.windowStart
-            QuickTimeTarget.WATER_END -> waterDraft.windowEnd ?: LocalTime.of(18, 0)
-        }
+    if (showTimePicker) {
         QuickTimePickerDialog(
-            initial = initialTime,
-            onDismiss = { timePickerTarget = null },
+            initial = wakeUpDraft.windowStart,
+            onDismiss = { showTimePicker = false },
             onConfirm = { picked ->
-                when (target) {
-                    QuickTimeTarget.WAKE_START -> {
-                        val oldEnd = wakeUpDraft.windowEnd
-                        val span = if (oldEnd != null) {
-                            val raw = Duration.between(wakeUpDraft.windowStart, oldEnd).toMinutes()
-                            (if (raw <= 0L) raw + 24 * 60 else raw).coerceIn(10L, 180L)
-                        } else {
-                            30L
-                        }
-                        wakeUpDraft = wakeUpDraft.copy(
-                            windowStart = picked,
-                            windowEnd = if (wakeUpDraft.mode == AlarmMode.FIXED) null else picked.plusMinutes(span),
-                        )
-                    }
-                    QuickTimeTarget.WATER_START -> {
-                        waterDraft = waterDraft.copy(windowStart = picked)
-                    }
-                    QuickTimeTarget.WATER_END -> {
-                        waterDraft = waterDraft.copy(windowEnd = picked)
-                    }
+                val oldEnd = wakeUpDraft.windowEnd
+                val span = if (oldEnd != null) {
+                    val raw = Duration.between(wakeUpDraft.windowStart, oldEnd).toMinutes()
+                    (if (raw <= 0L) raw + 24 * 60 else raw).coerceIn(10L, 180L)
+                } else {
+                    30L
                 }
-                timePickerTarget = null
+                wakeUpDraft = wakeUpDraft.copy(
+                    windowStart = picked,
+                    windowEnd = if (wakeUpDraft.mode == AlarmMode.FIXED) null else picked.plusMinutes(span),
+                )
+                showTimePicker = false
             },
         )
     }
@@ -341,13 +270,13 @@ private fun OnboardingTopBar(
             }
         }
 
-        // 居中 3 段式步骤进度条
+        // 居中 2 段式步骤进度条
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(3) { idx ->
+            repeat(2) { idx ->
                 val active = idx == currentStep
                 val done = idx < currentStep
                 val width by animateDpAsState(if (active) 24.dp else 8.dp, label = "stepBarW$idx")
@@ -383,22 +312,17 @@ private fun OnboardingTopBar(
 }
 
 // =================================================================================================
-// Step 1 · 建第一个闹钟 + 双场景微动画
+// Step 1 · 建第一个时段起床闹钟
 // =================================================================================================
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnboardingStep1CreateAlarm(
-    scene: OnboardingScene,
     wakeUpDraft: Alarm,
-    waterDraft: Alarm,
     previewOnlyReplay: Boolean,
     saveFeedback: String?,
     savingInFlight: Boolean,
-    onSelectScene: (OnboardingScene) -> Unit,
     onUpdateWakeUp: (Alarm) -> Unit,
-    onUpdateWater: (Alarm) -> Unit,
-    onOpenTimePicker: (QuickTimeTarget) -> Unit,
+    onOpenTimePicker: () -> Unit,
     onPrimaryAction: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -417,28 +341,12 @@ private fun OnboardingStep1CreateAlarm(
                 color = Glass.Ink,
             )
 
-            // 顶部双场景分段胶囊：[ 时段起床（默认） | 喝水轻提醒 ]
-            SceneToggleCapsule(
-                selected = scene,
-                onSelect = onSelectScene,
+            WakeUpPreviewAnimation(
+                mode = wakeUpDraft.mode,
+                startTime = wakeUpDraft.windowStart,
+                endTime = wakeUpDraft.windowEnd ?: wakeUpDraft.windowStart.plusMinutes(30),
+                intervalMinutes = wakeUpDraft.intervalMinutes,
             )
-
-            // 联动纯 Compose 微动画区
-            AnimatedContent(
-                targetState = scene,
-                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
-                label = "sceneAnimSwitch",
-            ) { currentScene ->
-                when (currentScene) {
-                    OnboardingScene.WAKE_UP -> WakeUpPreviewAnimation(
-                        mode = wakeUpDraft.mode,
-                        startTime = wakeUpDraft.windowStart,
-                        endTime = wakeUpDraft.windowEnd ?: wakeUpDraft.windowStart.plusMinutes(30),
-                        intervalMinutes = wakeUpDraft.intervalMinutes,
-                    )
-                    OnboardingScene.WATER -> WaterHabitPreviewAnimation()
-                }
-            }
 
             if (previewOnlyReplay) {
                 Text(
@@ -454,26 +362,11 @@ private fun OnboardingStep1CreateAlarm(
                 )
             }
 
-            // 轻量快捷配置卡（绝不嵌入完整 AlarmEditScreen）
-            AnimatedContent(
-                targetState = scene,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-                label = "sceneConfigSwitch",
-            ) { currentScene ->
-                when (currentScene) {
-                    OnboardingScene.WAKE_UP -> WakeUpQuickConfigCard(
-                        draft = wakeUpDraft,
-                        onChange = onUpdateWakeUp,
-                        onPickStart = { onOpenTimePicker(QuickTimeTarget.WAKE_START) },
-                    )
-                    OnboardingScene.WATER -> WaterQuickConfigCard(
-                        draft = waterDraft,
-                        onChange = onUpdateWater,
-                        onPickStart = { onOpenTimePicker(QuickTimeTarget.WATER_START) },
-                        onPickEnd = { onOpenTimePicker(QuickTimeTarget.WATER_END) },
-                    )
-                }
-            }
+            WakeUpQuickConfigCard(
+                draft = wakeUpDraft,
+                onChange = onUpdateWakeUp,
+                onPickStart = onOpenTimePicker,
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -516,130 +409,16 @@ private fun OnboardingStep1CreateAlarm(
                 LiquidButton(
                     onClick = { if (!savingInFlight) onPrimaryAction() },
                     modifier = Modifier.fillMaxWidth().height(54.dp),
-                    tint = if (scene == OnboardingScene.WATER && !previewOnlyReplay) Glass.WaterBlue else Glass.Accent,
+                    tint = Glass.Accent,
                 ) {
                     Text(
                         text = stringResource(
-                            when {
-                                previewOnlyReplay -> R.string.onboarding_step1_next_preview
-                                scene == OnboardingScene.WATER -> R.string.onboarding_step1_save_water
-                                else -> R.string.onboarding_step1_save_wakeup
-                            },
+                            if (previewOnlyReplay) R.string.onboarding_step1_next_preview else R.string.onboarding_step1_save_wakeup,
                         ),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SceneToggleCapsule(
-    selected: OnboardingScene,
-    onSelect: (OnboardingScene) -> Unit,
-) {
-    // 默认「时段起床」态下，给「喝水轻提醒」胶囊克制的呼吸水滴/微光提示
-    val breathe = rememberInfiniteTransition(label = "waterHintBreathe")
-    val dropScale by breathe.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.10f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "dropScale",
-    )
-    val glowAlpha by breathe.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glowAlpha",
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(PillShape)
-            .background(Glass.SegmentTrack)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        val wakeSelected = selected == OnboardingScene.WAKE_UP
-        val waterSelected = selected == OnboardingScene.WATER
-
-        // 胶囊 1：时段起床
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .then(if (wakeSelected) Modifier.shadow(2.dp, PillShape, spotColor = Glass.Shadow) else Modifier)
-                .clip(PillShape)
-                .background(if (wakeSelected) Glass.SegmentActive else Color.Transparent)
-                .clickable(role = Role.Tab, onClick = { onSelect(OnboardingScene.WAKE_UP) })
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                GlassIcons.Clock,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                tint = if (wakeSelected) Glass.Ink else Glass.InkSoft,
-            )
-            BasicText(
-                text = stringResource(R.string.onboarding_step1_scene_wakeup),
-                style = TextStyle(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (wakeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (wakeSelected) Glass.Ink else Glass.InkSoft,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.5.sp),
-            )
-        }
-
-        // 胶囊 2：喝水轻提醒（未选中时带克制呼吸水滴 + 微光点）
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .then(if (waterSelected) Modifier.shadow(2.dp, PillShape, spotColor = Glass.Shadow) else Modifier)
-                .clip(PillShape)
-                .background(if (waterSelected) Glass.SegmentActive else Color.Transparent)
-                .clickable(role = Role.Tab, onClick = { onSelect(OnboardingScene.WATER) })
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                GlassIcons.WaterDrop,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(14.dp)
-                    .scale(if (wakeSelected) dropScale else 1f),
-                tint = Glass.WaterBlue,
-            )
-            BasicText(
-                text = stringResource(R.string.onboarding_step1_scene_water),
-                style = TextStyle(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (waterSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (waterSelected) Glass.Ink else Glass.InkSoft,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 13.5.sp),
-            )
-            if (wakeSelected) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .alpha(glowAlpha)
-                        .clip(CircleShape)
-                        .background(Glass.WaterBlue),
-                )
             }
         }
     }
@@ -824,129 +603,6 @@ private fun WakeUpQuickConfigCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WaterQuickConfigCard(
-    draft: Alarm,
-    onChange: (Alarm) -> Unit,
-    onPickStart: () -> Unit,
-    onPickEnd: () -> Unit,
-) {
-    val presets = remember {
-        listOf(
-            LocalTime.of(9, 0) to LocalTime.of(18, 0),
-            LocalTime.of(9, 0) to LocalTime.of(21, 0),
-            LocalTime.of(10, 0) to LocalTime.of(19, 0),
-        )
-    }
-    val intervals = remember { listOf(45, 60, 90, 120) }
-    val endTime = draft.windowEnd ?: LocalTime.of(18, 0)
-
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.onboarding_step1_water_range_label),
-                fontSize = 11.5.sp,
-                color = Glass.InkSoft,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = draft.windowStart.hm(),
-                    style = clockStyle(30.sp, FontWeight.Light),
-                    color = Glass.Ink,
-                    modifier = Modifier
-                        .clip(RoundedRectangle(10.dp))
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, RoundedRectangle(10.dp))
-                        .clickable(role = Role.Button, onClick = onPickStart)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-                Text("–", fontSize = 18.sp, color = Glass.InkSoft)
-                Text(
-                    text = endTime.hm(),
-                    style = clockStyle(30.sp, FontWeight.Light),
-                    color = Glass.Ink,
-                    modifier = Modifier
-                        .clip(RoundedRectangle(10.dp))
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, RoundedRectangle(10.dp))
-                        .clickable(role = Role.Button, onClick = onPickEnd)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                presets.forEach { (start, end) ->
-                    QuickChoiceChip(
-                        label = "${start.hm()}–${end.hm()}",
-                        selected = draft.windowStart == start && endTime == end,
-                        activeColor = Glass.WaterBlue,
-                        onClick = { onChange(draft.copy(windowStart = start, windowEnd = end)) },
-                    )
-                }
-            }
-        }
-
-        GlassDivider()
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = stringResource(R.string.onboarding_step1_interval_label),
-                fontSize = 11.5.sp,
-                color = Glass.InkSoft,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                intervals.forEach { min ->
-                    QuickChoiceChip(
-                        label = stringResource(R.string.edit_interval_value_format, min),
-                        selected = draft.intervalMinutes == min,
-                        activeColor = Glass.WaterBlue,
-                        onClick = { onChange(draft.copy(intervalMinutes = min)) },
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedRectangle(12.dp))
-                .background(Glass.WaterTint)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                GlassIcons.WaterDrop,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = Glass.WaterBlue,
-            )
-            Text(
-                text = stringResource(R.string.onboarding_step1_water_badge),
-                fontSize = 12.sp,
-                color = Glass.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 @Composable
 private fun QuickChoiceChip(
     label: String,
@@ -1021,6 +677,7 @@ private fun QuickTimePickerDialog(
 @Composable
 private fun OnboardingStep2Permissions(
     permissions: ReliabilityPermissionState,
+    isReplay: Boolean,
     onRequestNotification: () -> Unit,
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
@@ -1028,8 +685,7 @@ private fun OnboardingStep2Permissions(
     onOpenAutostart: () -> Unit,
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
-    onNextStep: () -> Unit,
-    onSkipToHome: () -> Unit,
+    onFinish: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1174,26 +830,28 @@ private fun OnboardingStep2Permissions(
         }
 
         LiquidButton(
-            onClick = onNextStep,
+            onClick = onFinish,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             tint = Glass.Accent,
         ) {
             Text(
-                text = stringResource(R.string.onboarding_step2_cta),
+                text = stringResource(if (isReplay) R.string.onboarding_done else R.string.onboarding_step3_enter_pane),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
 
-        TextButton(
-            onClick = onSkipToHome,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.onboarding_step2_skip),
-                fontSize = 13.5.sp,
-                color = Glass.InkSoft,
-            )
+        if (!isReplay) {
+            TextButton(
+                onClick = onFinish,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_step2_skip),
+                    fontSize = 13.5.sp,
+                    color = Glass.InkSoft,
+                )
+            }
         }
     }
 }
@@ -1519,413 +1177,6 @@ private fun GrantedStateBar() {
     }
 }
 
-// =================================================================================================
-// Step 3 · 嵌入式「10 秒锁屏实测」
-// =================================================================================================
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OnboardingStep3LockTest(
-    permissions: ReliabilityPermissionState,
-    testScheduledAt: Instant?,
-    testResult: TestRingResult?,
-    isReplay: Boolean,
-    onStartTest: () -> Unit,
-    onCancelTest: () -> Unit,
-    onRequestNotification: () -> Unit,
-    onRequestExactAlarm: () -> Unit,
-    onRequestFullScreen: () -> Unit,
-    onOpenBackgroundRun: () -> Unit,
-    onOpenLockScreenNotification: () -> Unit,
-    onOpenBackgroundPopup: () -> Unit,
-    onCompleteSuccess: () -> Unit,
-    onSkipForNow: () -> Unit,
-) {
-    var hasStartedTestInSession by rememberSaveable { mutableStateOf(false) }
-    var remainingSeconds by remember(testScheduledAt) { mutableIntStateOf(0) }
-    LaunchedEffect(testScheduledAt) {
-        if (testScheduledAt == null) {
-            remainingSeconds = 0
-            return@LaunchedEffect
-        }
-        hasStartedTestInSession = true
-        while (true) {
-            val diffMs = testScheduledAt.toEpochMilli() - System.currentTimeMillis()
-            if (diffMs <= 0L) {
-                remainingSeconds = 0
-                break
-            }
-            remainingSeconds = ((diffMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-            delay(250)
-        }
-    }
-
-    val missingCorePerms = !permissions.notificationGranted || !permissions.exactAlarmGranted
-    val missingFullScreen = Build.VERSION.SDK_INT >= 34 && !permissions.fullScreenGranted
-    val isCountingDown = remainingSeconds > 0
-    val popupBlocked = permissions.lockScreenPopupFailed || testResult?.outcome == TestRingOutcome.FAILED_LOCKED
-    val testPassed = !popupBlocked && testResult?.outcome == TestRingOutcome.PASSED_LOCKED
-    val testDelayed = !popupBlocked && testResult?.outcome == TestRingOutcome.DELAYED
-    val testUnlocked = !popupBlocked && testResult?.outcome == TestRingOutcome.PASSED_UNLOCKED
-    // 若本次已发起过 10 秒测试且倒计时已结束，但仍未收到全屏弹出成功回调（如在 4 秒内从通知栏关铃），按未弹出兜底引导修复
-    val testEndedWithoutPopup = !isCountingDown && hasStartedTestInSession && testResult == null && !popupBlocked
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.onboarding_step3_title),
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Glass.Ink,
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_step3_subtitle),
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = Glass.InkSoft,
-                )
-            }
-
-            // 核心状态卡片：倒计时 / 测试成功 / 弹窗被拦截 / 延迟或未锁屏 / 待开始
-            when {
-                isCountingDown -> {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.Fill,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            LockScreenCountdownRing(remainingSeconds = remainingSeconds)
-                        }
-                        Text(
-                            text = stringResource(R.string.onboarding_step3_lock_now),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Glass.Ink,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            text = stringResource(R.string.onboarding_step3_lock_sub),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = Glass.InkSoft,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextButton(
-                            onClick = {
-                                hasStartedTestInSession = false
-                                onCancelTest()
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        ) {
-                            Text(
-                                stringResource(R.string.reliability_test_cancel),
-                                fontSize = 14.sp,
-                                color = Glass.Danger,
-                            )
-                        }
-                    }
-                }
-
-                testPassed -> {
-                    val delayText = String.format(Locale.US, "%.1f", (testResult?.delayMs ?: 0L) / 1000.0)
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.SuccessFill,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .align(Alignment.CenterHorizontally)
-                                .clip(CircleShape)
-                                .background(Glass.SurfaceBase.copy(alpha = 0.85f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                GlassIcons.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                                tint = Glass.SuccessInk,
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.onboarding_step3_pass_title),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Glass.SuccessInk,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            text = stringResource(R.string.onboarding_step3_pass_desc_format, delayText),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = Glass.Ink,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                popupBlocked || testEndedWithoutPopup -> {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.WarningFill,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        StatusBadge(text = stringResource(R.string.reliability_test_badge_failed), isWarning = true)
-                        Text(
-                            text = stringResource(
-                                if (popupBlocked) R.string.onboarding_step3_fail_title else R.string.onboarding_step3_no_popup_title,
-                            ),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Glass.WarningInk,
-                        )
-                        Text(
-                            text = stringResource(R.string.onboarding_step3_fail_desc),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = Glass.WarningInk,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            LiquidButton(
-                                onClick = onOpenBackgroundPopup,
-                                modifier = Modifier.height(38.dp),
-                                tint = Glass.Accent,
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.onboarding_step3_fix_popup),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                            LiquidButton(
-                                onClick = onOpenLockScreenNotification,
-                                modifier = Modifier.height(38.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.onboarding_perm_card1_btn_lock_notif),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            if (missingFullScreen) {
-                                LiquidButton(
-                                    onClick = onRequestFullScreen,
-                                    modifier = Modifier.height(38.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.lock_test_action_fix_fullscreen),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                testDelayed -> {
-                    val delayText = String.format(Locale.US, "%.1f", (testResult?.delayMs ?: 0L) / 1000.0)
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.WarningFill,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StatusBadge(
-                            text = stringResource(R.string.reliability_test_badge_delayed_format, delayText),
-                            isWarning = true,
-                        )
-                        Text(
-                            text = stringResource(R.string.lock_test_result_delayed_desc_format, delayText),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = Glass.WarningInk,
-                        )
-                        LiquidButton(
-                            onClick = onOpenBackgroundRun,
-                            modifier = Modifier.height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.lock_test_action_fix_bg),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-
-                testUnlocked -> {
-                    GlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.FillSoft,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StatusBadge(text = stringResource(R.string.reliability_test_badge_unlocked), isWarning = true)
-                        Text(
-                            text = stringResource(R.string.lock_test_result_unlocked_desc),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = Glass.Ink,
-                        )
-                    }
-                }
-
-                else -> {
-                    PowerLockDemoAnimation()
-                }
-            }
-
-            // 前置权限保护：缺失通知或精确闹钟（或 Android 14+ 全屏通知）时提供一键补开
-            if (!isCountingDown && (missingCorePerms || missingFullScreen)) {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = cardShape(20.dp),
-                    fill = Glass.WarningFill,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_step3_perm_guard),
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = Glass.WarningInk,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (!permissions.notificationGranted) {
-                            LiquidButton(
-                                onClick = onRequestNotification,
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.onboarding_perm_card1_btn),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                        if (!permissions.exactAlarmGranted) {
-                            LiquidButton(
-                                onClick = onRequestExactAlarm,
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.onboarding_perm_card2_btn_exact),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                        if (missingFullScreen) {
-                            LiquidButton(
-                                onClick = onRequestFullScreen,
-                                modifier = Modifier.height(34.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.onboarding_perm_card2_btn_fullscreen),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        // 底部主按钮
-        if (!isCountingDown) {
-            if (testPassed) {
-                LiquidButton(
-                    onClick = onCompleteSuccess,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    tint = Glass.Accent,
-                ) {
-                    Text(
-                        text = stringResource(if (isReplay) R.string.onboarding_done else R.string.onboarding_step3_enter_pane),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            } else {
-                LiquidButton(
-                    onClick = {
-                        when {
-                            !permissions.notificationGranted -> onRequestNotification()
-                            !permissions.exactAlarmGranted -> onRequestExactAlarm()
-                            else -> onStartTest()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    tint = Glass.Accent,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (popupBlocked || testEndedWithoutPopup || testDelayed || testUnlocked) {
-                                R.string.onboarding_step3_retest
-                            } else {
-                                R.string.onboarding_step3_start_btn
-                            },
-                        ),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-
-        // 底部始终保留次级按钮：稍后再测，直接进入
-        if (!testPassed) {
-            TextButton(
-                onClick = onSkipForNow,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
-            ) {
-                Text(
-                    text = stringResource(if (isReplay) R.string.onboarding_step3_later_replay else R.string.onboarding_step3_later),
-                    fontSize = 13.5.sp,
-                    color = Glass.InkSoft,
-                )
-            }
-        }
-    }
-}
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
@@ -1941,8 +1192,6 @@ fun OnboardingScreenPreview() {
             ),
             alarmZone = ZoneId.of("Asia/Shanghai"),
             existingAlarmCount = 0,
-            testScheduledAt = null,
-            testResult = null,
             createWakeUpTemplate = {
                 Alarm(
                     label = "起床",
@@ -1953,22 +1202,7 @@ fun OnboardingScreenPreview() {
                     scheduleMode = ScheduleMode.CN_WORKDAY,
                 )
             },
-            createWaterTemplate = {
-                Alarm(
-                    label = "喝水提醒",
-                    mode = AlarmMode.REPEAT_IN_WINDOW,
-                    windowStart = LocalTime.of(9, 0),
-                    windowEnd = LocalTime.of(18, 0),
-                    intervalMinutes = 60,
-                    weekdays = Alarm.EVERYDAY,
-                    reminderStyle = ReminderStyle.GENTLE,
-                    habitType = HabitType.WATER,
-                )
-            },
             onSaveAlarm = { it.copy(id = 1L) },
-            onStartLockScreenTest = {},
-            onCancelLockScreenTest = {},
-            onDismissReliabilityGuide = {},
             onRequestNotification = {},
             onRequestExactAlarm = {},
             onRequestFullScreen = {},

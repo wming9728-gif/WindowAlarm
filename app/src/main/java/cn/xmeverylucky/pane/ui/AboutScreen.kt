@@ -62,8 +62,6 @@ private val AboutTopBarHeight = 60.dp
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
-    onOpenReliabilityGuide: () -> Unit,
-    onOpenOnboarding: () -> Unit,
     onRevokePrivacy: () -> Unit,
     availableUpdateVersion: String? = null,
     isCheckingUpdate: Boolean = false,
@@ -74,29 +72,35 @@ fun AboutScreen(
     var showRevokeConfirm by remember { mutableStateOf(false) }
 
     val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    val baseTop = Glass.BaseTop
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
+        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(topInsets),
+            ) {
+                PaneSubTopBar(
+                    title = stringResource(R.string.about_title),
+                    onBack = onBack,
+                )
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets)
+                        .weight(1f)
+                        .fillMaxWidth()
                         .fadeTopEdge(enabled = scrollState.canScrollBackward)
                         .verticalScroll(scrollState)
-                        .padding(start = 20.dp, top = AboutTopBarHeight + 8.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    GlassCard(
+                    GlassLightCard(
                         Modifier.fillMaxWidth(),
-                        shape = cardShape(26.dp),
-                        fill = Glass.FillSoft,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                        shape = cardShape(20.dp),
+                        fill = Glass.LayoutRowFill,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
@@ -170,10 +174,6 @@ fun AboutScreen(
                             )
                             GlassDivider()
                         }
-                        AboutRow(stringResource(R.string.about_item_reliability), onClick = onOpenReliabilityGuide)
-                        GlassDivider()
-                        AboutRow(stringResource(R.string.about_item_guide), onClick = onOpenOnboarding)
-                        GlassDivider()
                         AboutRow(stringResource(R.string.about_item_licenses)) {
                             activeDoc = LegalDoc.LICENSES
                         }
@@ -224,27 +224,7 @@ fun AboutScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to baseTop.copy(alpha = 0.97f),
-                                0.72f to baseTop.copy(alpha = 0.92f),
-                                1f to baseTop.copy(alpha = 0f),
-                            ),
-                        )
-                    }
-                    .windowInsetsPadding(topInsets)
-                    .height(AboutTopBarHeight + 24.dp),
-            )
         }
-        AboutTopBar(
-            backdrop = pageLayer,
-            onBack = onBack,
-            modifier = Modifier.windowInsetsPadding(topInsets),
-        )
     }
 
     activeDoc?.let { doc ->
@@ -290,40 +270,15 @@ fun AboutScreen(
 }
 
 @Composable
-private fun AboutTopBar(
-    backdrop: Backdrop,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().height(AboutTopBarHeight).padding(horizontal = 16.dp)) {
-        LiquidButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart).height(44.dp),
-            backdrop = backdrop,
-            contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-        ) {
-            Icon(GlassIcons.ChevronLeft, contentDescription = null, Modifier.size(16.dp))
-            Text(stringResource(R.string.about_back), fontSize = 16.sp)
-        }
-        Text(
-            stringResource(R.string.about_title),
-            Modifier.align(Alignment.Center),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
 private fun AboutSectionCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
-        fill = Glass.FillSoft,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(
             title,
@@ -382,6 +337,6 @@ private fun AboutRow(
 @Composable
 fun AboutScreenPreview() {
     GlassTheme {
-        AboutScreen(onBack = {}, onOpenReliabilityGuide = {}, onOpenOnboarding = {}, onRevokePrivacy = {})
+        AboutScreen(onBack = {}, onRevokePrivacy = {})
     }
 }

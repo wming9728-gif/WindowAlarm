@@ -49,6 +49,7 @@ data class Alarm(
     val snoozeAt: Long? = null,
     val reminderStyle: ReminderStyle = ReminderStyle.FULL_ALARM,
     val habitType: HabitType = HabitType.NONE,
+    val autoDeleteAfterDismiss: Boolean = false,
 ) {
     val isRepeating: Boolean get() = scheduleMode != ScheduleMode.WEEKDAYS || weekdays != 0
 

@@ -1,15 +1,40 @@
 package cn.xmeverylucky.pane.data
 
 import android.content.Context
+import cn.xmeverylucky.pane.domain.Alarm
+import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.HabitType
+import cn.xmeverylucky.pane.domain.ReminderStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.ZoneId
 
+enum class FeatureGuide {
+    /** 进入首页时触发：锁屏响铃实测引导 */
+    LOCK_SCREEN_TEST,
+    /** 首次进入习惯 Tab 时触发：喝水轻提醒与打卡引导 */
+    HABIT_GENTLE,
+    /** 首次进入首页布局页时触发：自定义组件与排序引导 */
+    HOME_LAYOUT,
+    /** 闹钟编辑页首次切换到「时段内随机」时触发 */
+    EDIT_RANDOM_MODE,
+    /** 闹钟编辑页首次切换到「轻提醒」样式时触发 */
+    EDIT_GENTLE_STYLE,
+}
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
+}
+
+enum class ThemeSeed {
+    DYNAMIC,
+    INDIGO,
+    TERRACOTTA,
+    SAGE,
+    GRAPHITE,
 }
 
 class AppSettings(context: Context) {
@@ -51,11 +76,26 @@ class AppSettings(context: Context) {
     private val _themeMode = MutableStateFlow(readThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _themeSeed = MutableStateFlow(readThemeSeed())
+    val themeSeed: StateFlow<ThemeSeed> = _themeSeed.asStateFlow()
+
+    private val _followSystemFont = MutableStateFlow(prefs.getBoolean(KEY_FOLLOW_SYSTEM_FONT, false))
+    val followSystemFont: StateFlow<Boolean> = _followSystemFont.asStateFlow()
+
     private val _globalVibrate = MutableStateFlow(prefs.getBoolean(KEY_GLOBAL_VIBRATE, true))
     val globalVibrate: StateFlow<Boolean> = _globalVibrate.asStateFlow()
 
     private val _crescendoSeconds = MutableStateFlow(sanitizeCrescendo(prefs.getInt(KEY_CRESCENDO_SECONDS, 0)))
     val crescendoSeconds: StateFlow<Int> = _crescendoSeconds.asStateFlow()
+
+    private val _homeLayout = MutableStateFlow(readHomeLayout())
+    val homeLayout: StateFlow<HomeLayoutConfig> = _homeLayout.asStateFlow()
+
+    private val _worldClockZones = MutableStateFlow(readWorldClockZones())
+    val worldClockZones: StateFlow<List<String>> = _worldClockZones.asStateFlow()
+
+    private val _seenFeatureGuides = MutableStateFlow(readSeenFeatureGuides())
+    val seenFeatureGuides: StateFlow<Set<FeatureGuide>> = _seenFeatureGuides.asStateFlow()
 
     fun alarmZone(): ZoneId = parse(_zone.value.activeId) ?: ZoneId.systemDefault()
 
@@ -104,9 +144,77 @@ class AppSettings(context: Context) {
         }
     }
 
+    fun hasSeenFeatureGuide(guide: FeatureGuide): Boolean = guide in _seenFeatureGuides.value
+
+    fun markFeatureGuideSeen(guide: FeatureGuide) {
+        val current = _seenFeatureGuides.value
+        if (guide in current) return
+        writeSeenFeatureGuides(current + guide)
+    }
+
+    /** 重置所有按需功能引导，使其在下次进入或触发对应功能时再次出现。 */
+    fun resetAllFeatureGuides() {
+        prefs.edit()
+            .putBoolean(KEY_FEATURE_GUIDES_MIGRATED, true)
+            .putString(KEY_SEEN_FEATURE_GUIDES, "")
+            .apply()
+        _seenFeatureGuides.value = emptySet()
+    }
+
+    /**
+     * 老用户升级智能避让：仅执行一次。
+     * 若升级前已完成过首启引导，则根据本地已有使用痕迹静默标记已用过的功能引导，
+     * 仅在老用户首次触发从未用过的功能时弹出引导；新用户保持空集合等待按需触发。
+     */
+    fun seedLegacyFeatureGuidesIfNeeded(alarms: List<Alarm>, hasHabitRecords: Boolean) {
+        if (prefs.getBoolean(KEY_FEATURE_GUIDES_MIGRATED, false)) return
+        val seeded = buildSet {
+            addAll(_seenFeatureGuides.value)
+            if (_onboardingCompleted.value) {
+                if (_reliabilityGuideDismissed.value) {
+                    add(FeatureGuide.LOCK_SCREEN_TEST)
+                }
+                if (_habitHintDismissed.value || hasHabitRecords || alarms.any { it.habitType != HabitType.NONE }) {
+                    add(FeatureGuide.HABIT_GENTLE)
+                }
+                if (prefs.getBoolean(KEY_HOME_LAYOUT_SAVED, false)) {
+                    add(FeatureGuide.HOME_LAYOUT)
+                }
+                if (alarms.any { it.mode == AlarmMode.RANDOM_IN_WINDOW }) {
+                    add(FeatureGuide.EDIT_RANDOM_MODE)
+                }
+                if (alarms.any { it.reminderStyle == ReminderStyle.GENTLE }) {
+                    add(FeatureGuide.EDIT_GENTLE_STYLE)
+                }
+            }
+        }
+        prefs.edit()
+            .putBoolean(KEY_FEATURE_GUIDES_MIGRATED, true)
+            .putString(KEY_SEEN_FEATURE_GUIDES, seeded.joinToString(",") { it.name })
+            .apply()
+        _seenFeatureGuides.value = seeded
+    }
+
+    private fun writeSeenFeatureGuides(guides: Set<FeatureGuide>) {
+        prefs.edit()
+            .putString(KEY_SEEN_FEATURE_GUIDES, guides.joinToString(",") { it.name })
+            .apply()
+        _seenFeatureGuides.value = guides
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
         _themeMode.value = mode
+    }
+
+    fun setThemeSeed(seed: ThemeSeed) {
+        prefs.edit().putString(KEY_THEME_SEED, seed.name).apply()
+        _themeSeed.value = seed
+    }
+
+    fun setFollowSystemFont(follow: Boolean) {
+        prefs.edit().putBoolean(KEY_FOLLOW_SYSTEM_FONT, follow).apply()
+        _followSystemFont.value = follow
     }
 
     fun setGlobalVibrate(enabled: Boolean) {
@@ -118,6 +226,45 @@ class AppSettings(context: Context) {
         val normalized = sanitizeCrescendo(seconds)
         prefs.edit().putInt(KEY_CRESCENDO_SECONDS, normalized).apply()
         _crescendoSeconds.value = normalized
+    }
+
+    /**
+     * 保存首页组件布局配置，不触发闹钟保存、启停或权限变更。
+     * 返回是否成功落盘，便于编辑页在失败时保留草稿并允许重试。
+     */
+    fun saveHomeLayout(config: HomeLayoutConfig): Boolean {
+        val sanitized = config.copy(contentWidgets = config.contentWidgets.distinct())
+        val committed = prefs.edit()
+            .putBoolean(KEY_HOME_LAYOUT_SAVED, true)
+            .putBoolean(KEY_HOME_LAYOUT_SHOW_NEXT, sanitized.showNextAlarm)
+            .putString(KEY_HOME_LAYOUT_CONTENT, HomeLayoutConfig.encodeContentWidgets(sanitized.contentWidgets))
+            .commit()
+        if (committed) {
+            _homeLayout.value = sanitized
+        }
+        return committed
+    }
+
+    /** 添加世界时钟城市（仅用于查看各地时间，不影响全局闹钟时区）。 */
+    fun addWorldClockZone(zoneId: String) {
+        if (parse(zoneId) == null) return
+        val current = _worldClockZones.value
+        if (zoneId in current) return
+        writeWorldClockZones(current + zoneId)
+    }
+
+    fun removeWorldClockZone(zoneId: String) {
+        val next = _worldClockZones.value.filterNot { it == zoneId }
+        writeWorldClockZones(next)
+    }
+
+    private fun writeWorldClockZones(zones: List<String>) {
+        val sanitized = zones.distinct().filter { parse(it) != null }
+        prefs.edit()
+            .putBoolean(KEY_WORLD_CLOCK_SAVED, true)
+            .putString(KEY_WORLD_CLOCK_ZONES, sanitized.joinToString(","))
+            .apply()
+        _worldClockZones.value = sanitized
     }
 
     fun hasPromptedNotification(): Boolean = prefs.getBoolean(KEY_NOTIFICATION_PROMPTED, false)
@@ -160,6 +307,43 @@ class AppSettings(context: Context) {
             ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
             ?: ThemeMode.SYSTEM
 
+    private fun readThemeSeed(): ThemeSeed =
+        prefs.getString(KEY_THEME_SEED, null)
+            ?.let { runCatching { ThemeSeed.valueOf(it) }.getOrNull() }
+            ?: ThemeSeed.DYNAMIC
+
+    private fun readHomeLayout(): HomeLayoutConfig {
+        if (!prefs.getBoolean(KEY_HOME_LAYOUT_SAVED, false)) {
+            return HomeLayoutConfig.DEFAULT
+        }
+        val showNext = prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_NEXT, true)
+        val content = HomeLayoutConfig.decodeContentWidgets(prefs.getString(KEY_HOME_LAYOUT_CONTENT, ""))
+        return HomeLayoutConfig(showNextAlarm = showNext, contentWidgets = content)
+    }
+
+    private fun readWorldClockZones(): List<String> {
+        if (!prefs.getBoolean(KEY_WORLD_CLOCK_SAVED, false)) {
+            return emptyList()
+        }
+        return prefs.getString(KEY_WORLD_CLOCK_ZONES, "")
+            .orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotBlank() && parse(it) != null }
+            .distinct()
+    }
+
+    private fun readSeenFeatureGuides(): Set<FeatureGuide> =
+        prefs.getString(KEY_SEEN_FEATURE_GUIDES, "")
+            .orEmpty()
+            .split(',')
+            .mapNotNull { token ->
+                val trimmed = token.trim()
+                if (trimmed.isEmpty()) null
+                else runCatching { FeatureGuide.valueOf(trimmed) }.getOrNull()
+            }
+            .toSet()
+
     companion object {
         const val PREFS_NAME = "settings"
         val CRESCENDO_OPTIONS = listOf(0, 10, 30, 60)
@@ -173,8 +357,17 @@ class AppSettings(context: Context) {
         private const val KEY_RELIABILITY_GUIDE_DISMISSED = "reliability_guide_dismissed"
         private const val KEY_HABIT_HINT_DISMISSED = "habit_hint_dismissed"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_THEME_SEED = "theme_seed"
+        private const val KEY_FOLLOW_SYSTEM_FONT = "follow_system_font"
         private const val KEY_GLOBAL_VIBRATE = "global_vibrate"
         private const val KEY_CRESCENDO_SECONDS = "crescendo_seconds"
+        private const val KEY_HOME_LAYOUT_SAVED = "home_layout_saved"
+        private const val KEY_HOME_LAYOUT_SHOW_NEXT = "home_layout_show_next"
+        private const val KEY_HOME_LAYOUT_CONTENT = "home_layout_content"
+        private const val KEY_WORLD_CLOCK_SAVED = "world_clock_saved"
+        private const val KEY_WORLD_CLOCK_ZONES = "world_clock_zones"
+        private const val KEY_SEEN_FEATURE_GUIDES = "seen_feature_guides"
+        private const val KEY_FEATURE_GUIDES_MIGRATED = "feature_guides_migrated"
         private const val MAX_RECENTS = 5
 
         fun sanitizeCrescendo(seconds: Int): Int =

@@ -85,6 +85,7 @@ private fun Alarm.toJson() = JSONObject().apply {
     putOpt("snoozeAt", snoozeAt)
     put("reminderStyle", reminderStyle.name)
     put("habitType", habitType.name)
+    put("autoDeleteAfterDismiss", autoDeleteAfterDismiss)
 }
 
 private fun JSONObject.toAlarm(): Alarm {
@@ -118,6 +119,7 @@ private fun JSONObject.toAlarm(): Alarm {
         habitType = optStringOrNull("habitType")
             ?.let { runCatching { HabitType.valueOf(it) }.getOrNull() }
             ?: HabitType.NONE,
+        autoDeleteAfterDismiss = optBoolean("autoDeleteAfterDismiss", false),
     )
 }
 

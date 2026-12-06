@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * 核心闹钟业务协调器：收口闹钟增删改、贪睡/结束本轮、孤儿铃声清理与隐私协议状态切换。
@@ -99,9 +100,62 @@ class AlarmCoordinator(
     }
 
     fun dismiss(alarmId: Long, now: Instant = Instant.now()) {
+        val current = store.get(alarmId) ?: return
+        if (current.autoDeleteAfterDismiss) {
+            scheduler.cancel(alarmId)
+            store.delete(alarmId)
+            return
+        }
         store.update(alarmId) { alarm ->
             if (alarm.snoozeAt != null) alarm.copy(snoozeAt = null) else alarm
         }?.let { scheduler.sync(it, now) }
+    }
+
+    /**
+     * 一键创建「快捷小睡」一次性精准闹钟（锁屏稳响，响铃关闭后自动删除）。
+     * 若已有待响的快捷小睡闹钟，会先自动替换清理，避免列表中堆积多个小睡项。
+     */
+    fun scheduleQuickNap(minutes: Int, now: Instant = Instant.now()): Alarm {
+        val safeMinutes = minutes.coerceAtLeast(1)
+        val zone = settings.alarmZone()
+        // 清理既有快捷小睡，保持单次小睡语义清晰
+        store.alarms.value
+            .filter { it.autoDeleteAfterDismiss }
+            .forEach { existing ->
+                RingService.stopIfRinging(appContext, existing.id)
+                scheduler.cancel(existing.id)
+                store.delete(existing.id)
+            }
+        val nowZdt = ZonedDateTime.ofInstant(now, zone)
+        // 秒数 >= 30 时向后取整一分钟，使实际倒计时最贴近设定分钟数
+        val extraMinute = if (nowZdt.second >= 30) 1L else 0L
+        var targetZdt = nowZdt
+            .plusMinutes(safeMinutes.toLong() + extraMinute)
+            .withSecond(0)
+            .withNano(0)
+        if (!targetZdt.toInstant().isAfter(now)) {
+            targetZdt = targetZdt.plusMinutes(1)
+        }
+        val draft = Alarm(
+            label = appContext.getString(R.string.widget_quick_nap_alarm_label_format, safeMinutes),
+            enabled = true,
+            mode = AlarmMode.FIXED,
+            windowStart = targetZdt.toLocalTime(),
+            scheduleMode = ScheduleMode.WEEKDAYS,
+            weekdays = 0,
+            oneShotDate = targetZdt.toLocalDate(),
+            oneShotDateExplicit = true,
+            vibrate = true,
+            snoozeMinutes = 5,
+            reminderStyle = ReminderStyle.FULL_ALARM,
+            habitType = HabitType.NONE,
+            autoDeleteAfterDismiss = true,
+        )
+        return saveAlarm(draft)
+    }
+
+    fun cancelQuickNap(alarm: Alarm) {
+        deleteAlarm(alarm, pruneImmediately = false)
     }
 
     fun snooze(alarmId: Long, now: Instant = Instant.now()): Boolean {

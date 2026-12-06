@@ -364,6 +364,10 @@ fun LegalDocumentDialog(
                         assetPath = "licenses/OFL-1.1.txt",
                     )
                     ExpandableLicenseSection(
+                        title = stringResource(R.string.license_fulltext_mit_tabler_title),
+                        assetPath = "licenses/MIT-tabler-icons.txt",
+                    )
+                    ExpandableLicenseSection(
                         title = stringResource(R.string.license_fulltext_apache_title),
                         assetPath = "licenses/APACHE-2.0.txt",
                     )

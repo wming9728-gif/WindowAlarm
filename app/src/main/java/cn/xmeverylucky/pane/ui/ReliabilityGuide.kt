@@ -3,6 +3,7 @@ package cn.xmeverylucky.pane.ui
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -80,11 +82,11 @@ fun ReliabilityGuideCards(
     val context = LocalContext.current
     val brandGuide = remember(context) { RegionConfig.oemSupport.brandGuide(context) }
 
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.FillSoft,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -117,11 +119,11 @@ fun ReliabilityGuideCards(
         }
     }
 
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.FillSoft,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -241,23 +243,29 @@ fun ReliabilityGuideScreen(
     onOpenBackgroundPopup: () -> Unit,
 ) {
     val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    val baseTop = Glass.BaseTop
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
+        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(topInsets),
+            ) {
+                PaneSubTopBar(
+                    title = stringResource(R.string.reliability_title),
+                    onBack = onBack,
+                )
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets)
+                        .weight(1f)
+                        .fillMaxWidth()
                         .fadeTopEdge(enabled = scrollState.canScrollBackward)
                         .verticalScroll(scrollState)
-                        .padding(start = 20.dp, top = GuideTopBarHeight + 8.dp, end = 20.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         stringResource(R.string.reliability_intro),
@@ -285,67 +293,17 @@ fun ReliabilityGuideScreen(
                         onOpenBackgroundPopup = onOpenBackgroundPopup,
                     )
 
-                    LiquidButton(
+                    ReliabilityActionPill(
+                        label = stringResource(R.string.reliability_done_button),
+                        primary = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(48.dp),
                         onClick = onDone,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp),
-                        tint = Glass.Accent,
-                    ) {
-                        Text(
-                            stringResource(R.string.reliability_done_button),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    )
 
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to baseTop.copy(alpha = 0.97f),
-                                0.72f to baseTop.copy(alpha = 0.92f),
-                                1f to baseTop.copy(alpha = 0f),
-                            ),
-                        )
-                    }
-                    .windowInsetsPadding(topInsets)
-                    .height(GuideTopBarHeight + 24.dp),
-            )
         }
-        ReliabilityTopBar(
-            backdrop = pageLayer,
-            onBack = onBack,
-            modifier = Modifier.windowInsetsPadding(topInsets),
-        )
-    }
-}
-
-@Composable
-private fun ReliabilityTopBar(
-    backdrop: Backdrop,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().height(GuideTopBarHeight).padding(horizontal = 16.dp)) {
-        LiquidButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart).height(44.dp),
-            backdrop = backdrop,
-            contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-        ) {
-            Icon(GlassIcons.ChevronLeft, contentDescription = null, Modifier.size(16.dp))
-            Text(stringResource(R.string.about_back), fontSize = 16.sp)
-        }
-        Text(
-            stringResource(R.string.reliability_title),
-            Modifier.align(Alignment.Center),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
     }
 }
 
@@ -391,11 +349,11 @@ private fun LockScreenTestCard(
         !permissions.exactAlarmGranted ||
         (Build.VERSION.SDK_INT >= 34 && !permissions.fullScreenGranted)
 
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.FillSoft,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -418,13 +376,12 @@ private fun LockScreenTestCard(
                 color = Glass.InkSoft,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LiquidButton(
-                    onClick = onOpenTestGuide,
+                ReliabilityActionPill(
+                    label = stringResource(R.string.reliability_test_enter),
+                    primary = false,
                     modifier = Modifier.height(36.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                ) {
-                    Text(stringResource(R.string.reliability_test_enter), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
+                    onClick = onOpenTestGuide,
+                )
                 TextButton(
                     onClick = onCancelTest,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
@@ -450,17 +407,12 @@ private fun LockScreenTestCard(
                     color = Glass.Danger,
                 )
             }
-            LiquidButton(
+            ReliabilityActionPill(
+                label = stringResource(R.string.reliability_test_enter),
+                primary = true,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 onClick = onOpenTestGuide,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
-                tint = Glass.Accent,
-            ) {
-                Text(
-                    stringResource(R.string.reliability_test_enter),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+            )
         }
     }
 }
@@ -484,13 +436,12 @@ private fun SystemPermissionRow(
         if (granted) {
             StatusBadge(text = stringResource(R.string.onboarding_perm_granted), isWarning = false)
         } else {
-            LiquidButton(
-                onClick = onRequest,
+            ReliabilityActionPill(
+                label = stringResource(R.string.onboarding_perm_action),
+                primary = false,
                 modifier = Modifier.height(34.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) {
-                Text(stringResource(R.string.onboarding_perm_action), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
+                onClick = onRequest,
+            )
         }
     }
 }
@@ -515,13 +466,39 @@ private fun OemGuideRow(
                 StatusBadge(text = statusBadge.first, isWarning = statusBadge.second)
             }
         }
-        LiquidButton(
-            onClick = onAction,
+        ReliabilityActionPill(
+            label = actionLabel,
+            primary = false,
             modifier = Modifier.height(34.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp),
-        ) {
-            Text(actionLabel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        }
+            onClick = onAction,
+        )
+    }
+}
+
+@Composable
+private fun ReliabilityActionPill(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (primary) Glass.HomeFabFill else Glass.Chip
+    val fg = if (primary) Glass.HomeFabIcon else Glass.Ink
+    Box(
+        modifier = modifier
+            .clip(PillShape)
+            .background(bg)
+            .then(if (primary) Modifier else Modifier.border(0.6.dp, Glass.Rim, PillShape))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = if (primary) 14.sp else 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = fg,
+        )
     }
 }
 

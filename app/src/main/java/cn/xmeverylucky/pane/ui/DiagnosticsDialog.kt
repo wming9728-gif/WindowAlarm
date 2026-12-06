@@ -43,7 +43,11 @@ fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val copiedMsg = stringResource(R.string.diag_copied)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.diag_title)) },
+        shape = cardShape(24.dp),
+        containerColor = Glass.SurfaceBase,
+        titleContentColor = Glass.Ink,
+        textContentColor = Glass.Ink,
+        title = { Text(stringResource(R.string.diag_title), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
         text = {
             SelectionContainer {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {

@@ -119,6 +119,80 @@
     <string name="list_switch_a11y_format">%1$s switch</string>
     <string name="list_restore_skips">Restore skipped dates</string>
     <string name="list_menu_edit">Edit alarm</string>
+    <string name="list_next_alarm_none_short">No upcoming alarms</string>
+    <string name="list_nav_layout">Edit layout</string>
+    <string name="list_nav_world_clock">World clock</string>
+    <string name="list_nav_ring_test">Ring test</string>
+    <string name="list_nav_new_alarm">New alarm</string>
+    <string name="list_nav_habits">Habits</string>
+    <string name="list_nav_timer">Timer</string>
+    <string name="list_coming_soon_format">%1$s is coming soon</string>
+    <string name="list_reliability_widget_title">Ring reliability</string>
+    <string name="list_reliability_widget_desc">Check alarm permission status</string>
+    <string name="list_reliability_status_ok">Permissions ready</string>
+    <string name="list_reliability_status_issues_format">%1$d permissions pending</string>
+    <string name="list_reliability_status_notif">Notifications off</string>
+    <string name="list_card_expand_a11y">Expand quick actions</string>
+    <string name="list_card_collapse_a11y">Collapse quick actions</string>
+    <string name="list_card_vibrate_on">Vibrate on</string>
+    <string name="list_card_vibrate_off">Vibrate off</string>
+    <string name="list_card_more_edit">Full edit</string>
+    <string name="list_card_quick_time_a11y">Change alarm time</string>
+    <string name="list_hero_rings_in_format">Rings in %1$s</string>
+    <string name="list_nav_alarms">Alarms</string>
+    <string name="list_nav_world_clock_short">Clock</string>
+    <string name="list_nav_habits_short">Habits</string>
+    <string name="list_nav_timer_short">Timer</string>
+
+    <string name="world_clock_title">World Clock</string>
+    <string name="world_clock_add_a11y">Add city</string>
+    <string name="world_clock_add_dialog_title">Add world clock</string>
+    <string name="world_clock_remove_a11y_format">Remove %1$s</string>
+    <string name="world_clock_same_offset">Same as local</string>
+    <string name="world_clock_ahead_hours_format">+%1$dh</string>
+    <string name="world_clock_behind_hours_format">-%1$dh</string>
+    <string name="world_clock_ahead_hm_format">+%1$dh %2$dm</string>
+    <string name="world_clock_behind_hm_format">-%1$dh %2$dm</string>
+    <string name="world_clock_empty_title">Track time around the world</string>
+    <string name="world_clock_empty_subtitle">Tap + below to search any city, or quick-add a popular city</string>
+    <string name="world_clock_quick_add_label">Popular cities</string>
+
+    <string name="timer_title">Timer</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_plus_one_min">+1 min</string>
+    <string name="timer_presets_title">Quick presets</string>
+    <string name="timer_preset_min_format">%1$d min</string>
+    <string name="timer_unit_hour">hr</string>
+    <string name="timer_unit_minute">min</string>
+    <string name="timer_unit_second">sec</string>
+    <string name="timer_finish_at_format">Ends at %1$s</string>
+    <string name="timer_finished_title">Time\'s up</string>
+    <string name="timer_finished_stop">Stop</string>
+    <string name="timer_finished_restart">Restart</string>
+
+    <string name="layout_editor_title">Edit layout</string>
+    <string name="layout_editor_done">Done</string>
+    <string name="layout_editor_section_top">Home header</string>
+    <string name="layout_editor_section_content">Home content</string>
+    <string name="layout_editor_section_library">Widget library</string>
+    <string name="layout_editor_widget_next_alarm">Next alarm</string>
+    <string name="layout_editor_widget_next_alarm_desc">Show next ring time at the top</string>
+    <string name="layout_editor_widget_alarm_list">Alarm list</string>
+    <string name="layout_editor_widget_alarm_list_desc">View and manage all your alarms</string>
+    <string name="layout_editor_widget_reliability">Ring reliability</string>
+    <string name="layout_editor_widget_reliability_desc">Check alarm permission status</string>
+    <string name="layout_editor_empty_top">Header summary hidden</string>
+    <string name="layout_editor_empty_content">No widgets in home content</string>
+    <string name="layout_editor_empty_library">No widgets available to add</string>
+    <string name="layout_editor_remove_a11y_format">Hide %1$s</string>
+    <string name="layout_editor_add_a11y_format">Add %1$s</string>
+    <string name="layout_editor_drag_a11y_format">Drag to reorder %1$s</string>
+    <string name="layout_editor_move_up">Move up</string>
+    <string name="layout_editor_move_down">Move down</string>
+    <string name="layout_editor_save_failed">Failed to save, please try again</string>
 
     <string name="edit_import_failed">Import failed</string>
     <string name="edit_no_ringtone_picker">System ringtone picker is unavailable on this device</string>
@@ -189,6 +263,20 @@
     <string name="edit_upcoming_title_format">Upcoming rings (%1$s)</string>
     <string name="edit_ringtone_stop">Stop</string>
     <string name="edit_ringtone_preview">Preview</string>
+    <string name="edit_back_a11y">Back</string>
+    <string name="edit_name_empty_value">Untitled</string>
+    <string name="edit_mode_label">Mode</string>
+    <string name="edit_mode_fixed_short">Exact</string>
+    <string name="edit_mode_repeat_short">Repeat window</string>
+    <string name="edit_mode_random_short">Random window</string>
+    <string name="edit_interval_row_label">Interval</string>
+    <string name="edit_interval_minutes_value_format">%1$d min</string>
+    <string name="edit_next_ring_row_label">Next ring</string>
+    <string name="edit_next_ring_estimated_format">Est. %1$s</string>
+    <string name="edit_next_ring_after_enable_format">When enabled: %1$s</string>
+    <string name="edit_more_settings_label">More settings</string>
+    <string name="edit_more_settings_expand_a11y">Expand more settings</string>
+    <string name="edit_more_settings_collapse_a11y">Collapse more settings</string>
 
     <string name="habit_title">Habits</string>
     <string name="habit_today_title">Today\'s Check-ins</string>
@@ -215,6 +303,9 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_font_follow_system_title">Follow system font</string>
+    <string name="settings_font_follow_system_desc_off">Using Google geometric font by default; enable to use system font</string>
+    <string name="settings_font_follow_system_desc_on">Enabled; all UI text and clock digits follow your system font</string>
     <string name="settings_section_ringing">Ringing</string>
     <string name="settings_vibrate_title">Vibrate when ringing</string>
     <string name="settings_vibrate_desc_on">Enabled; controlled individually by each alarm\'s vibration toggle</string>
@@ -435,6 +526,7 @@
     <string name="about_open_settings">Open System Settings</string>
     <string name="about_contact_label">Contact Email</string>
     <string name="license_fulltext_ofl_title">SIL Open Font License 1.1 (Outfit Font)</string>
+    <string name="license_fulltext_mit_tabler_title">MIT License (Tabler Icons)</string>
     <string name="license_fulltext_apache_title">Apache License 2.0 (Open-Source Libraries)</string>
     <string name="license_expand">Expand</string>
     <string name="license_collapse">Collapse</string>
@@ -446,10 +538,131 @@
 
     <string name="permissions_detail_content"><![CDATA[**Pane Alarm follows strict least-privilege principles. It does NOT request INTERNET, QUERY_ALL_PACKAGES, location, contacts, camera, microphone, or broad storage/media permissions.**\n\n• **Notifications (`POST_NOTIFICATIONS`)**\n  Purpose: Show ringing alerts, gentle habit banners, and missed-alarm notices (due to power-off or OS delivery delays).\n\n• **Alarms &amp; Reminders (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)**\n  Purpose: Schedule exact-minute alarms via system AlarmClock APIs (including the 10s test).\n\n• **Full-Screen Lock Alerts (`USE_FULL_SCREEN_INTENT`)**\n  Purpose: Present the full-screen slide-to-dismiss UI over the lock screen.\n\n• **Boot Completed &amp; Schedule Sync (`RECEIVE_BOOT_COMPLETED`)**\n  Purpose: Automatically reschedule active alarms, detect missed alarms after reboot, and re-sync schedules when system time or time zone changes.\n\n• **Media Playback Foreground Service / Wake Lock / Vibrate (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`)**\n  Purpose: Sustain ringtone playback and vibration exclusively while an alarm is ringing.\n\n• **System File Picker (SAF)**\n  Purpose: Import a single user-selected local audio file without scanning device storage.]]></string>
 
-    <string name="licenses_content"><![CDATA[Pane Alarm complies with all open-source licenses for included fonts and libraries (expand full license texts below):\n\n1. **Outfit Font** (`outfit.ttf`)\n   Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   License: SIL Open Font License 1.1 (OFL-1.1)\n   Use: Large tabular clock numerals.\n\n2. **AndroidLiquidGlass (Backdrop)** (`io.github.kyant0:backdrop`)\n   Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   License: Apache License 2.0\n   Use: Real-time glass blur and refraction effects.\n\n3. **Shapes** (`io.github.kyant0:shapes`)\n   Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   License: Apache License 2.0\n   Use: Continuous rounded corners and capsule shapes.\n\n4. **AndroidX &amp; Jetpack Compose / Material 3**\n   Copyright The Android Open Source Project\n   License: Apache License 2.0\n\n5. **Kotlin Standard Library &amp; Kotlinx Coroutines**\n   Copyright JetBrains s.r.o. and Kotlin contributors\n   License: Apache License 2.0\n\n6. **Icons &amp; Audio Assets**\n   • App icon and linear vector icons are original works.\n   • **No third-party music or ringtone files are bundled**; alarms use system default tones or user-imported local files.]]></string>
+    <string name="licenses_content"><![CDATA[Pane Alarm complies with all open-source licenses for included fonts, icons, and libraries (all permissive for distribution and commercial use; expand full license texts below):\n\n1. **Outfit Font** (`outfit.ttf`)\n   Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   License: SIL Open Font License 1.1 (OFL-1.1)\n   Use: Default geometric clock numerals and typography.\n\n2. **Tabler Icons** (Outline v3.55.0)\n   Copyright (c) 2020-2026 Paweł Kuna (https://tabler.io/icons)\n   License: MIT License\n   Use: Navigation, layout editor, calendar, and sleep linear vector icons.\n\n3. **AndroidLiquidGlass (Backdrop)** (`io.github.kyant0:backdrop`)\n   Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   License: Apache License 2.0\n   Use: Real-time liquid glass blur and refraction effects.\n\n4. **Shapes** (`io.github.kyant0:shapes`)\n   Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   License: Apache License 2.0\n   Use: Continuous rounded corners and capsule shapes.\n\n5. **AndroidX &amp; Jetpack Compose / Material 3**\n   Copyright The Android Open Source Project\n   License: Apache License 2.0\n\n6. **Kotlin Standard Library &amp; Kotlinx Coroutines**\n   Copyright JetBrains s.r.o. and Kotlin contributors\n   License: Apache License 2.0\n\n7. **Original Icons &amp; Audio Assets**\n   • The app icon and remaining basic linear icons are original works; no restricted stock assets are used.\n   • **No third-party music or ringtone files are bundled**; alarms use system default tones or user-imported local files.]]></string>
 
     <string name="perm_rationale_notif_title">Notification Permission Required</string>
     <string name="perm_rationale_notif_desc">Allow notifications so Pane Alarm can display full-screen ringing controls, gentle habit banners, and missed-alarm notices caused by power-off or system delays. The app is 100% offline and never sends promotional notifications.</string>
     <string name="perm_rationale_confirm">Enable</string>
     <string name="perm_rationale_cancel">Not now</string>
+
+    <!-- Home custom widgets -->
+    <string name="layout_editor_widget_quick_nap">Quick Nap</string>
+    <string name="layout_editor_widget_quick_nap_desc">One-tap 15 / 20 / 30 min exact nap alarm, auto-deleted after dismiss</string>
+    <string name="layout_editor_widget_sleep_duration">Sleep Estimate</string>
+    <string name="layout_editor_widget_sleep_duration_desc">Matches your next full-screen alarm and estimates 90-min sleep cycles</string>
+    <string name="layout_editor_widget_tomorrow_holiday">Tomorrow\'s Schedule</string>
+    <string name="layout_editor_widget_tomorrow_holiday_desc">Preview tomorrow\'s day type and scheduled alarm count</string>
+    <string name="layout_editor_widget_travel_timezone">Travel Time Zone</string>
+    <string name="layout_editor_widget_travel_timezone_desc">Appears automatically when away from home zone with one-tap switch back</string>
+
+    <string name="widget_quick_nap_title">Quick Nap</string>
+    <string name="widget_quick_nap_idle_badge">Auto-clears</string>
+    <string name="widget_quick_nap_active_badge">Nap set</string>
+    <string name="widget_quick_nap_preset_format">%1$d min</string>
+    <string name="widget_quick_nap_alarm_label_format">Quick Nap · %1$d min</string>
+    <string name="widget_quick_nap_remaining_format">Rings %1$s</string>
+    <string name="widget_quick_nap_cancel">Cancel</string>
+    <string name="widget_quick_nap_scheduled_toast_format">Quick nap set for %1$d min</string>
+
+    <string name="widget_sleep_duration_title">Sleep Estimate</string>
+    <string name="widget_sleep_duration_empty">No active full-screen alarm yet. Enable one to estimate sleep duration.</string>
+    <string name="widget_sleep_duration_over_24h">Next alarm is over 24h away</string>
+    <string name="widget_sleep_duration_over_24h_desc_format">Scheduled for %1$s</string>
+    <string name="widget_sleep_duration_hm_format">%1$dh %2$dm of sleep</string>
+    <string name="widget_sleep_duration_h_format">%1$dh of sleep</string>
+    <string name="widget_sleep_duration_m_format">%1$dm of sleep</string>
+    <string name="widget_sleep_duration_cycles_format">Sleep now · ~%1$d full cycles</string>
+    <string name="widget_sleep_duration_short_nap_hint">Sleep now · Short rest (&lt; 1 full cycle)</string>
+
+    <string name="widget_tomorrow_holiday_title">Tomorrow</string>
+    <string name="widget_tomorrow_badge_holiday">Holiday</string>
+    <string name="widget_tomorrow_badge_makeup">Makeup Workday</string>
+    <string name="widget_tomorrow_badge_workday">Workday</string>
+    <string name="widget_tomorrow_badge_weekend">Weekend</string>
+    <string name="widget_tomorrow_alarm_count_format">%1$d alarms scheduled</string>
+    <string name="widget_tomorrow_alarm_count_zero">No alarms scheduled</string>
+    <string name="widget_tomorrow_makeup_hint">Tomorrow is a makeup workday—double-check your morning alarms.</string>
+
+    <string name="widget_travel_timezone_title">Travel Time Zone</string>
+    <string name="widget_travel_current_label">Active · %1$s</string>
+    <string name="widget_travel_home_label">Home · %1$s</string>
+    <string name="widget_travel_switch_back">Back to Home</string>
+    <string name="widget_travel_diff_same">Same offset</string>
+
+    <!-- Material 3 Expressive color theme -->
+    <string name="settings_color_seed_label">Color theme</string>
+    <string name="settings_color_dynamic">Wallpaper</string>
+    <string name="settings_color_indigo">Indigo</string>
+    <string name="settings_color_terracotta">Terracotta</string>
+    <string name="settings_color_sage">Sage</string>
+    <string name="settings_color_graphite">Graphite</string>
+
+    <!-- Settings overview & third-level screens -->
+    <string name="settings_section_personalization">Personalization</string>
+    <string name="settings_section_alarms_ringing">Alarms &amp; Ringing</string>
+    <string name="settings_section_reliability_guides">Reliability &amp; Guides</string>
+    <string name="settings_section_other">Other</string>
+    <string name="settings_section_cleanup">Cleanup</string>
+
+    <string name="settings_item_appearance">Appearance &amp; Display</string>
+    <string name="settings_item_home_layout">Home Layout</string>
+    <string name="settings_item_ringing">Ringing &amp; Vibration</string>
+    <string name="settings_item_zone_cleanup">Time Zone &amp; Cleanup</string>
+    <string name="settings_item_lock_test">Lock-Screen Ring Test</string>
+    <string name="settings_item_guides">Feature Guides</string>
+
+    <string name="settings_summary_layout_count_format">%1$d widgets enabled</string>
+    <string name="settings_summary_vibrate_on">Vibrate on</string>
+    <string name="settings_summary_vibrate_off">Vibrate off</string>
+    <string name="settings_summary_crescendo_on_format">Fade-in %1$ds</string>
+    <string name="settings_summary_crescendo_off">No fade-in</string>
+    <string name="settings_summary_zone_away_format">Travel · %1$s</string>
+    <string name="settings_summary_reliability_pending_format">%1$d pending</string>
+    <string name="settings_zone_updated_toast_format">Switched to %1$s</string>
+
+    <!-- Feature guides screen -->
+    <string name="guides_section_core">Core Onboarding</string>
+    <string name="guides_section_features">On-Demand Guides</string>
+    <string name="guides_section_reset">Reset</string>
+    <string name="guides_item_core_onboarding">Replay Core Onboarding</string>
+    <string name="guides_item_core_onboarding_desc">Wake-up window alarm &amp; essential permissions (2 steps)</string>
+    <string name="guides_item_lock_test">Lock-Screen Ring Test</string>
+    <string name="guides_item_lock_test_desc">Shown on Home · 10-second lock-screen verification</string>
+    <string name="guides_item_habit">Habit Check-in &amp; Hydration Nudge</string>
+    <string name="guides_item_habit_desc">Shown on first visit to the Habits tab</string>
+    <string name="guides_item_layout">Home Layout Customization</string>
+    <string name="guides_item_layout_desc">Shown on first visit to Home Layout</string>
+    <string name="guides_item_edit_advanced">Advanced Alarm Modes (Random / Gentle)</string>
+    <string name="guides_item_edit_advanced_desc">Shown inline when first selecting them in the editor</string>
+    <string name="guides_status_seen">Seen</string>
+    <string name="guides_status_pending">Ready</string>
+    <string name="guides_reset_all_title">Reset All On-Demand Guides</string>
+    <string name="guides_reset_all_desc">Show contextual tips again the next time you visit or trigger each feature</string>
+    <string name="guides_reset_done_toast">All on-demand guides have been reset</string>
+
+    <!-- On-demand contextual guide sheet & inline cards -->
+    <string name="feature_guide_later">Maybe later</string>
+    <string name="feature_guide_got_it">Got it</string>
+    <string name="feature_guide_browse_first">Explore first</string>
+    <string name="feature_guide_lock_test_title">Test Lock-Screen Ringing</string>
+    <string name="feature_guide_lock_test_desc">Power-saving policies vary by device. Run a quick 10-second lock-screen test to make sure tomorrow\'s alarm wakes on time.</string>
+    <string name="feature_guide_lock_test_cta">Start 10s Test</string>
+    <string name="feature_guide_habit_title">Gentle Hydration Nudges</string>
+    <string name="feature_guide_habit_desc">No intrusive full-screen takeover. Receive a light banner reminder and tap +1 to check in right from the notification.</string>
+    <string name="feature_guide_habit_cta_create">Create Hydration Reminder</string>
+    <string name="feature_guide_habit_created_toast">Hydration reminder created</string>
+    <string name="feature_guide_layout_title">Make Home Yours</string>
+    <string name="feature_guide_layout_desc">Drag to reorder or toggle Quick Nap, Sleep Duration, and Tomorrow cards so only what matters stays on top.</string>
+    <string name="feature_guide_layout_preview_label">Customizable Home Widgets</string>
+    <string name="feature_guide_layout_chip_next">Next Alarm</string>
+    <string name="feature_guide_layout_chip_nap">Quick Nap</string>
+    <string name="feature_guide_layout_chip_sleep">Sleep Duration</string>
+    <string name="feature_guide_layout_chip_holiday">Tomorrow</string>
+    <string name="feature_guide_layout_cta_start">Start Customizing</string>
+    <string name="feature_guide_layout_cta_open">Open Home Layout</string>
+    <string name="feature_guide_edit_advanced_title">Advanced Alarm Options</string>
+    <string name="feature_guide_random_title">Random Time in Window</string>
+    <string name="feature_guide_random_desc">Picks a random minute within your window each day for a gentler, less predictable wake-up.</string>
+    <string name="feature_guide_gentle_title">Gentle Banner Reminder</string>
+    <string name="feature_guide_gentle_desc">Sends a quiet notification banner instead of a full-screen alarm—ideal for hydration and stand breaks.</string>
 </resources>

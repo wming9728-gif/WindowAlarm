@@ -1,6 +1,6 @@
-# Pane 闹钟待处理列表与排期（2026-11-26）
+# Pane 闹钟待处理列表与排期（更新至 2026-12-05 · v1.2.0）
 
-> 基于 `WindowAlarm` 源码、`app/build` 合并清单、`Pane-v1.0.0-cn-release.apk` 及近期两轮迭代（`929d58e` 及 2026-11-26 更新）核查结果整理，供后续版本排期与跟踪使用。
+> 基于 `WindowAlarm` 源码、`app/build` 合并清单、`Pane-v1.2.0-release/`（`versionCode = 5`）及多轮迭代核查结果整理，供后续版本排期与跟踪使用。
 
 ---
 
@@ -18,16 +18,14 @@
 ### 合规与发版核对备忘
 - [ ] **核对主体地区表述口径**：签名证书归属地为 Shanghai，而隐私政策与用户协议正文联系地址写为中国湖北省武汉市；提交国内应用商店人工审核时留意两者口径是否需要统一。
 - [ ] **复核 2027 年官方放假与调休数据**：`app/src/main/java/cn/xmeverylucky/pane/domain/ChinaHolidayCalendar.kt`（L35–L67）标注 `2027 年（国办发明电〔2026〕10号）`，正式发版前需逐日对照国务院办公厅正式公告核实放假与补班日期。
-- [ ] **发新版本前递增版本号**：当前 `app/build.gradle.kts`（L32–L33）仍为 `versionCode = 1`、`versionName = "1.0.0"`，相对 `Pane-v1.0.0-release/` 已有新增功能，正式发布新包前需递增版本号并重新打包。
+- [x] **发新版本前递增版本号**：已递增至 `versionCode = 5`、`versionName = "1.2.0"`，并完成 `cn` / `global` 双渠道正式 APK & AAB 打包、Cloudflare R2 上传与官网中英文日志同步。
 
 ---
 
 ## 二、业务问题处理进度（按紧迫度排级）
 
-### B0｜仅发海外时为硬阻塞
-- [ ] **`global` 国际版完整本地化（硬编码中文与 `zh-Hans` 锁死）**
-  - **现状与影响**：缺少 `values-en/strings.xml`；UI、通知、新增设置页（`SettingsScreen.kt`）、锁屏测试页（`LockScreenTestScreen.kt`）及 `PermissionIssue` 枚举仍为硬编码中文，且 `app/src/main/java/cn/xmeverylucky/pane/ui/Format.kt`（L20）写死了 `Locale.forLanguageTag("zh-Hans")`，无法直接通过 Google Play 海外审核与 `USE_FULL_SCREEN_INTENT` 英文申报。
-  - **排期提示**：若近期仅发国内 `cn` 渠道，此项可留在海外发版前集中处理。
+### B0｜海外版完整本地化（已完成）
+- [x] **`global` 国际版完整本地化**：已实现双渠道资源隔离（`app/src/cn/res/values/strings.xml` 与 `app/src/global/res/values/strings.xml`）及渠道化格式化规则（`CnFormatSpec` / `GlobalFormatSpec`），`global` 渠道自动隐藏中国大陆节假日组件与电池优化豁免权限，并补齐中英文开源许可（OFL 1.1 / MIT / Apache 2.0）。
 
 ### B1｜国内核心留存与信任闭环（已完成）
 - [x] **支持「中国大陆法定节假日及周末调休补班」**：已新增 `ChinaHolidayCalendar.kt`（2025–2027 年）、`Alarm.scheduleMode`（`WEEKDAYS / CN_WORKDAY / CN_HOLIDAY`）及 `includeDates`，接入 `NextTriggerCalculator.matchesDate` 与编辑页 UI。
@@ -37,8 +35,9 @@
 - [x] **修复习惯提醒卡片漏掉「（次日）」标识**：已删除 `HabitScreen.kt` 重复实现，统一调用 `Format.kt` 的 `describeHabitReminderMeta` / `describeWindow`（经 `FormatTest` 覆盖验证）。
 
 ### 外部非代码合规事项备忘
-- [ ] **软件著作权与 ADV 互认**：补齐软著材料，推进 vivo（个人开发者通道）或小米开放平台（支持纯单机免备案申诉路径）首发上架，完成华米 OV 耀四端 ADV 侧载实名互认。
-- [ ] **Google Play 新账号闭测与申报**：完成 12 名测试者连续 14 天闭测，准备含英文“Dismiss / Snooze”界面的锁屏截图通过 `USE_FULL_SCREEN_INTENT` 专项申报（依赖 B0 本地化完成）。
+- [x] **国内个人渠道上架与米/O/V/耀 ADV 侧载互认基础**：vivo 应用商店个人开发者通道已上架（`appId=5554842`），并绑定正式签名证书；依托金标联盟（小米 / OPPO / vivo / 荣耀）ADV 开发者身份验证跨平台互认机制，官网同签名 APK（`pane.xmeverylucky.cn`）在四端侧载时可复用 vivo 侧实名与包名签名关联（建议在 vivo 开放平台后台确认 ADV 状态为已关联）。
+- [ ] **其他国内商店自然曝光（按需）**：目前国内主流厂商商店中**除 vivo 外均已不再支持个人开发者注册账号**（小米、华为、OPPO、荣耀均需企业主体）；若后续希望进入其他厂商应用商店搜索流或补齐软著，需待主体变更（个体户/公司）后再推进。
+- [ ] **Google Play 新账号闭测与申报**：B0 英文版已完成；后续推进 12 名测试者连续 14 天闭测，并准备含英文“Dismiss / Snooze”界面的锁屏截图通过 `USE_FULL_SCREEN_INTENT` 专项申报。
 - [ ] **生产环境崩溃感知评估**：目前 `DiagLog` 仅在 `BuildConfig.DEBUG` 启用（`App.kt` L36–L42），若后续需要排查线上偶发崩溃，可在坚持零联网前提下评估“本地记录最近一次崩溃并在关于页供用户手动复制发邮件”。
 
 ---
@@ -64,7 +63,7 @@
 
 ### R3｜低优先级（部分完成，剩余项可后续重构）
 - [x] **抽取 `Vibrator` 兼容与音频渐强反馈工具**：已统一收敛至 `app/src/main/java/cn/xmeverylucky/pane/ring/AlarmFeedback.kt`，并补充 Android 13+ `VibrationAttributes.USAGE_ALARM`。
-- [ ] **抽取二级页面共用顶栏与顶部渐变遮罩**：目前 6 个二级页面（`AlarmEditScreen`、`AboutScreen`、`HabitScreen`、`ReliabilityGuide`、`LockScreenTestScreen`、`SettingsScreen`）仍各自重复 `60.dp` 顶栏、3 段式 `BaseTop` 渐变遮罩与返回按钮布局，可抽至 `Glass.kt`。
+- [x] **抽取二级页面共用顶栏与统一视觉材质**：已在 `Glass.kt` 抽取 `PaneSubTopBar`、`GlassLightCard` 与 `HomeAlarmSwitch`，并将设置、关于与隐私、响铃防拦截指引、锁屏测试页与时区弹窗全面统一。
 - [ ] **抽取 `.tmp` 原子写入落盘工具**：`AlarmStore.kt`（L50–L55）与 `HabitStore.kt`（L55–L60）仍各写一份。
 
 ---
@@ -75,6 +74,8 @@
 - [x] **深色液态玻璃主题与冷启动防闪屏**（原 L1）：已实现 `ThemeMode`（跟随系统 / 浅色 / 深色）、`DarkGlassPalette`、`SettingsScreen.kt` 独立设置页、`ZoneSettingsDialog` 整合弹窗，并补齐 `values/themes.xml`、`values-night/themes.xml` 与 `applyPaneWindowBackground` 修复冷启动及夜间响铃闪白。
 - [x] **响铃实体按键响应与防误触**：已支持音量+ 贪睡、音量- 结束本轮、电源键熄屏贪睡（含 500ms `ScreenOffSnoozeGuard`）。
 - [x] **同步修复 `ZoneSetupScreen.kt` 入口文案**：已将旧文案「…」同步更新为「设置」。
+- [x] **v1.2.0 液态玻璃三屏重构与四栏常驻导航**：重构闹钟首页（独立大圆角玻璃浮卡 + 手风琴原地展开 + 点时间数字快改）、新建/编辑页、组件布局编辑页，补齐「世界时钟」与「倒计时」一级页面，四栏透明液态玻璃导航栏（带色散水珠滑行）跨页常驻不重建。
+- [x] **v1.2.0 首页自定义组件库与字体选项**：新增快捷小睡（响后自动清理）、睡眠时长测算、明日节假日与调休预告（仅 `cn`）、差旅时区状态（出差自动浮现）4 个纯离线组件；新增「跟随系统字体」开关；补齐 Tabler Icons (MIT) 许可摘要与全文展开。
 
 ---
 

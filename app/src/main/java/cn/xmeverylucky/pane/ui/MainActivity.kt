@@ -33,7 +33,9 @@ class MainActivity : ComponentActivity() {
         applyPaneWindowBackground(this, app.settings.themeMode.value)
         setContent {
             val themeMode by app.settings.themeMode.collectAsState()
-            GlassTheme(themeMode) {
+            val themeSeed by app.settings.themeSeed.collectAsState()
+            val followSystemFont by app.settings.followSystemFont.collectAsState()
+            GlassTheme(themeMode = themeMode, themeSeed = themeSeed, followSystemFont = followSystemFont) {
                 PaneAppRoot(
                     activity = this,
                     app = app,

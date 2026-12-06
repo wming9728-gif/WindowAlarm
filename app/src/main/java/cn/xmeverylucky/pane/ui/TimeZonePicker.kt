@@ -168,6 +168,10 @@ fun TimeZonePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = cardShape(24.dp),
+        containerColor = Glass.SurfaceBase,
+        titleContentColor = Glass.Ink,
+        textContentColor = Glass.Ink,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = { TimeZoneList(selected, followOption, pinned, onSelect, Modifier.height(480.dp)) },
@@ -196,6 +200,10 @@ fun ZoneSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = cardShape(24.dp),
+        containerColor = Glass.SurfaceBase,
+        titleContentColor = Glass.Ink,
+        textContentColor = Glass.Ink,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
         dismissButton = if (zoneState.isAway) {
             {

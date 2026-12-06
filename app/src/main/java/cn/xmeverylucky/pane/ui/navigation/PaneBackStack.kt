@@ -13,8 +13,15 @@ import cn.xmeverylucky.pane.domain.HabitType
  */
 sealed interface PaneRoute {
     data object AlarmList : PaneRoute
-    data object Settings : PaneRoute
+    data object WorldClock : PaneRoute
     data object Habit : PaneRoute
+    data object Timer : PaneRoute
+    data object HomeLayoutEditor : PaneRoute
+    data object Settings : PaneRoute
+    data object SettingsAppearance : PaneRoute
+    data object SettingsRinging : PaneRoute
+    data object SettingsZone : PaneRoute
+    data object SettingsGuides : PaneRoute
     data object About : PaneRoute
     data object ReliabilityGuide : PaneRoute
     data object LockScreenTest : PaneRoute
@@ -66,8 +73,15 @@ class PaneBackStack(initial: List<PaneRoute> = listOf(PaneRoute.AlarmList)) {
 
         internal fun encodeRoute(route: PaneRoute): String = when (route) {
             PaneRoute.AlarmList -> "list"
-            PaneRoute.Settings -> "settings"
+            PaneRoute.WorldClock -> "world_clock"
             PaneRoute.Habit -> "habit"
+            PaneRoute.Timer -> "timer"
+            PaneRoute.HomeLayoutEditor -> "home_layout"
+            PaneRoute.Settings -> "settings"
+            PaneRoute.SettingsAppearance -> "settings_appearance"
+            PaneRoute.SettingsRinging -> "settings_ringing"
+            PaneRoute.SettingsZone -> "settings_zone"
+            PaneRoute.SettingsGuides -> "settings_guides"
             PaneRoute.About -> "about"
             PaneRoute.ReliabilityGuide -> "reliability"
             PaneRoute.LockScreenTest -> "lock_test"
@@ -78,8 +92,15 @@ class PaneBackStack(initial: List<PaneRoute> = listOf(PaneRoute.AlarmList)) {
 
         internal fun decodeRoute(raw: String): PaneRoute? = when {
             raw == "list" -> PaneRoute.AlarmList
-            raw == "settings" -> PaneRoute.Settings
+            raw == "world_clock" -> PaneRoute.WorldClock
             raw == "habit" -> PaneRoute.Habit
+            raw == "timer" -> PaneRoute.Timer
+            raw == "home_layout" -> PaneRoute.HomeLayoutEditor
+            raw == "settings" -> PaneRoute.Settings
+            raw == "settings_appearance" -> PaneRoute.SettingsAppearance
+            raw == "settings_ringing" -> PaneRoute.SettingsRinging
+            raw == "settings_zone" -> PaneRoute.SettingsZone
+            raw == "settings_guides" -> PaneRoute.SettingsGuides
             raw == "about" -> PaneRoute.About
             raw == "reliability" -> PaneRoute.ReliabilityGuide
             raw == "lock_test" -> PaneRoute.LockScreenTest

@@ -121,6 +121,80 @@
     <string name="list_switch_a11y_format">%1$s 闹钟开关</string>
     <string name="list_restore_skips">恢复已跳过的日期</string>
     <string name="list_menu_edit">编辑闹钟</string>
+    <string name="list_next_alarm_none_short">暂无待响闹钟</string>
+    <string name="list_nav_layout">编辑布局</string>
+    <string name="list_nav_world_clock">世界时钟</string>
+    <string name="list_nav_ring_test">响铃测试</string>
+    <string name="list_nav_new_alarm">新建闹钟</string>
+    <string name="list_nav_habits">习惯打卡</string>
+    <string name="list_nav_timer">倒计时</string>
+    <string name="list_coming_soon_format">%1$s功能即将上线</string>
+    <string name="list_reliability_widget_title">响铃保障</string>
+    <string name="list_reliability_widget_desc">查看响铃权限状态</string>
+    <string name="list_reliability_status_ok">权限已就绪</string>
+    <string name="list_reliability_status_issues_format">还有 %1$d 项权限待开启</string>
+    <string name="list_reliability_status_notif">通知权限未开启</string>
+    <string name="list_card_expand_a11y">展开快捷操作</string>
+    <string name="list_card_collapse_a11y">收起快捷操作</string>
+    <string name="list_card_vibrate_on">振动已开</string>
+    <string name="list_card_vibrate_off">振动已关</string>
+    <string name="list_card_more_edit">完整编辑</string>
+    <string name="list_card_quick_time_a11y">修改响铃时间</string>
+    <string name="list_hero_rings_in_format">%1$s后响铃</string>
+    <string name="list_nav_alarms">闹钟</string>
+    <string name="list_nav_world_clock_short">世界时钟</string>
+    <string name="list_nav_habits_short">习惯</string>
+    <string name="list_nav_timer_short">倒计时</string>
+
+    <string name="world_clock_title">世界时钟</string>
+    <string name="world_clock_add_a11y">添加城市</string>
+    <string name="world_clock_add_dialog_title">添加世界时钟</string>
+    <string name="world_clock_remove_a11y_format">移除%1$s</string>
+    <string name="world_clock_same_offset">与本地相同</string>
+    <string name="world_clock_ahead_hours_format">快 %1$d 小时</string>
+    <string name="world_clock_behind_hours_format">慢 %1$d 小时</string>
+    <string name="world_clock_ahead_hm_format">快 %1$d 小时 %2$d 分</string>
+    <string name="world_clock_behind_hm_format">慢 %1$d 小时 %2$d 分</string>
+    <string name="world_clock_empty_title">查看世界各地时间</string>
+    <string name="world_clock_empty_subtitle">点右下角 + 搜索全球城市，或一键添加常用城市</string>
+    <string name="world_clock_quick_add_label">常用城市</string>
+
+    <string name="timer_title">倒计时</string>
+    <string name="timer_start">开始</string>
+    <string name="timer_pause">暂停</string>
+    <string name="timer_resume">继续</string>
+    <string name="timer_reset">重置</string>
+    <string name="timer_plus_one_min">+1 分钟</string>
+    <string name="timer_presets_title">快捷时长</string>
+    <string name="timer_preset_min_format">%1$d 分钟</string>
+    <string name="timer_unit_hour">时</string>
+    <string name="timer_unit_minute">分</string>
+    <string name="timer_unit_second">秒</string>
+    <string name="timer_finish_at_format">预计 %1$s 结束</string>
+    <string name="timer_finished_title">倒计时结束</string>
+    <string name="timer_finished_stop">停止提醒</string>
+    <string name="timer_finished_restart">再来一次</string>
+
+    <string name="layout_editor_title">编辑布局</string>
+    <string name="layout_editor_done">完成</string>
+    <string name="layout_editor_section_top">首页顶部</string>
+    <string name="layout_editor_section_content">首页内容</string>
+    <string name="layout_editor_section_library">组件库</string>
+    <string name="layout_editor_widget_next_alarm">下一次响铃</string>
+    <string name="layout_editor_widget_next_alarm_desc">在首页顶部显示下一次响铃时间</string>
+    <string name="layout_editor_widget_alarm_list">闹钟列表</string>
+    <string name="layout_editor_widget_alarm_list_desc">在首页展示和管理全部闹钟</string>
+    <string name="layout_editor_widget_reliability">响铃保障</string>
+    <string name="layout_editor_widget_reliability_desc">查看响铃权限状态</string>
+    <string name="layout_editor_empty_top">当前未显示顶部摘要</string>
+    <string name="layout_editor_empty_content">当前首页内容区无组件</string>
+    <string name="layout_editor_empty_library">暂无可添加的组件</string>
+    <string name="layout_editor_remove_a11y_format">收起%1$s</string>
+    <string name="layout_editor_add_a11y_format">添加%1$s</string>
+    <string name="layout_editor_drag_a11y_format">拖动排序%1$s</string>
+    <string name="layout_editor_move_up">上移</string>
+    <string name="layout_editor_move_down">下移</string>
+    <string name="layout_editor_save_failed">保存失败，请重试</string>
 
     <string name="edit_import_failed">导入失败</string>
     <string name="edit_no_ringtone_picker">当前设备不支持系统铃声选择器</string>
@@ -191,6 +265,20 @@
     <string name="edit_upcoming_title_format">接下来的响铃（%1$s时间）</string>
     <string name="edit_ringtone_stop">停止</string>
     <string name="edit_ringtone_preview">试听</string>
+    <string name="edit_back_a11y">返回</string>
+    <string name="edit_name_empty_value">未命名</string>
+    <string name="edit_mode_label">模式</string>
+    <string name="edit_mode_fixed_short">定点</string>
+    <string name="edit_mode_repeat_short">时段重复</string>
+    <string name="edit_mode_random_short">时段随机</string>
+    <string name="edit_interval_row_label">响铃间隔</string>
+    <string name="edit_interval_minutes_value_format">%1$d 分钟</string>
+    <string name="edit_next_ring_row_label">下次响铃</string>
+    <string name="edit_next_ring_estimated_format">预计 %1$s</string>
+    <string name="edit_next_ring_after_enable_format">启用后 %1$s</string>
+    <string name="edit_more_settings_label">更多设置</string>
+    <string name="edit_more_settings_expand_a11y">展开更多设置</string>
+    <string name="edit_more_settings_collapse_a11y">收起更多设置</string>
 
     <string name="habit_title">习惯打卡</string>
     <string name="habit_today_title">今日习惯打卡</string>
@@ -217,6 +305,9 @@
     <string name="settings_theme_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
+    <string name="settings_font_follow_system_title">跟随系统字体</string>
+    <string name="settings_font_follow_system_desc_off">当前默认使用谷歌几何字体，开启后由系统字体接管</string>
+    <string name="settings_font_follow_system_desc_on">已开启，全局文字与时间数字跟随系统字体</string>
     <string name="settings_section_ringing">响铃</string>
     <string name="settings_vibrate_title">响铃时震动</string>
     <string name="settings_vibrate_desc_on">已开启，由各闹钟自身振动开关控制</string>
@@ -437,6 +528,7 @@
     <string name="about_open_settings">前往系统设置管理</string>
     <string name="about_contact_label">联系邮箱</string>
     <string name="license_fulltext_ofl_title">SIL Open Font License 1.1（Outfit 字体许可全文）</string>
+    <string name="license_fulltext_mit_tabler_title">MIT License（Tabler Icons 图标许可全文）</string>
     <string name="license_fulltext_apache_title">Apache License 2.0（开源组件许可全文）</string>
     <string name="license_expand">展开全文</string>
     <string name="license_collapse">收起</string>
@@ -448,10 +540,131 @@
 
     <string name="permissions_detail_content"><![CDATA[**本应用严格遵循按需申请原则，且完全不申请联网（INTERNET）、读取全部已安装应用列表（QUERY_ALL_PACKAGES）、定位、通讯录、相机、麦克风或整机相册/存储权限。**\n\n• **通知与锁屏通知（POST_NOTIFICATIONS）**\n  用途：弹出闹钟响铃、锁屏通知提醒、轻提醒横幅，以及设备关机或系统省电延迟导致的错过闹钟提醒。\n\n• **闹钟和提醒（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）**\n  用途：调用系统 AlarmClock 接口，确保闹钟准时触发（含 10 秒锁屏模拟响铃测试）。\n\n• **锁屏全屏提醒与后台弹出界面（USE_FULL_SCREEN_INTENT / 厂商权限）**\n  用途：在锁屏或后台状态下自动弹出全屏滑动关闭与贪睡界面，避免无法弹出响铃页。\n\n• **允许后台运行 / 忽略电池优化（仅大陆渠道可选）**\n  用途：仅在中国大陆渠道版本中按需声明，且仅在你主动点击指引时协助开启后台运行或忽略电池优化，降低厂商省电策略拦截闹钟的概率；国际/Google Play 渠道版本不申请该权限。\n\n• **开机自启动与开机广播（RECEIVE_BOOT_COMPLETED / 厂商权限）**\n  用途：手机重启后自动恢复闹钟排程、提示关机期间错过的闹钟，并在系统时间/时区变更后自动校准排程。\n\n• **前台服务（媒体播放）/ 振动 / 保持唤醒（FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / VIBRATE / WAKE_LOCK）**\n  用途：仅在闹钟实际响铃期间运行，保障铃声完整播放与振动。\n\n• **本地音频选择（系统文件选择器 SAF）**\n  用途：仅由你主动选择单个本地音频文件导入，不读取整机其他文件。\n\n• **应用商店更新查询与跳转（仅大陆渠道清单 <queries> 声明）**\n  用途：仅用于定向检测/跳转主流厂商应用商店更新本应用（vivo/iQOO 设备上经同意隐私政策后通过本地接口向 vivo 应用商店查询新版本），不读取整机已安装应用列表；本应用自身不申请联网权限，版本查询与下载安装由对应应用商店独立完成。]]></string>
 
-    <string name="licenses_content"><![CDATA[本应用严格遵守所使用开源项目与字体的授权协议，以下为完整版权归属与许可声明（**下方可展开查阅完整许可全文**）：\n\n1. **Outfit 字体**（outfit.ttf）\n   版权归属：Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   授权协议：SIL Open Font License 1.1 (OFL-1.1)\n   用途：大号时钟数字与时间显示。\n\n2. **AndroidLiquidGlass（Backdrop）**（io.github.kyant0:backdrop）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   授权协议：Apache License 2.0\n   用途：液态玻璃实时模糊与折射视觉效果。\n\n3. **Shapes**（io.github.kyant0:shapes）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   授权协议：Apache License 2.0\n   用途：连续曲率圆角与胶囊形状绘制。\n\n4. **AndroidX & Jetpack Compose / Material 3**\n   版权归属：Copyright The Android Open Source Project\n   授权协议：Apache License 2.0\n   用途：Android 基础组件与声明式界面框架。\n\n5. **Kotlin Standard Library & Kotlinx Coroutines**\n   版权归属：Copyright JetBrains s.r.o. and Kotlin Programming Language contributors\n   授权协议：Apache License 2.0\n   用途：编程语言运行时与异步并发支持。\n\n6. **图标与铃声素材声明**\n   • 应用图标与界面内线性矢量图标均为本应用原创绘制，未引用受限第三方商业图库。\n   • **本应用不内置任何第三方音乐或铃声音频文件**，默认调用设备系统自带闹铃/提示音或用户自行导入的本地音频。]]></string>
+    <string name="licenses_content"><![CDATA[本应用严格遵守所使用开源项目、字体与图标素材的授权协议（均支持合法分发与商业化使用），以下为完整版权归属与许可声明（**下方可展开查阅完整许可全文**）：\n\n1. **Outfit 字体**（outfit.ttf）\n   版权归属：Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   授权协议：SIL Open Font License 1.1 (OFL-1.1)\n   用途：默认几何时钟数字与界面排版。\n\n2. **Tabler Icons**（Outline v3.55.0）\n   版权归属：Copyright (c) 2020-2026 Paweł Kuna (https://tabler.io/icons)\n   授权协议：MIT License\n   用途：导航栏、布局编辑、日历与睡眠等界面线性矢量图标。\n\n3. **AndroidLiquidGlass（Backdrop）**（io.github.kyant0:backdrop）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   授权协议：Apache License 2.0\n   用途：液态玻璃实时模糊与色散折射视觉效果。\n\n4. **Shapes**（io.github.kyant0:shapes）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   授权协议：Apache License 2.0\n   用途：连续曲率圆角与胶囊形状绘制。\n\n5. **AndroidX & Jetpack Compose / Material 3**\n   版权归属：Copyright The Android Open Source Project\n   授权协议：Apache License 2.0\n   用途：Android 基础组件与声明式界面框架。\n\n6. **Kotlin Standard Library & Kotlinx Coroutines**\n   版权归属：Copyright JetBrains s.r.o. and Kotlin Programming Language contributors\n   授权协议：Apache License 2.0\n   用途：编程语言运行时与异步并发支持。\n\n7. **原创图标与铃声素材声明**\n   • 应用图标与其余基础线性图标均为本应用原创绘制，未引用任何受限商业图库。\n   • **本应用不内置任何第三方音乐或铃声音频文件**，默认调用设备系统自带闹铃/提示音或用户自行导入的本地音频。]]></string>
 
     <string name="perm_rationale_notif_title">需要通知权限</string>
     <string name="perm_rationale_notif_desc">开启通知权限后，Pane 闹钟才能在到点时弹出响铃界面、轻提醒横幅，以及设备关机或系统延迟导致的错过提醒。本应用完全离线，不会推送任何广告通知。</string>
     <string name="perm_rationale_confirm">去开启</string>
     <string name="perm_rationale_cancel">暂不</string>
+
+    <!-- 首页扩展自定义组件 -->
+    <string name="layout_editor_widget_quick_nap">快捷小睡</string>
+    <string name="layout_editor_widget_quick_nap_desc">一键设定 15 / 20 / 30 分钟午睡闹钟，锁屏稳响，关闭后自动清理</string>
+    <string name="layout_editor_widget_sleep_duration">睡眠时长测算</string>
+    <string name="layout_editor_widget_sleep_duration_desc">自动匹配下次全屏闹钟，按 90 分钟周期估算当前入睡可睡时长</string>
+    <string name="layout_editor_widget_tomorrow_holiday">明日节假日与调休</string>
+    <string name="layout_editor_widget_tomorrow_holiday_desc">预告明日假期、调休补班属性及明日预计响铃的闹钟数量</string>
+    <string name="layout_editor_widget_travel_timezone">差旅时区状态</string>
+    <string name="layout_editor_widget_travel_timezone_desc">出差切换临时时区时自动浮现，对比常驻家时区并支持一键切回</string>
+
+    <string name="widget_quick_nap_title">快捷小睡</string>
+    <string name="widget_quick_nap_idle_badge">响后自动清理</string>
+    <string name="widget_quick_nap_active_badge">小睡已定</string>
+    <string name="widget_quick_nap_preset_format">%1$d 分钟</string>
+    <string name="widget_quick_nap_alarm_label_format">快捷小睡 · %1$d 分钟</string>
+    <string name="widget_quick_nap_remaining_format">%1$s后响铃</string>
+    <string name="widget_quick_nap_cancel">取消</string>
+    <string name="widget_quick_nap_scheduled_toast_format">已设定 %1$d 分钟快捷小睡</string>
+
+    <string name="widget_sleep_duration_title">睡眠时长测算</string>
+    <string name="widget_sleep_duration_empty">暂无已开启的全屏闹钟，开启后自动测算睡眠时长</string>
+    <string name="widget_sleep_duration_over_24h">下一次响铃在 24 小时后</string>
+    <string name="widget_sleep_duration_over_24h_desc_format">预计 %1$s 响铃</string>
+    <string name="widget_sleep_duration_hm_format">可睡 %1$d 小时 %2$d 分钟</string>
+    <string name="widget_sleep_duration_h_format">可睡 %1$d 小时</string>
+    <string name="widget_sleep_duration_m_format">可睡 %1$d 分钟</string>
+    <string name="widget_sleep_duration_cycles_format">现在入睡 · 约 %1$d 个完整周期</string>
+    <string name="widget_sleep_duration_short_nap_hint">现在入睡 · 短时补觉（不足 1 个完整周期）</string>
+
+    <string name="widget_tomorrow_holiday_title">明日日程预告</string>
+    <string name="widget_tomorrow_badge_holiday">法定假期</string>
+    <string name="widget_tomorrow_badge_makeup">调休补班</string>
+    <string name="widget_tomorrow_badge_workday">工作日</string>
+    <string name="widget_tomorrow_badge_weekend">周末</string>
+    <string name="widget_tomorrow_alarm_count_format">明日预计响铃 %1$d 个闹钟</string>
+    <string name="widget_tomorrow_alarm_count_zero">明日暂无排程闹钟</string>
+    <string name="widget_tomorrow_makeup_hint">明日为法定调休补班日，请留意早起闹钟是否已开启</string>
+
+    <string name="widget_travel_timezone_title">差旅时区中</string>
+    <string name="widget_travel_current_label">当前 · %1$s</string>
+    <string name="widget_travel_home_label">常驻 · %1$s</string>
+    <string name="widget_travel_switch_back">切回家时区</string>
+    <string name="widget_travel_diff_same">无时差</string>
+
+    <!-- Material 3 Expressive 主题配色 -->
+    <string name="settings_color_seed_label">主题配色</string>
+    <string name="settings_color_dynamic">壁纸取色</string>
+    <string name="settings_color_indigo">暮山蓝</string>
+    <string name="settings_color_terracotta">暖陶土</string>
+    <string name="settings_color_sage">鼠尾草</string>
+    <string name="settings_color_graphite">极简石墨</string>
+
+    <!-- 二级设置总览页与三级专属页面 -->
+    <string name="settings_section_personalization">个性化</string>
+    <string name="settings_section_alarms_ringing">闹钟与响铃</string>
+    <string name="settings_section_reliability_guides">保障与引导</string>
+    <string name="settings_section_other">其他</string>
+    <string name="settings_section_cleanup">数据清理</string>
+
+    <string name="settings_item_appearance">外观与显示</string>
+    <string name="settings_item_home_layout">首页布局</string>
+    <string name="settings_item_ringing">响铃与震动</string>
+    <string name="settings_item_zone_cleanup">时区与清理</string>
+    <string name="settings_item_lock_test">锁屏响铃测试</string>
+    <string name="settings_item_guides">使用引导</string>
+
+    <string name="settings_summary_layout_count_format">已启用 %1$d 个组件</string>
+    <string name="settings_summary_vibrate_on">震动开</string>
+    <string name="settings_summary_vibrate_off">震动关</string>
+    <string name="settings_summary_crescendo_on_format">渐强 %1$d 秒</string>
+    <string name="settings_summary_crescendo_off">无渐强</string>
+    <string name="settings_summary_zone_away_format">出行 · %1$s</string>
+    <string name="settings_summary_reliability_pending_format">待处理 %1$d 项</string>
+    <string name="settings_zone_updated_toast_format">已切换到 %1$s</string>
+
+    <!-- 使用引导三级页 -->
+    <string name="guides_section_core">核心引导</string>
+    <string name="guides_section_features">按需功能引导</string>
+    <string name="guides_section_reset">引导重置</string>
+    <string name="guides_item_core_onboarding">重看核心新手引导</string>
+    <string name="guides_item_core_onboarding_desc">时段起床闹钟与核心防漏响权限（2 步）</string>
+    <string name="guides_item_lock_test">锁屏响铃测试引导</string>
+    <string name="guides_item_lock_test_desc">进入首页时提示，10 秒实测锁屏弹出</string>
+    <string name="guides_item_habit">习惯打卡与喝水轻提醒</string>
+    <string name="guides_item_habit_desc">首次进入「习惯」页时触发</string>
+    <string name="guides_item_layout">首页自定义布局</string>
+    <string name="guides_item_layout_desc">首次进入「首页布局」页时触发</string>
+    <string name="guides_item_edit_advanced">闹钟高级模式（随机 / 轻提醒）</string>
+    <string name="guides_item_edit_advanced_desc">编辑闹钟首次切换高级项时内联提示</string>
+    <string name="guides_status_seen">已看过</string>
+    <string name="guides_status_pending">待触发</string>
+    <string name="guides_reset_all_title">重置全部按需引导</string>
+    <string name="guides_reset_all_desc">清空已看过记录，下次进入或触发对应功能时将重新提示</string>
+    <string name="guides_reset_done_toast">已重置全部按需功能引导</string>
+
+    <!-- 按需功能引导半屏与内联提示 -->
+    <string name="feature_guide_later">稍后再说</string>
+    <string name="feature_guide_got_it">知道了</string>
+    <string name="feature_guide_browse_first">先逛逛</string>
+    <string name="feature_guide_lock_test_title">实测锁屏能否顺利响铃</string>
+    <string name="feature_guide_lock_test_desc">不同手机的省电策略差异很大。花 10 秒锁屏实测一次，确保明天的闹钟能准时亮屏弹出。</string>
+    <string name="feature_guide_lock_test_cta">开始 10 秒实测</string>
+    <string name="feature_guide_habit_title">喝水轻提醒，通知栏一点即打卡</string>
+    <string name="feature_guide_habit_desc">不弹全屏闹钟、不打断专注。到点轻推一条横幅，点一下即可完成今日 +1 打卡。</string>
+    <string name="feature_guide_habit_cta_create">一键开启喝水提醒</string>
+    <string name="feature_guide_habit_created_toast">已为你创建喝水轻提醒</string>
+    <string name="feature_guide_layout_title">按你的节奏定制首页</string>
+    <string name="feature_guide_layout_desc">长按拖拽调整顺序，或自由开关快捷小睡、睡眠时长与节假日卡片，只保留你真正需要的信息。</string>
+    <string name="feature_guide_layout_preview_label">可自由组合的首页组件</string>
+    <string name="feature_guide_layout_chip_next">下一次响铃</string>
+    <string name="feature_guide_layout_chip_nap">快捷小睡</string>
+    <string name="feature_guide_layout_chip_sleep">睡眠时长</string>
+    <string name="feature_guide_layout_chip_holiday">明日节假日</string>
+    <string name="feature_guide_layout_cta_start">开始自定义</string>
+    <string name="feature_guide_layout_cta_open">去编辑首页布局</string>
+    <string name="feature_guide_edit_advanced_title">闹钟高级玩法</string>
+    <string name="feature_guide_random_title">时段内随机响铃</string>
+    <string name="feature_guide_random_desc">每天在你设定的时间窗内随机挑选一个时刻响铃，减少卡点焦虑，自然唤醒。</string>
+    <string name="feature_guide_gentle_title">轻提醒横幅模式</string>
+    <string name="feature_guide_gentle_desc">到点仅以轻量通知横幅提醒，不会弹出全屏闹钟，适合喝水、起身等日常习惯。</string>
 </resources>

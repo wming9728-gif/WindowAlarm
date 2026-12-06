@@ -74,10 +74,8 @@ fun LockScreenTestScreen(
     onOpenBackgroundPopup: () -> Unit,
 ) {
     val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    val baseTop = Glass.BaseTop
 
     var remainingSeconds by remember(scheduledAt) { mutableIntStateOf(0) }
     LaunchedEffect(scheduledAt) {
@@ -97,17 +95,25 @@ fun LockScreenTestScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
+        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(topInsets),
+            ) {
+                PaneSubTopBar(
+                    title = stringResource(R.string.lock_test_screen_title),
+                    onBack = onBack,
+                )
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets)
+                        .weight(1f)
+                        .fillMaxWidth()
                         .fadeTopEdge(enabled = scrollState.canScrollBackward)
                         .verticalScroll(scrollState)
-                        .padding(start = 20.dp, top = TestTopBarHeight + 8.dp, end = 20.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         stringResource(R.string.lock_test_screen_intro),
@@ -162,62 +168,17 @@ fun LockScreenTestScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to baseTop.copy(alpha = 0.97f),
-                                0.72f to baseTop.copy(alpha = 0.92f),
-                                1f to baseTop.copy(alpha = 0f),
-                            ),
-                        )
-                    }
-                    .windowInsetsPadding(topInsets)
-                    .height(TestTopBarHeight + 24.dp),
-            )
         }
-        LockScreenTestTopBar(
-            backdrop = pageLayer,
-            onBack = onBack,
-            modifier = Modifier.windowInsetsPadding(topInsets),
-        )
-    }
-}
-
-@Composable
-private fun LockScreenTestTopBar(
-    backdrop: Backdrop,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().height(TestTopBarHeight).padding(horizontal = 16.dp)) {
-        LiquidButton(
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart).height(44.dp),
-            backdrop = backdrop,
-            contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-        ) {
-            Icon(GlassIcons.ChevronLeft, contentDescription = null, Modifier.size(16.dp))
-            Text(stringResource(R.string.about_back), fontSize = 16.sp)
-        }
-        Text(
-            stringResource(R.string.lock_test_screen_title),
-            Modifier.align(Alignment.Center),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
     }
 }
 
 @Composable
 private fun CountdownCard(remainingSeconds: Int, onCancel: () -> Unit) {
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.HomeCardOnFill,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -413,11 +374,11 @@ private fun TestStepsCard() {
         stringResource(R.string.lock_test_step_2),
         stringResource(R.string.lock_test_step_3),
     )
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
-        fill = Glass.FillSubtle,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -464,11 +425,11 @@ internal fun HardwareKeyGuideCard(
         stringResource(R.string.hardware_key_vol_up_label) to stringResource(R.string.hardware_key_vol_up_action),
         stringResource(R.string.hardware_key_vol_down_label) to stringResource(R.string.hardware_key_vol_down_action),
     )
-    GlassCard(
+    GlassLightCard(
         Modifier.fillMaxWidth(),
-        shape = cardShape(24.dp),
-        fill = Glass.FillSubtle,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
