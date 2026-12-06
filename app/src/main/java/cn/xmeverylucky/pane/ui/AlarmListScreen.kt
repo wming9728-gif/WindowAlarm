@@ -566,7 +566,11 @@ private fun HomeTopHeroHeader(
                     val (alarm, at) = upcoming
                     val snoozing = alarm.snoozeAt != null && at.toEpochMilli() == alarm.snoozeAt
                     val remaining = formatRemaining(now, at)
-                    val heroTitle = stringResource(R.string.list_hero_rings_in_format, remaining)
+                    val heroTitle = if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
+                        remaining
+                    } else {
+                        stringResource(R.string.list_hero_rings_in_format, remaining)
+                    }
                     val snoozePrefix = if (snoozing) stringResource(R.string.list_snoozing_prefix) else ""
                     val compactTime = formatCompactNextAlarm(at, now, appZone)
                     val subParts = listOfNotNull(

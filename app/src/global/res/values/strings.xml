@@ -138,7 +138,7 @@
     <string name="list_card_vibrate_off">Vibrate off</string>
     <string name="list_card_more_edit">Full edit</string>
     <string name="list_card_quick_time_a11y">Change alarm time</string>
-    <string name="list_hero_rings_in_format">Rings in %1$s</string>
+    <string name="list_hero_rings_in_format">Rings %1$s</string>
     <string name="list_nav_alarms">Alarms</string>
     <string name="list_nav_world_clock_short">Clock</string>
     <string name="list_nav_habits_short">Habits</string>

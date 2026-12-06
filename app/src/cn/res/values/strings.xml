@@ -140,7 +140,7 @@
     <string name="list_card_vibrate_off">振动已关</string>
     <string name="list_card_more_edit">完整编辑</string>
     <string name="list_card_quick_time_a11y">修改响铃时间</string>
-    <string name="list_hero_rings_in_format">%1$s后响铃</string>
+    <string name="list_hero_rings_in_format">%1$s响铃</string>
     <string name="list_nav_alarms">闹钟</string>
     <string name="list_nav_world_clock_short">世界时钟</string>
     <string name="list_nav_habits_short">习惯</string>
@@ -562,7 +562,7 @@
     <string name="widget_quick_nap_active_badge">小睡已定</string>
     <string name="widget_quick_nap_preset_format">%1$d 分钟</string>
     <string name="widget_quick_nap_alarm_label_format">快捷小睡 · %1$d 分钟</string>
-    <string name="widget_quick_nap_remaining_format">%1$s后响铃</string>
+    <string name="widget_quick_nap_remaining_format">%1$s响铃</string>
     <string name="widget_quick_nap_cancel">取消</string>
     <string name="widget_quick_nap_scheduled_toast_format">已设定 %1$d 分钟快捷小睡</string>
 

@@ -115,7 +115,11 @@ fun QuickNapWidgetCard(
                             maxLines = 1,
                         )
                         Text(
-                            text = stringResource(R.string.widget_quick_nap_remaining_format, remaining),
+                            text = if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
+                                remaining
+                            } else {
+                                stringResource(R.string.widget_quick_nap_remaining_format, remaining)
+                            },
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             color = Glass.InkSoft,
