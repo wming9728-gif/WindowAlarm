@@ -35,6 +35,7 @@ enum class PermissionIssue(@param:StringRes val messageRes: Int) {
 data class PermissionSnapshot(
     val issues: List<PermissionIssue> = emptyList(),
     val batteryIgnoring: Boolean = false,
+    val unusedAppRestrictionsEnabled: Boolean = false,
 ) {
     fun toReliabilityState(): ReliabilityPermissionState = ReliabilityPermissionState(
         notificationGranted = PermissionIssue.NOTIFICATIONS !in issues,
@@ -43,6 +44,7 @@ data class PermissionSnapshot(
         batteryIgnoring = batteryIgnoring,
         ringChannelHigh = PermissionIssue.RING_CHANNEL !in issues,
         lockScreenPopupFailed = PermissionIssue.LOCK_SCREEN_POPUP in issues,
+        unusedAppRestrictionsEnabled = unusedAppRestrictionsEnabled,
     )
 }
 
@@ -76,7 +78,13 @@ object PermissionCoordinator {
         if (RegionConfig.showBatteryOptimizationGuide && !ignoringBattery) {
             issues += PermissionIssue.BATTERY
         }
-        return PermissionSnapshot(issues = issues, batteryIgnoring = ignoringBattery)
+        val unusedRestrictionsEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            runCatching { !context.packageManager.isAutoRevokeWhitelisted }.getOrDefault(false)
+        return PermissionSnapshot(
+            issues = issues,
+            batteryIgnoring = ignoringBattery,
+            unusedAppRestrictionsEnabled = unusedRestrictionsEnabled,
+        )
     }
 
     fun requestNotificationPermission(

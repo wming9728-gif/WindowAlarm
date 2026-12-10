@@ -67,6 +67,7 @@
     <string name="issue_autostart">Boot restore was blocked; allow app startup in system settings</string>
 
     <string name="oem_tip_bg_run_fallback">Select "Unrestricted" under App info → Battery</string>
+    <string name="oem_tip_anti_freeze_direct">Turn off "Pause app activity if unused" and set battery usage to Unrestricted</string>
     <string name="oem_tip_autostart_fallback">Allow startup / auto-launch in system App info if available</string>
     <string name="oem_tip_lock_notif_direct">Enable lock screen notifications and pop-on-screen banners</string>
     <string name="oem_tip_lock_notif_fallback">Enable lock screen alerts under Notifications → Alarm Ringing</string>
@@ -97,6 +98,9 @@
     <string name="list_reliability_compact_notif">Notifications off — alarms may not show · Enable</string>
     <string name="list_reliability_compact_guide">Verify lock-screen alerts &amp; background pop-up · Set up</string>
     <string name="list_reliability_dismiss_a11y">Dismiss notice</string>
+    <string name="list_lock_test_banner_title">Quick 10s lock-screen test</string>
+    <string name="list_lock_test_banner_desc">Make sure tomorrow\'s alarm wakes your screen</string>
+    <string name="list_lock_test_banner_action">Try</string>
     <string name="list_habit_hint_bubble">Try +1 water check-in in notifications</string>
     <string name="list_deleted_undo_format">Deleted "%1$s"</string>
     <string name="list_undo">Undo</string>
@@ -379,9 +383,15 @@
     <string name="onboarding_anim_water_plus_one">+1</string>
     <string name="onboarding_anim_water_today">Today</string>
     <string name="onboarding_anim_water_count_format">%1$d</string>
-    <string name="onboarding_step2_title">3 quick steps for reliable ringing</string>
-    <string name="onboarding_step2_subtitle">Swipe through to ensure alarms never get silenced or delayed</string>
+    <string name="onboarding_step2_title">Enable reliable ringing</string>
+    <string name="onboarding_step2_subtitle">Grant essential permissions so alarms ring on time</string>
     <string name="onboarding_perm_ready">Ready</string>
+    <string name="onboarding_perm_visited">Opened</string>
+    <string name="onboarding_perm_simple_notif_desc">Show ringing controls and alerts when alarms fire</string>
+    <string name="onboarding_perm_simple_bg_desc">Prevent battery saving from delaying overnight alarms</string>
+    <string name="onboarding_perm_simple_popup_desc">Allow lock-screen display and background pop-ups so the full-screen alarm opens automatically</string>
+    <string name="onboarding_perm_advanced_title">Advanced reliability settings (optional)</string>
+    <string name="onboarding_perm_advanced_desc">Lock-screen display &amp; auto-start — also available in Settings</string>
     <string name="onboarding_perm_card1_title">Notifications &amp; lock alerts</string>
     <string name="onboarding_perm_card1_desc">Allow notifications and keep lock-screen &amp; banner alerts enabled for Alarm Ringing.</string>
     <string name="onboarding_perm_card1_btn">Allow notifications</string>
@@ -438,6 +448,9 @@
     <string name="reliability_bg_title">Unrestricted battery usage</string>
     <string name="reliability_bg_desc">Set battery usage to Unrestricted so background freezes do not delay alarm delivery while idle.</string>
     <string name="reliability_bg_ignored_badge">Unrestricted</string>
+    <string name="reliability_antifreeze_title">Prevent app freezing</string>
+    <string name="reliability_antifreeze_desc">Turn off "Pause app activity if unused" and keep battery unrestricted so the system does not freeze alarms while locked or idle.</string>
+    <string name="reliability_antifreeze_warning">Unused app pause is on; turn off</string>
     <string name="reliability_autostart_title">Startup after reboot</string>
     <string name="reliability_autostart_desc">Allow app startup if your device OEM restricts background launch after reboot.</string>
     <string name="reliability_lockscreen_notif_title">Lock-screen notifications</string>
@@ -462,6 +475,18 @@
     <string name="lock_test_screen_intro">Triggers a real AlarmClock alert in 10 seconds to test whether your device wakes and shows the full-screen dismiss UI within 2 seconds while locked.</string>
     <string name="lock_test_checklist_title">Pre-Test Permission Check</string>
     <string name="lock_test_fullscreen_warning">Full-screen lock alerts are disabled. Android 14+ blocks lock-screen alarm pop-ups without this permission.</string>
+    <string name="lock_test_oem_popup_title">Lock-screen &amp; background pop-up</string>
+    <string name="lock_test_oem_popup_verified">Verified</string>
+    <string name="lock_test_oem_popup_unverified_hint">Enable lock-screen display and background pop-up, then run the 10-second test below to verify.</string>
+    <string name="lock_test_oem_popup_failed_hint">Last lock-screen test did not pop up automatically. Open settings and enable lock-screen display and background pop-up.</string>
+    <string name="lock_test_missing_section_title">Permissions still incomplete</string>
+    <string name="lock_test_missing_notif">Notifications are off (alerts won\'t appear)</string>
+    <string name="lock_test_missing_exact">Exact alarms are off (ringing may be delayed)</string>
+    <string name="lock_test_missing_fullscreen">Full-screen alerts are off (cannot wake lock screen)</string>
+    <string name="lock_test_missing_channel">Alarm notification importance is too low</string>
+    <string name="lock_test_missing_battery">Unrestricted background run is off</string>
+    <string name="lock_test_missing_oem_popup">Lock-screen display &amp; background pop-up are off</string>
+    <string name="lock_test_missing_autostart">Auto-start is recommended after device reboot</string>
     <string name="lock_test_steps_title">3-Step Verification</string>
     <string name="lock_test_step_1">Tap "Start 10s Test" below and keep Pane Alarm open.</string>
     <string name="lock_test_step_2">Immediately press the power key to lock your phone and wait 10 seconds without waking the screen.</string>

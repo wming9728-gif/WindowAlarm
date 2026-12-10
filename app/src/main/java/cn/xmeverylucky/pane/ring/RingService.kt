@@ -334,7 +334,21 @@ class RingService : Service() {
         handler.removeCallbacks(autoStop)
         popupCheck?.let(handler::removeCallbacks)
         popupCheck = null
-        synchronized(watchLock) { popupWatch = null }
+        // 若在 4 秒检测到期前用户已通过通知栏手动关闭响铃且全屏页始终未弹出，立即结算为锁屏弹窗失败
+        val finalDecision = synchronized(watchLock) {
+            val current = popupWatch
+            popupWatch = null
+            if (current != null && !current.detected && !current.timedOut) {
+                RingPopupPolicy.onCheckTimeout(current, RingActivity.shown)
+            } else {
+                null
+            }
+        }
+        finalDecision?.lockScreenPopupFailed?.let { failed ->
+            setLockScreenPopupFailed(this, failed)
+            if (failed) DiagLog.log("Alarm#${finalDecision.nextState.alarmId} dismissed before timeout without lock-screen popup")
+        }
+        finalDecision?.testResult?.let { _testRingResult.value = it }
         releasePlayer()
         abandonAudioFocus()
         stopVibration()

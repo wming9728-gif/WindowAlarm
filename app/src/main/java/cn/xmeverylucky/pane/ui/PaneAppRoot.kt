@@ -41,6 +41,7 @@ import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.RingService
+import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ui.navigation.PaneRoute
 import cn.xmeverylucky.pane.ui.navigation.rememberPaneBackStack
 import cn.xmeverylucky.pane.ui.permission.PermissionCoordinator
@@ -123,7 +124,6 @@ fun PaneAppRoot(
     LaunchedEffect(privacyAccepted, onboardingCompleted, guidesSeeded, backStack.current, seenFeatureGuides) {
         if (!privacyAccepted || !onboardingCompleted || !guidesSeeded || activeFeatureGuide != null) return@LaunchedEffect
         val candidate = when (backStack.current) {
-            PaneRoute.AlarmList -> FeatureGuide.LOCK_SCREEN_TEST
             PaneRoute.Habit -> FeatureGuide.HABIT_GENTLE
             PaneRoute.HomeLayoutEditor -> FeatureGuide.HOME_LAYOUT
             else -> null
@@ -161,9 +161,12 @@ fun PaneAppRoot(
                     PermissionCoordinator.fixIssue(activity, PermissionIssue.FULL_SCREEN, permissionSnapshot.batteryIgnoring)
                 },
                 onOpenBackgroundRun = { oem.openBackgroundRun(activity, permissionSnapshot.batteryIgnoring) },
-                onOpenAutostart = { oem.openAutostart(activity) },
-                onOpenLockScreenNotification = { oem.openLockScreenNotification(activity) },
                 onOpenBackgroundPopup = { oem.openBackgroundPopup(activity) },
+                onOpenAdvancedReliability = {
+                    app.settings.completeOnboarding()
+                    backStack.resetToRoot()
+                    backStack.push(PaneRoute.ReliabilityGuide)
+                },
                 onFinish = { app.settings.completeOnboarding() },
             )
         }
@@ -284,7 +287,16 @@ fun PaneAppRoot(
                                     },
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
                                     onOpenWorldClock = { switchMainTab(1) },
-                                    onOpenLockScreenTest = { backStack.push(PaneRoute.LockScreenTest) },
+                                    showLockScreenTestBanner = guidesSeeded &&
+                                        FeatureGuide.LOCK_SCREEN_TEST !in seenFeatureGuides &&
+                                        testResult?.outcome != TestRingOutcome.PASSED_LOCKED,
+                                    onDismissLockScreenTestBanner = {
+                                        app.settings.markFeatureGuideSeen(FeatureGuide.LOCK_SCREEN_TEST)
+                                    },
+                                    onOpenLockScreenTest = {
+                                        app.settings.markFeatureGuideSeen(FeatureGuide.LOCK_SCREEN_TEST)
+                                        backStack.push(PaneRoute.LockScreenTest)
+                                    },
                                     onAdd = { backStack.push(PaneRoute.CreateAlarm()) },
                                     onOpenHabits = { switchMainTab(2) },
                                     onOpenTimer = { switchMainTab(3) },
@@ -335,9 +347,11 @@ fun PaneAppRoot(
                             PermissionCoordinator.fixIssue(activity, PermissionIssue.FULL_SCREEN, permissionSnapshot.batteryIgnoring)
                         },
                         onOpenBackgroundRun = { oem.openBackgroundRun(activity, permissionSnapshot.batteryIgnoring) },
-                        onOpenAutostart = { oem.openAutostart(activity) },
-                        onOpenLockScreenNotification = { oem.openLockScreenNotification(activity) },
                         onOpenBackgroundPopup = { oem.openBackgroundPopup(activity) },
+                        onOpenAdvancedReliability = {
+                            backStack.pop()
+                            backStack.push(PaneRoute.ReliabilityGuide)
+                        },
                         onFinish = { backStack.pop() },
                     )
                 }
@@ -389,6 +403,7 @@ fun PaneAppRoot(
                             PermissionCoordinator.fixIssue(activity, PermissionIssue.FULL_SCREEN, permissionSnapshot.batteryIgnoring)
                         },
                         onOpenBackgroundRun = { oem.openBackgroundRun(activity, permissionSnapshot.batteryIgnoring) },
+                        onOpenAntiFreeze = { oem.openAntiFreeze(activity) },
                         onOpenAutostart = { oem.openAutostart(activity) },
                         onOpenLockScreenNotification = { oem.openLockScreenNotification(activity) },
                         onOpenBackgroundPopup = { oem.openBackgroundPopup(activity) },

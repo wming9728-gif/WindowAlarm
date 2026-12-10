@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.text.InputType
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +49,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -60,8 +60,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -596,7 +596,7 @@ fun AlarmEditScreen(
                     Text(stringResource(R.string.common_cancel))
                 }
             },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, showModeToggle = false) }
     }
 
     if (zoneDialog) {
@@ -788,34 +788,28 @@ private fun NameInlineEditor(value: String, onValueChange: (String) -> Unit) {
     val nameA11y = stringResource(R.string.edit_name_a11y)
     val shape = RoundedRectangle(12.dp)
     Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = nameA11y },
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, color = Glass.Ink),
-            cursorBrush = SolidColor(Glass.Accent),
-            decorationBox = { inner ->
-                Box(
-                    Modifier
-                        .heightIn(min = 46.dp)
-                        .clip(shape)
-                        .background(Glass.InputFill)
-                        .border(0.75.dp, Glass.Rim, shape)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (value.isEmpty()) {
-                        Text(
-                            stringResource(R.string.edit_name_placeholder),
-                            fontSize = 15.sp,
-                            color = Glass.InkSoft.copy(alpha = 0.65f),
-                        )
-                    }
-                    inner()
-                }
-            },
-        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .clip(shape)
+                .background(Glass.InputFill)
+                .border(0.75.dp, Glass.Rim, shape)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            PaneSingleLineInput(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = stringResource(R.string.edit_name_placeholder),
+                contentDescription = nameA11y,
+                textColor = Glass.Ink,
+                placeholderColor = Glass.InkSoft.copy(alpha = 0.65f),
+                cursorColor = Glass.Accent,
+                fontSize = 16.sp,
+                placeholderFontSize = 15.sp,
+            )
+        }
     }
 }
 
@@ -1529,7 +1523,7 @@ private fun TimeDialog(
                     }
                 }
                 if (useKeyboardInput) {
-                    TimeInput(state)
+                    NoClipboardTimeInput(state)
                 } else {
                     TimePicker(state)
                 }
@@ -1540,10 +1534,15 @@ private fun TimeDialog(
                     val nextAt = nextTriggerForPreview(previewDraft, alarmZone, now)
                     val hint = if (nextAt != null) {
                         val remaining = formatRemaining(now, nextAt)
-                        stringResource(
-                            if (draft.enabled) R.string.edit_next_ring_enabled_format else R.string.edit_next_ring_disabled_format,
-                            remaining,
-                        )
+                        val isSoon = remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)
+                        when {
+                            isSoon && draft.enabled -> remaining
+                            isSoon -> stringResource(R.string.edit_next_ring_after_enable_format, remaining)
+                            else -> stringResource(
+                                if (draft.enabled) R.string.edit_next_ring_enabled_format else R.string.edit_next_ring_disabled_format,
+                                remaining,
+                            )
+                        }
                     } else {
                         stringResource(R.string.edit_upcoming_none)
                     }
@@ -1557,6 +1556,97 @@ private fun TimeDialog(
             }
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NoClipboardTimeInput(state: TimePickerState) {
+    var hourText by remember(state) { mutableStateOf("%02d".format(state.hour)) }
+    var minuteText by remember(state) { mutableStateOf("%02d".format(state.minute)) }
+    LaunchedEffect(state, state.hour) {
+        if (hourText.toIntOrNull() != state.hour) {
+            hourText = "%02d".format(state.hour)
+        }
+    }
+    LaunchedEffect(state, state.minute) {
+        if (minuteText.toIntOrNull() != state.minute) {
+            minuteText = "%02d".format(state.minute)
+        }
+    }
+    val boxShape = RoundedRectangle(14.dp)
+
+    Row(
+        modifier = Modifier.padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(88.dp)
+                .height(64.dp)
+                .clip(boxShape)
+                .background(Glass.InputFill)
+                .border(0.8.dp, Glass.Rim, boxShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            PaneSingleLineInput(
+                value = hourText,
+                onValueChange = { raw ->
+                    val digits = raw.filter(Char::isDigit).take(2)
+                    val parsed = digits.toIntOrNull()
+                    if (digits.isEmpty() || (parsed != null && parsed in 0..23)) {
+                        hourText = digits
+                        if (parsed != null) state.hour = parsed
+                    }
+                },
+                placeholder = "00",
+                contentDescription = "HH",
+                textColor = Glass.Ink,
+                placeholderColor = Glass.InkSoft.copy(alpha = 0.45f),
+                cursorColor = Glass.Accent,
+                fontSize = 32.sp,
+                inputType = InputType.TYPE_CLASS_NUMBER,
+                maxLength = 2,
+                centerText = true,
+            )
+        }
+        Text(
+            text = ":",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Glass.Ink,
+        )
+        Box(
+            modifier = Modifier
+                .width(88.dp)
+                .height(64.dp)
+                .clip(boxShape)
+                .background(Glass.InputFill)
+                .border(0.8.dp, Glass.Rim, boxShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            PaneSingleLineInput(
+                value = minuteText,
+                onValueChange = { raw ->
+                    val digits = raw.filter(Char::isDigit).take(2)
+                    val parsed = digits.toIntOrNull()
+                    if (digits.isEmpty() || (parsed != null && parsed in 0..59)) {
+                        minuteText = digits
+                        if (parsed != null) state.minute = parsed
+                    }
+                },
+                placeholder = "00",
+                contentDescription = "MM",
+                textColor = Glass.Ink,
+                placeholderColor = Glass.InkSoft.copy(alpha = 0.45f),
+                cursorColor = Glass.Accent,
+                fontSize = 32.sp,
+                inputType = InputType.TYPE_CLASS_NUMBER,
+                maxLength = 2,
+                centerText = true,
+            )
+        }
+    }
 }
 
 private fun probeForPreview(alarm: Alarm, appZone: ZoneId, now: Instant): Alarm =

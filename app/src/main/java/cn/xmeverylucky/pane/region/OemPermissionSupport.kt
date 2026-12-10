@@ -13,6 +13,7 @@ data class BrandGuide(
 interface OemPermissionSupport {
     fun brandGuide(context: Context): BrandGuide
     fun openBackgroundRun(context: Context, batteryIgnoring: Boolean)
+    fun openAntiFreeze(context: Context)
     fun openAutostart(context: Context)
     fun openLockScreenNotification(context: Context)
     fun openBackgroundPopup(context: Context)

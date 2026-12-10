@@ -66,6 +66,7 @@ data class ReliabilityPermissionState(
     val batteryIgnoring: Boolean,
     val ringChannelHigh: Boolean,
     val lockScreenPopupFailed: Boolean = false,
+    val unusedAppRestrictionsEnabled: Boolean = false,
 )
 
 @Composable
@@ -75,6 +76,7 @@ fun ReliabilityGuideCards(
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
+    onOpenAntiFreeze: () -> Unit = {},
     onOpenAutostart: () -> Unit,
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
@@ -148,6 +150,18 @@ fun ReliabilityGuideCards(
                 },
             ),
             onAction = onOpenBackgroundRun,
+        )
+        GlassDivider()
+        OemGuideRow(
+            title = stringResource(R.string.reliability_antifreeze_title),
+            desc = stringResource(R.string.reliability_antifreeze_desc),
+            statusBadge = if (permissions.unusedAppRestrictionsEnabled) {
+                stringResource(R.string.reliability_antifreeze_warning) to true
+            } else {
+                null
+            },
+            actionLabel = stringResource(R.string.reliability_action_setup),
+            onAction = onOpenAntiFreeze,
         )
         GlassDivider()
         OemGuideRow(
@@ -238,6 +252,7 @@ fun ReliabilityGuideScreen(
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
+    onOpenAntiFreeze: () -> Unit = {},
     onOpenAutostart: () -> Unit,
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
@@ -288,6 +303,7 @@ fun ReliabilityGuideScreen(
                         onRequestExactAlarm = onRequestExactAlarm,
                         onRequestFullScreen = onRequestFullScreen,
                         onOpenBackgroundRun = onOpenBackgroundRun,
+                        onOpenAntiFreeze = onOpenAntiFreeze,
                         onOpenAutostart = onOpenAutostart,
                         onOpenLockScreenNotification = onOpenLockScreenNotification,
                         onOpenBackgroundPopup = onOpenBackgroundPopup,

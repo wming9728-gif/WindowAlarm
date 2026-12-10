@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -70,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -98,6 +97,11 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
+private enum class OnboardingTimeTarget {
+    START,
+    END,
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
@@ -111,9 +115,8 @@ fun OnboardingScreen(
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
-    onOpenAutostart: () -> Unit,
-    onOpenLockScreenNotification: () -> Unit,
-    onOpenBackgroundPopup: () -> Unit,
+    onOpenBackgroundPopup: () -> Unit = {},
+    onOpenAdvancedReliability: () -> Unit = {},
     onFinish: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -124,7 +127,7 @@ fun OnboardingScreen(
     var savedAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var wakeUpDraft by remember { mutableStateOf(createWakeUpTemplate()) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    var editingTimeTarget by remember { mutableStateOf<OnboardingTimeTarget?>(null) }
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var savingInFlight by remember { mutableStateOf(false) }
 
@@ -175,7 +178,8 @@ fun OnboardingScreen(
                             saveFeedback = saveFeedback,
                             savingInFlight = savingInFlight,
                             onUpdateWakeUp = { wakeUpDraft = it },
-                            onOpenTimePicker = { showTimePicker = true },
+                            onOpenStartTimePicker = { editingTimeTarget = OnboardingTimeTarget.START },
+                            onOpenEndTimePicker = { editingTimeTarget = OnboardingTimeTarget.END },
                             onPrimaryAction = {
                                 if (savingInFlight) return@OnboardingStep1CreateAlarm
                                 if (previewOnlyReplay) {
@@ -189,10 +193,15 @@ fun OnboardingScreen(
                                 val now = Instant.now()
                                 val next = NextTriggerCalculator.nextIncludingSnooze(saved, now, alarmZone)
                                 saveFeedback = if (next != null) {
-                                    context.getString(
-                                        R.string.onboarding_step1_saved_format,
-                                        formatRemaining(now, next),
-                                    )
+                                    val remaining = formatRemaining(now, next)
+                                    if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
+                                        context.getString(R.string.onboarding_step1_saved_fallback)
+                                    } else {
+                                        context.getString(
+                                            R.string.onboarding_step1_saved_format,
+                                            remaining,
+                                        )
+                                    }
                                 } else {
                                     context.getString(R.string.onboarding_step1_saved_fallback)
                                 }
@@ -212,9 +221,8 @@ fun OnboardingScreen(
                             onRequestExactAlarm = onRequestExactAlarm,
                             onRequestFullScreen = onRequestFullScreen,
                             onOpenBackgroundRun = onOpenBackgroundRun,
-                            onOpenAutostart = onOpenAutostart,
-                            onOpenLockScreenNotification = onOpenLockScreenNotification,
                             onOpenBackgroundPopup = onOpenBackgroundPopup,
+                            onOpenAdvancedReliability = onOpenAdvancedReliability,
                             onFinish = onFinish,
                         )
                     }
@@ -223,23 +231,44 @@ fun OnboardingScreen(
         }
     }
 
-    if (showTimePicker) {
+    editingTimeTarget?.let { target ->
+        val initialTime = when (target) {
+            OnboardingTimeTarget.START -> wakeUpDraft.windowStart
+            OnboardingTimeTarget.END -> wakeUpDraft.windowEnd ?: wakeUpDraft.windowStart.plusMinutes(30)
+        }
+        val dialogTitle = when (target) {
+            OnboardingTimeTarget.START -> stringResource(R.string.edit_time_start)
+            OnboardingTimeTarget.END -> stringResource(R.string.edit_time_end)
+        }
         QuickTimePickerDialog(
-            initial = wakeUpDraft.windowStart,
-            onDismiss = { showTimePicker = false },
+            title = dialogTitle,
+            initial = initialTime,
+            onDismiss = { editingTimeTarget = null },
             onConfirm = { picked ->
-                val oldEnd = wakeUpDraft.windowEnd
-                val span = if (oldEnd != null) {
-                    val raw = Duration.between(wakeUpDraft.windowStart, oldEnd).toMinutes()
-                    (if (raw <= 0L) raw + 24 * 60 else raw).coerceIn(10L, 180L)
-                } else {
-                    30L
+                wakeUpDraft = when (target) {
+                    OnboardingTimeTarget.START -> {
+                        val oldEnd = wakeUpDraft.windowEnd
+                        val span = if (oldEnd != null) {
+                            val raw = Duration.between(wakeUpDraft.windowStart, oldEnd).toMinutes()
+                            (if (raw <= 0L) raw + 24 * 60 else raw).coerceIn(10L, 180L)
+                        } else {
+                            30L
+                        }
+                        wakeUpDraft.copy(
+                            windowStart = picked,
+                            windowEnd = if (wakeUpDraft.mode == AlarmMode.FIXED) null else picked.plusMinutes(span),
+                        )
+                    }
+                    OnboardingTimeTarget.END -> {
+                        val safeEnd = if (picked == wakeUpDraft.windowStart) {
+                            picked.plusMinutes(wakeUpDraft.intervalMinutes.coerceAtLeast(5).toLong())
+                        } else {
+                            picked
+                        }
+                        wakeUpDraft.copy(windowEnd = safeEnd)
+                    }
                 }
-                wakeUpDraft = wakeUpDraft.copy(
-                    windowStart = picked,
-                    windowEnd = if (wakeUpDraft.mode == AlarmMode.FIXED) null else picked.plusMinutes(span),
-                )
-                showTimePicker = false
+                editingTimeTarget = null
             },
         )
     }
@@ -322,7 +351,8 @@ private fun OnboardingStep1CreateAlarm(
     saveFeedback: String?,
     savingInFlight: Boolean,
     onUpdateWakeUp: (Alarm) -> Unit,
-    onOpenTimePicker: () -> Unit,
+    onOpenStartTimePicker: () -> Unit,
+    onOpenEndTimePicker: () -> Unit,
     onPrimaryAction: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -365,7 +395,8 @@ private fun OnboardingStep1CreateAlarm(
             WakeUpQuickConfigCard(
                 draft = wakeUpDraft,
                 onChange = onUpdateWakeUp,
-                onPickStart = onOpenTimePicker,
+                onPickStart = onOpenStartTimePicker,
+                onPickEnd = onOpenEndTimePicker,
             )
         }
 
@@ -430,6 +461,7 @@ private fun WakeUpQuickConfigCard(
     draft: Alarm,
     onChange: (Alarm) -> Unit,
     onPickStart: () -> Unit,
+    onPickEnd: () -> Unit,
 ) {
     val quickTimes = remember {
         listOf(
@@ -449,35 +481,48 @@ private fun WakeUpQuickConfigCard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 时间行：大号时间点击微调 + 快捷时间胶囊
+        // 时间行：开始与结束时间均可分别点击微调 + 快捷时间胶囊
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                modifier = Modifier
-                    .clip(RoundedRectangle(12.dp))
-                    .clickable(role = Role.Button, onClick = onPickStart)
-                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                modifier = Modifier.padding(vertical = 2.dp),
             ) {
                 Text(
                     text = stringResource(R.string.onboarding_step1_time_label),
                     fontSize = 11.5.sp,
                     color = Glass.InkSoft,
+                    modifier = Modifier.padding(start = 4.dp),
                 )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = draft.windowStart.hm(),
                         style = clockStyle(34.sp, FontWeight.Light),
                         color = Glass.Ink,
+                        modifier = Modifier
+                            .clip(RoundedRectangle(10.dp))
+                            .clickable(role = Role.Button, onClick = onPickStart)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
                     )
                     if (draft.mode != AlarmMode.FIXED) {
                         Text(
-                            text = " – ${endTime.hm()}",
+                            text = "–",
                             style = clockStyle(18.sp, FontWeight.Light),
                             color = Glass.InkSoft,
-                            modifier = Modifier.padding(bottom = 4.dp),
+                            modifier = Modifier.padding(bottom = 5.dp, start = 1.dp, end = 1.dp),
+                        )
+                        Text(
+                            text = endTime.hm(),
+                            style = clockStyle(18.sp, FontWeight.Medium),
+                            color = Glass.InkSoft,
+                            modifier = Modifier
+                                .padding(bottom = 2.dp)
+                                .clip(RoundedRectangle(8.dp))
+                                .background(Glass.Chip)
+                                .clickable(role = Role.Button, onClick = onPickEnd)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -490,10 +535,14 @@ private fun WakeUpQuickConfigCard(
                         label = t.hm(),
                         selected = selected,
                         onClick = {
+                            val span = draft.windowEnd?.let { oldEnd ->
+                                val raw = Duration.between(draft.windowStart, oldEnd).toMinutes()
+                                (if (raw <= 0L) raw + 24 * 60 else raw).coerceIn(10L, 180L)
+                            } ?: 30L
                             onChange(
                                 draft.copy(
                                     windowStart = t,
-                                    windowEnd = if (draft.mode == AlarmMode.FIXED) null else t.plusMinutes(30),
+                                    windowEnd = if (draft.mode == AlarmMode.FIXED) null else t.plusMinutes(span),
                                 ),
                             )
                         },
@@ -638,6 +687,7 @@ private fun QuickChoiceChip(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickTimePickerDialog(
+    title: String = stringResource(R.string.edit_time_dialog_title),
     initial: LocalTime,
     onDismiss: () -> Unit,
     onConfirm: (LocalTime) -> Unit,
@@ -651,7 +701,7 @@ private fun QuickTimePickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                stringResource(R.string.edit_time_dialog_title),
+                title,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -671,7 +721,7 @@ private fun QuickTimePickerDialog(
 }
 
 // =================================================================================================
-// Step 2 · 3 张横向滑动权限卡片（带微动画示意）
+// Step 2 · 单页极简权限清单（优先应用内直接授权，0 翻页，减少跳转）
 // =================================================================================================
 
 @Composable
@@ -682,152 +732,180 @@ private fun OnboardingStep2Permissions(
     onRequestExactAlarm: () -> Unit,
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
-    onOpenAutostart: () -> Unit,
-    onOpenLockScreenNotification: () -> Unit,
-    onOpenBackgroundPopup: () -> Unit,
+    onOpenBackgroundPopup: () -> Unit = {},
+    onOpenAdvancedReliability: () -> Unit = {},
     onFinish: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val brandGuide = remember(context) { RegionConfig.oemSupport.brandGuide(context) }
+    val showBatteryItem = RegionConfig.showBatteryOptimizationGuide
+    val showExactItem = !permissions.exactAlarmGranted
+    val showFullScreenItem = Build.VERSION.SDK_INT >= 34 && !permissions.fullScreenGranted
+    var bgPopupVisited by rememberSaveable { mutableStateOf(false) }
 
-    val card0Done = permissions.notificationGranted && permissions.ringChannelHigh
-    val needsFullScreen = Build.VERSION.SDK_INT >= 34
-    val card1Done = permissions.exactAlarmGranted &&
-        (!needsFullScreen || permissions.fullScreenGranted) &&
-        !permissions.lockScreenPopupFailed
-    val card2Done = RegionConfig.showBatteryOptimizationGuide && permissions.batteryIgnoring
-    // 国产 ROM 需用户手动确认「锁屏通知」和「后台弹出界面」，记录点击状态避免未看清就自动翻走
-    var lockNotifChecked by rememberSaveable { mutableStateOf(!RegionConfig.showBatteryOptimizationGuide) }
-    var bgPopupChecked by rememberSaveable { mutableStateOf(!RegionConfig.showBatteryOptimizationGuide) }
-
-    val card0Ready = card0Done && lockNotifChecked
-    val card1Ready = card1Done && bgPopupChecked
-
-    val initialPage = remember {
-        when {
-            !card0Ready -> 0
-            !card1Ready -> 1
-            else -> 2
-        }
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 3 })
-
-    // 监听权限状态从 false -> true，延迟 400ms 自动平滑翻到下一张未完成卡片
-    var prevCard0 by remember { mutableStateOf(card0Ready) }
-    var prevCard1 by remember { mutableStateOf(card1Ready) }
-
-    LaunchedEffect(card0Ready) {
-        if (!prevCard0 && card0Ready && pagerState.currentPage == 0) {
-            delay(400)
-            val nextTarget = if (!card1Ready) 1 else 2
-            pagerState.animateScrollToPage(nextTarget)
-        }
-        prevCard0 = card0Ready
-    }
-    LaunchedEffect(card1Ready) {
-        if (!prevCard1 && card1Ready && pagerState.currentPage == 1) {
-            delay(400)
-            pagerState.animateScrollToPage(2)
-        }
-        prevCard1 = card1Ready
-    }
+    val allCoreReady = permissions.notificationGranted &&
+        (!showBatteryItem || (permissions.batteryIgnoring && bgPopupVisited)) &&
+        !showExactItem &&
+        !showFullScreenItem
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(R.string.onboarding_step2_title),
-                fontSize = 24.sp,
-                lineHeight = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = Glass.Ink,
-            )
-            Text(
-                text = stringResource(R.string.onboarding_step2_subtitle),
-                fontSize = 13.5.sp,
-                lineHeight = 20.sp,
-                color = Glass.InkSoft,
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        HorizontalPager(
-            state = pagerState,
-            pageSpacing = 12.dp,
-            contentPadding = PaddingValues(horizontal = 2.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) { page ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                when (page) {
-                    0 -> PermissionCardNotification(
-                        granted = permissions.notificationGranted,
-                        ringChannelHigh = permissions.ringChannelHigh,
-                        lockNotifChecked = lockNotifChecked,
-                        onRequest = onRequestNotification,
-                        onOpenLockScreenNotification = {
-                            lockNotifChecked = true
-                            onOpenLockScreenNotification()
-                        },
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.onboarding_step2_title),
+                        fontSize = 24.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Glass.Ink,
+                        modifier = Modifier.weight(1f),
                     )
-                    1 -> PermissionCardExactAndLock(
-                        exactGranted = permissions.exactAlarmGranted,
-                        fullScreenGranted = permissions.fullScreenGranted,
-                        needsFullScreen = needsFullScreen,
-                        popupFailed = permissions.lockScreenPopupFailed,
-                        bgPopupChecked = bgPopupChecked,
-                        allReady = card1Ready,
-                        onRequestExact = onRequestExactAlarm,
-                        onRequestFullScreen = onRequestFullScreen,
-                        onOpenBackgroundPopup = {
-                            bgPopupChecked = true
+                    if (allCoreReady) {
+                        Row(
+                            modifier = Modifier
+                                .clip(PillShape)
+                                .background(Glass.SuccessFill)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                GlassIcons.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = Glass.SuccessInk,
+                            )
+                            Text(
+                                stringResource(R.string.onboarding_perm_ready),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Glass.SuccessInk,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.onboarding_step2_subtitle),
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    color = Glass.InkSoft,
+                )
+            }
+
+            // 核心权限单页清单：通知 + 允许后台运行均可应用内直弹，0 跳转
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = cardShape(26.dp),
+                fill = Glass.Fill,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                OnboardingPermissionRow(
+                    icon = GlassIcons.Bell,
+                    title = stringResource(R.string.onboarding_perm_notif_title),
+                    desc = stringResource(R.string.onboarding_perm_simple_notif_desc),
+                    granted = permissions.notificationGranted,
+                    onRequest = onRequestNotification,
+                )
+
+                if (showBatteryItem) {
+                    GlassDivider()
+                    OnboardingPermissionRow(
+                        icon = GlassIcons.Shield,
+                        title = stringResource(R.string.reliability_bg_title),
+                        desc = stringResource(R.string.onboarding_perm_simple_bg_desc),
+                        granted = permissions.batteryIgnoring,
+                        onRequest = onOpenBackgroundRun,
+                    )
+                    GlassDivider()
+                    OnboardingPermissionRow(
+                        icon = GlassIcons.BellCheck,
+                        title = stringResource(R.string.lock_test_oem_popup_title),
+                        desc = stringResource(R.string.onboarding_perm_simple_popup_desc),
+                        granted = bgPopupVisited && !permissions.lockScreenPopupFailed,
+                        grantedLabel = stringResource(R.string.onboarding_perm_visited),
+                        allowClickWhenGranted = true,
+                        onRequest = {
+                            bgPopupVisited = true
                             onOpenBackgroundPopup()
                         },
                     )
-                    else -> PermissionCardBackground(
-                        brandLabel = brandGuide.brandLabel,
-                        batteryIgnoring = permissions.batteryIgnoring,
-                        showBatteryBadge = RegionConfig.showBatteryOptimizationGuide && permissions.batteryIgnoring,
-                        onOpenBackgroundRun = onOpenBackgroundRun,
-                        onOpenAutostart = onOpenAutostart,
+                }
+
+                if (showExactItem) {
+                    GlassDivider()
+                    OnboardingPermissionRow(
+                        icon = GlassIcons.Clock,
+                        title = stringResource(R.string.onboarding_perm_exact_title),
+                        desc = stringResource(R.string.onboarding_perm_exact_desc),
+                        granted = false,
+                        onRequest = onRequestExactAlarm,
                     )
+                }
+
+                if (showFullScreenItem) {
+                    GlassDivider()
+                    OnboardingPermissionRow(
+                        icon = GlassIcons.BellCheck,
+                        title = stringResource(R.string.onboarding_perm_fullscreen_title),
+                        desc = stringResource(R.string.onboarding_perm_fullscreen_desc),
+                        granted = false,
+                        onRequest = onRequestFullScreen,
+                    )
+                }
+            }
+
+            // 进阶厂商设置（锁屏显示 / 自启动）降级为可选入口，不强迫新手现在跳系统页
+            if (showBatteryItem) {
+                GlassLightCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = cardShape(20.dp),
+                    fill = Glass.FillSubtle,
+                    onClick = onOpenAdvancedReliability,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.onboarding_perm_advanced_title),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Glass.Ink,
+                            )
+                            Text(
+                                text = stringResource(R.string.onboarding_perm_advanced_desc),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = Glass.InkSoft,
+                            )
+                        }
+                        Icon(
+                            imageVector = GlassIcons.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = Glass.InkSoft,
+                        )
+                    }
                 }
             }
         }
 
-        // 卡片圆点指示器
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val doneFlags = listOf(card0Ready, card1Ready, card2Done)
-            repeat(3) { idx ->
-                val active = pagerState.currentPage == idx
-                val dotW by animateDpAsState(if (active) 22.dp else 8.dp, label = "permDotW$idx")
-                val dotColor by animateColorAsState(
-                    when {
-                        active -> Glass.Accent
-                        doneFlags[idx] -> Glass.SwitchOn.copy(alpha = 0.72f)
-                        else -> Glass.Ink.copy(alpha = 0.20f)
-                    },
-                    label = "permDotC$idx",
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(width = dotW, height = 8.dp)
-                        .clip(PillShape)
-                        .background(dotColor)
-                        .clickable { scope.launch { pagerState.animateScrollToPage(idx) } },
-                )
-            }
-        }
+        Spacer(Modifier.height(12.dp))
 
         LiquidButton(
             onClick = onFinish,
@@ -841,7 +919,7 @@ private fun OnboardingStep2Permissions(
             )
         }
 
-        if (!isReplay) {
+        if (!isReplay && !allCoreReady) {
             TextButton(
                 onClick = onFinish,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
@@ -857,326 +935,85 @@ private fun OnboardingStep2Permissions(
 }
 
 @Composable
-private fun PermissionCardNotification(
-    granted: Boolean,
-    ringChannelHigh: Boolean,
-    lockNotifChecked: Boolean,
-    onRequest: () -> Unit,
-    onOpenLockScreenNotification: () -> Unit,
-) {
-    val allReady = granted && ringChannelHigh && lockNotifChecked
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PermissionCardHeader(
-            title = stringResource(R.string.onboarding_perm_card1_title),
-            granted = allReady,
-        )
-        NotificationPermissionAnimation(granted = allReady)
-        Text(
-            text = stringResource(R.string.onboarding_perm_card1_desc),
-            fontSize = 13.5.sp,
-            lineHeight = 20.sp,
-            color = Glass.InkSoft,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!granted) {
-                LiquidButton(
-                    onClick = onRequest,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    tint = Glass.Accent,
-                ) {
-                    Text(
-                        stringResource(R.string.onboarding_perm_card1_btn),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            // 始终允许一键直达「闹钟响铃」锁屏通知与横幅设置（国产 ROM 无法通过 API 检测锁屏显示开关）
-            LiquidButton(
-                onClick = onOpenLockScreenNotification,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                tint = if (granted && (!ringChannelHigh || !lockNotifChecked)) Glass.Accent else null,
-            ) {
-                if (allReady) {
-                    Icon(GlassIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.SuccessInk)
-                }
-                Text(
-                    stringResource(R.string.onboarding_perm_card1_btn_lock_notif),
-                    fontSize = 14.sp,
-                    fontWeight = if (granted && !allReady) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionCardExactAndLock(
-    exactGranted: Boolean,
-    fullScreenGranted: Boolean,
-    needsFullScreen: Boolean,
-    popupFailed: Boolean,
-    bgPopupChecked: Boolean,
-    allReady: Boolean,
-    onRequestExact: () -> Unit,
-    onRequestFullScreen: () -> Unit,
-    onOpenBackgroundPopup: () -> Unit,
-) {
-    val systemGranted = exactGranted && (!needsFullScreen || fullScreenGranted)
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PermissionCardHeader(
-            title = stringResource(R.string.onboarding_perm_card2_title),
-            granted = allReady,
-        )
-        ExactLockScreenAnimation(granted = allReady)
-        Text(
-            text = stringResource(R.string.onboarding_perm_card2_desc),
-            fontSize = 13.5.sp,
-            lineHeight = 20.sp,
-            color = Glass.InkSoft,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MiniPermPill(
-                label = stringResource(R.string.onboarding_perm_card2_exact_chip),
-                granted = exactGranted,
-                modifier = Modifier.weight(1f),
-            )
-            if (needsFullScreen) {
-                MiniPermPill(
-                    label = stringResource(R.string.onboarding_perm_card2_fullscreen_chip),
-                    granted = fullScreenGranted,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!exactGranted) {
-                LiquidButton(
-                    onClick = onRequestExact,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    tint = Glass.Accent,
-                ) {
-                    Text(
-                        stringResource(R.string.onboarding_perm_card2_btn_exact),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            } else if (needsFullScreen && !fullScreenGranted) {
-                LiquidButton(
-                    onClick = onRequestFullScreen,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    tint = Glass.Accent,
-                ) {
-                    Text(
-                        stringResource(R.string.onboarding_perm_card2_btn_fullscreen),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            // 直达厂商「锁屏显示 & 后台弹出界面」设置，避免只响铃不弹关闭页
-            LiquidButton(
-                onClick = onOpenBackgroundPopup,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                tint = if (systemGranted && (popupFailed || !bgPopupChecked)) Glass.Accent else null,
-            ) {
-                if (allReady) {
-                    Icon(GlassIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.SuccessInk)
-                }
-                Text(
-                    stringResource(R.string.onboarding_perm_card2_btn_bg_popup),
-                    fontSize = 14.sp,
-                    fontWeight = if (systemGranted && !allReady) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionCardBackground(
-    brandLabel: String,
-    batteryIgnoring: Boolean,
-    showBatteryBadge: Boolean,
-    onOpenBackgroundRun: () -> Unit,
-    onOpenAutostart: () -> Unit,
-) {
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(26.dp),
-        fill = Glass.Fill,
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PermissionCardHeader(
-            title = stringResource(R.string.onboarding_perm_card3_title),
-            granted = showBatteryBadge,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_perm_card3_brand_format, brandLabel),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = Glass.Ink,
-            modifier = Modifier
-                .clip(PillShape)
-                .background(Glass.Chip)
-                .border(0.6.dp, Glass.Rim, PillShape)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-        BackgroundShieldAnimation(active = showBatteryBadge)
-        Text(
-            text = stringResource(R.string.onboarding_perm_card3_desc),
-            fontSize = 13.5.sp,
-            lineHeight = 20.sp,
-            color = Glass.InkSoft,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LiquidButton(
-                onClick = onOpenBackgroundRun,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                tint = if (showBatteryBadge) null else Glass.Accent,
-            ) {
-                if (showBatteryBadge) {
-                    Icon(GlassIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.SuccessInk)
-                }
-                Text(
-                    stringResource(R.string.onboarding_perm_card3_btn_bg),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            LiquidButton(
-                onClick = onOpenAutostart,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-            ) {
-                Text(
-                    stringResource(R.string.onboarding_perm_card3_btn_autostart),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionCardHeader(
+private fun OnboardingPermissionRow(
+    icon: ImageVector,
     title: String,
+    desc: String,
     granted: Boolean,
+    grantedLabel: String = stringResource(R.string.onboarding_perm_granted),
+    allowClickWhenGranted: Boolean = false,
+    onRequest: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Glass.Ink,
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(if (granted) Glass.SuccessFill else Glass.Accent.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (granted) GlassIcons.CheckCircle else icon,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = if (granted) Glass.SuccessInk else Glass.Accent,
+            )
+        }
+        Column(
             modifier = Modifier.weight(1f),
-        )
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.Ink,
+            )
+            Text(
+                text = desc,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                color = Glass.InkSoft,
+            )
+        }
         if (granted) {
-            Row(
+            Text(
+                text = grantedLabel,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.SuccessInk,
                 modifier = Modifier
                     .clip(PillShape)
                     .background(Glass.SuccessFill)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .then(
+                        if (allowClickWhenGranted) {
+                            Modifier.clickable(role = Role.Button, onClick = onRequest)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        } else {
+            LiquidButton(
+                onClick = onRequest,
+                modifier = Modifier.height(36.dp),
+                tint = Glass.Accent,
+                contentPadding = PaddingValues(horizontal = 14.dp),
             ) {
-                Icon(
-                    GlassIcons.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Glass.SuccessInk,
-                )
                 Text(
-                    stringResource(R.string.onboarding_perm_ready),
-                    fontSize = 11.5.sp,
+                    text = stringResource(R.string.onboarding_perm_action),
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.SuccessInk,
                 )
             }
         }
     }
 }
-
-@Composable
-private fun MiniPermPill(
-    label: String,
-    granted: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .clip(PillShape)
-            .background(if (granted) Glass.SuccessFill else Glass.FillSubtle)
-            .border(0.6.dp, if (granted) Glass.SuccessInk.copy(alpha = 0.25f) else Glass.Rim, PillShape)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-    ) {
-        Icon(
-            imageVector = if (granted) GlassIcons.CheckCircle else GlassIcons.Info,
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
-            tint = if (granted) Glass.SuccessInk else Glass.InkSoft,
-        )
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (granted) Glass.SuccessInk else Glass.InkSoft,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun GrantedStateBar() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(PillShape)
-            .background(Glass.SuccessFill)
-            .padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            GlassIcons.CheckCircle,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = Glass.SuccessInk,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_perm_granted),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Glass.SuccessInk,
-        )
-    }
-}
-
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
@@ -1186,7 +1023,7 @@ fun OnboardingScreenPreview() {
             permissions = ReliabilityPermissionState(
                 notificationGranted = false,
                 exactAlarmGranted = true,
-                fullScreenGranted = false,
+                fullScreenGranted = true,
                 batteryIgnoring = false,
                 ringChannelHigh = true,
             ),
@@ -1207,9 +1044,7 @@ fun OnboardingScreenPreview() {
             onRequestExactAlarm = {},
             onRequestFullScreen = {},
             onOpenBackgroundRun = {},
-            onOpenAutostart = {},
-            onOpenLockScreenNotification = {},
-            onOpenBackgroundPopup = {},
+            onOpenAdvancedReliability = {},
             onFinish = {},
         )
     }

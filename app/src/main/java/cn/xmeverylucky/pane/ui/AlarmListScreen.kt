@@ -59,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -170,6 +169,8 @@ fun AlarmListScreen(
     onSwitchBackHome: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenWorldClock: () -> Unit,
+    showLockScreenTestBanner: Boolean = false,
+    onDismissLockScreenTestBanner: () -> Unit = {},
     onOpenLockScreenTest: () -> Unit,
     onAdd: () -> Unit,
     onOpenHabits: () -> Unit,
@@ -297,6 +298,15 @@ fun AlarmListScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
+                        if (showLockScreenTestBanner) {
+                            item(key = "lock-test-tip-banner") {
+                                HomeLockScreenTestBanner(
+                                    horizontalPadding = cardInnerPadding,
+                                    onStartTest = onOpenLockScreenTest,
+                                    onDismiss = onDismissLockScreenTestBanner,
+                                )
+                            }
+                        }
                         layoutConfig.visibleContentWidgets().forEach { widget ->
                             when (widget) {
                                 HomeContentWidget.RELIABILITY -> {
@@ -937,6 +947,94 @@ private fun HomeLiquidGlassNavBar(
                     )
                     .border(0.75.dp, dropletHighlightBorder, PillShape),
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeLockScreenTestBanner(
+    horizontalPadding: Dp,
+    onStartTest: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GlassLightCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        shape = cardShape(20.dp),
+        fill = Glass.LayoutRowFill,
+        onClick = onStartTest,
+        contentPadding = PaddingValues(start = horizontalPadding, top = 11.dp, end = 10.dp, bottom = 11.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Glass.Accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = GlassIcons.BellCheck,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Glass.Accent,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.list_lock_test_banner_title),
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Glass.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.list_lock_test_banner_desc),
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = Glass.InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = stringResource(R.string.list_lock_test_banner_action),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.Accent,
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(Glass.Accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.list_reliability_dismiss_a11y),
+                        onClick = onDismiss,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = GlassIcons.Close,
+                    contentDescription = stringResource(R.string.list_reliability_dismiss_a11y),
+                    modifier = Modifier.size(16.dp),
+                    tint = Glass.InkSoft,
+                )
+            }
         }
     }
 }
@@ -1688,7 +1786,7 @@ private fun QuickTimeEditDialog(
                     )
                 }
                 if (useKeyboardInput) {
-                    TimeInput(pickerState)
+                    NoClipboardTimeInput(pickerState)
                 } else {
                     TimePicker(pickerState)
                 }
