@@ -31,29 +31,55 @@ class AlarmCoordinator(
     private val settings: AppSettings,
     private val scheduler: AlarmScheduler,
     private val storeUpdateManager: StoreUpdateManager,
+    private val isAlarmRinging: (Long) -> Boolean = RingService::isActiveFor,
+    private val stopAlarmRinging: (Long) -> Unit = { RingService.stopIfRinging(appContext, it) },
+    private val onCancelTimerForPrivacyRevoke: () -> Unit = {},
 ) {
 
     fun saveAlarm(draft: Alarm): Alarm {
+        val wasRinging = draft.id > 0L && isAlarmRinging(draft.id)
         val saved = store.upsert(prepareForSave(draft))
-        scheduler.sync(saved)
-        if (!saved.enabled) {
-            RingService.stopIfRinging(appContext, saved.id)
+        if (wasRinging || !saved.enabled) {
+            stopAlarmRinging(saved.id)
         }
+        scheduler.sync(saved)
         pruneUnusedRingtones()
         return saved
     }
 
     fun toggleAlarm(alarm: Alarm, enabled: Boolean): Alarm {
-        if (!enabled) {
-            RingService.stopIfRinging(appContext, alarm.id)
+        return when (resolveToggleDecision(alarm, requestedEnabled = enabled, isActivelyRinging = isAlarmRinging(alarm.id))) {
+            ToggleDecision.STOP_AND_DELETE -> {
+                stopAlarmRinging(alarm.id)
+                scheduler.cancel(alarm.id)
+                store.delete(alarm.id)
+                alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null)
+            }
+            ToggleDecision.STOP_AND_DISABLE -> {
+                stopAlarmRinging(alarm.id)
+                val saved = store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                scheduler.sync(saved)
+                saved
+            }
+            ToggleDecision.STOP_AND_ENABLE -> {
+                stopAlarmRinging(alarm.id)
+                val saved = store.upsert(prepareForSave(alarm.copy(enabled = true)))
+                scheduler.sync(saved)
+                saved
+            }
+            ToggleDecision.NORMAL_TOGGLE -> {
+                if (!enabled) {
+                    stopAlarmRinging(alarm.id)
+                }
+                val saved = store.upsert(prepareForSave(alarm.copy(enabled = enabled)))
+                scheduler.sync(saved)
+                saved
+            }
         }
-        val saved = store.upsert(prepareForSave(alarm.copy(enabled = enabled)))
-        scheduler.sync(saved)
-        return saved
     }
 
     fun deleteAlarm(alarm: Alarm, pruneImmediately: Boolean = false) {
-        RingService.stopIfRinging(appContext, alarm.id)
+        stopAlarmRinging(alarm.id)
         scheduler.cancel(alarm.id)
         store.delete(alarm.id)
         if (pruneImmediately) {
@@ -122,7 +148,7 @@ class AlarmCoordinator(
         store.alarms.value
             .filter { it.autoDeleteAfterDismiss }
             .forEach { existing ->
-                RingService.stopIfRinging(appContext, existing.id)
+                stopAlarmRinging(existing.id)
                 scheduler.cancel(existing.id)
                 store.delete(existing.id)
             }
@@ -248,6 +274,7 @@ class AlarmCoordinator(
 
     fun revokePrivacy() {
         RingService.stopActiveRinging(appContext)
+        onCancelTimerForPrivacyRevoke()
         scheduler.cancelLockScreenTest()
         RingService.clearTestRingResult()
         storeUpdateManager.onPrivacyRevoked()
@@ -258,4 +285,33 @@ class AlarmCoordinator(
 
     private fun prepareForSave(alarm: Alarm): Alarm =
         NextTriggerCalculator.resolveForSave(alarm, Instant.now(), settings.alarmZone())
+
+    internal enum class ToggleDecision {
+        /** 正在响铃且开启了关闭后自动删除（如快捷小睡）：立即停铃并移除闹钟。 */
+        STOP_AND_DELETE,
+        /** 正在响铃的闹钟需停铃并保持关闭（含单次闹钟异常处于 OFF 时点击开关的兜底停铃，避免误排次日）。 */
+        STOP_AND_DISABLE,
+        /** 正在响铃的重复闹钟被触发开启：先停掉当前铃声再同步下一次排程。 */
+        STOP_AND_ENABLE,
+        /** 未在响铃：按正常开关逻辑保存并同步排程。 */
+        NORMAL_TOGGLE,
+    }
+
+    companion object {
+        internal fun resolveToggleDecision(
+            alarm: Alarm,
+            requestedEnabled: Boolean,
+            isActivelyRinging: Boolean,
+        ): ToggleDecision {
+            if (!isActivelyRinging) return ToggleDecision.NORMAL_TOGGLE
+            if (!requestedEnabled || !alarm.isRepeating) {
+                return if (alarm.autoDeleteAfterDismiss) {
+                    ToggleDecision.STOP_AND_DELETE
+                } else {
+                    ToggleDecision.STOP_AND_DISABLE
+                }
+            }
+            return ToggleDecision.STOP_AND_ENABLE
+        }
+    }
 }

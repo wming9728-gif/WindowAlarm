@@ -152,7 +152,6 @@ class AppSettings(context: Context) {
         writeSeenFeatureGuides(current + guide)
     }
 
-    /** 重置所有按需功能引导，使其在下次进入或触发对应功能时再次出现。 */
     fun resetAllFeatureGuides() {
         prefs.edit()
             .putBoolean(KEY_FEATURE_GUIDES_MIGRATED, true)
@@ -245,7 +244,6 @@ class AppSettings(context: Context) {
         return committed
     }
 
-    /** 添加世界时钟城市（仅用于查看各地时间，不影响全局闹钟时区）。 */
     fun addWorldClockZone(zoneId: String) {
         if (parse(zoneId) == null) return
         val current = _worldClockZones.value

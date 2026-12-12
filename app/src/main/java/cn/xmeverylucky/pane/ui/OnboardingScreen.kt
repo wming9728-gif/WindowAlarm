@@ -147,7 +147,6 @@ fun OnboardingScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                // 顶部栏：返回 + 2 段式步骤进度条 + 跳过
                 OnboardingTopBar(
                     currentStep = currentStep,
                     isReplay = isReplay,
@@ -299,7 +298,6 @@ private fun OnboardingTopBar(
             }
         }
 
-        // 居中 2 段式步骤进度条
         Row(
             modifier = Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -339,10 +337,6 @@ private fun OnboardingTopBar(
         }
     }
 }
-
-// =================================================================================================
-// Step 1 · 建第一个时段起床闹钟
-// =================================================================================================
 
 @Composable
 private fun OnboardingStep1CreateAlarm(
@@ -402,7 +396,6 @@ private fun OnboardingStep1CreateAlarm(
 
         Spacer(Modifier.height(10.dp))
 
-        // 保存反馈或主按钮
         AnimatedContent(
             targetState = saveFeedback,
             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
@@ -553,7 +546,6 @@ private fun WakeUpQuickConfigCard(
 
         GlassDivider()
 
-        // 模式切换（同步联动微动画）
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.onboarding_step1_mode_label),
@@ -719,10 +711,6 @@ private fun QuickTimePickerDialog(
         },
     )
 }
-
-// =================================================================================================
-// Step 2 · 单页极简权限清单（优先应用内直接授权，0 翻页，减少跳转）
-// =================================================================================================
 
 @Composable
 private fun OnboardingStep2Permissions(

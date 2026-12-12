@@ -146,7 +146,6 @@ fun WorldClockScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets),
                 ) {
-                    // 顶栏：左上角大标题「世界时钟」 + 右上设置
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -180,7 +179,6 @@ fun WorldClockScreen(
                         }
                     }
 
-                    // 顶部本机实时大时钟 Hero 区
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

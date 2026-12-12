@@ -105,7 +105,6 @@ fun FeatureGuideSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // 顶部拖动条指示
                         Box(
                             modifier = Modifier
                                 .width(36.dp)

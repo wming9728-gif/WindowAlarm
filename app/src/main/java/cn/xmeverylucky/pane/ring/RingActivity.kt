@@ -1,11 +1,15 @@
 package cn.xmeverylucky.pane.ring
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Animatable
@@ -107,8 +111,10 @@ import kotlin.math.roundToInt
 
 class RingActivity : ComponentActivity() {
 
+    private val instanceToken: Long = tracker.nextToken()
     private var initialAlarmId by mutableLongStateOf(-1L)
     private var safeguardNudgeSeq by mutableIntStateOf(0)
+    private var isStarted = false
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase.withRegionLocale())
@@ -132,14 +138,37 @@ class RingActivity : ComponentActivity() {
         }
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
         initialAlarmId = id
-        DiagLog.log("Alarm#$id RingActivity displayed")
-        shown = true
-        RingService.onRingActivityShown(this, id)
         setContent {
             val themeMode by App.of(this).settings.themeMode.collectAsState()
             GlassTheme(themeMode) {
                 val ringing by RingService.ringing.collectAsState()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
+                BackHandler(enabled = true) {
+                    val currentRinging = ringing
+                    if (currentRinging == null) {
+                        finish()
+                        return@BackHandler
+                    }
+                    val currentId = currentRinging.alarmId
+                    val isTest = currentId == RingService.TEST_ALARM_ID
+                    val app = App.of(this@RingActivity)
+                    val alarm = if (isTest) null else app.store.get(currentId)
+                    val behavior = currentRinging.behavior
+                    val action = resolveBackAction(alarm, isTest, behavior)
+                    if (action != null) {
+                        DiagLog.log("Alarm#$currentId RingActivity back gesture -> $action")
+                        RingService.send(
+                            context = this@RingActivity,
+                            action = action,
+                            alarmId = currentId,
+                            forceStop = action == RingService.ACTION_DISMISS,
+                        )
+                        finish()
+                    } else {
+                        DiagLog.log("Alarm#$currentId RingActivity back gesture blocked by final window safeguard")
+                        safeguardNudgeSeq += 1
+                    }
+                }
                 RingScreen(
                     alarmId = ringing?.alarmId ?: initialAlarmId,
                     triggerDelayMs = ringing?.triggerDelayMs ?: 0L,
@@ -154,14 +183,43 @@ class RingActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        isStarted = true
+        val activeId = currentAlarmId()
+        tracker.onStart(instanceToken, activeId)
+        DiagLog.log("Alarm#$activeId RingActivity displayed")
+        if (activeId != -1L) {
+            RingService.onRingActivityShown(this, activeId)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
         if (id != -1L) {
             initialAlarmId = id
-            RingService.onRingActivityShown(this, id)
+            if (isStarted) {
+                tracker.onUpdateAlarm(instanceToken, id)
+                DiagLog.log("Alarm#$id RingActivity updated in foreground")
+                RingService.onRingActivityShown(this, id)
+            }
         }
+    }
+
+    override fun onStop() {
+        isStarted = false
+        val interactive = getSystemService(PowerManager::class.java).isInteractive
+        tracker.onStop(
+            token = instanceToken,
+            alarmId = currentAlarmId(),
+            isInteractive = interactive,
+            isChangingConfigurations = isChangingConfigurations,
+            isFinishing = isFinishing,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+        )
+        super.onStop()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -207,14 +265,55 @@ class RingActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) shown = false
+        isStarted = false
+        tracker.onDestroy(instanceToken)
         super.onDestroy()
     }
 
+    private fun currentAlarmId(): Long =
+        RingService.ringing.value?.alarmId ?: initialAlarmId
+
     companion object {
-        @Volatile
-        var shown = false
-            private set
+        private val tracker = RingActivityTracker()
+
+        fun launchIntent(context: Context, alarmId: Long): Intent =
+            Intent(context, RingActivity::class.java)
+                .putExtra(RingService.EXTRA_ALARM_ID, alarmId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+        internal fun isForegroundFor(alarmId: Long): Boolean =
+            tracker.isForegroundFor(alarmId)
+
+        internal fun consumeForegroundForScreenOff(alarmId: Long, nowElapsedMs: Long): Boolean =
+            tracker.consumeForegroundForScreenOff(alarmId, nowElapsedMs)
+
+        internal fun onScreenOn() {
+            tracker.onScreenOn()
+        }
+
+        internal fun clearPendingScreenOff() {
+            tracker.clearPendingScreenOff()
+        }
+
+        /**
+         * 统一返回键 / 侧滑手势路由：
+         * - 测试闹钟、习惯打卡闹钟、时段重复非末次、不可贪睡闹钟：直接停铃并关闭页面
+         * - 普通单次可贪睡闹钟：映射为贪睡并关闭页面，绝不允许界面消失而后台持续狂响
+         * - 时段闹钟末次兜底期：返回 null 拦截返回手势并晃动提示滑动关闭
+         */
+        internal fun resolveBackAction(
+            alarm: Alarm?,
+            isTest: Boolean,
+            behavior: RingBehavior,
+        ): String? = when {
+            isTest -> RingService.ACTION_DISMISS
+            alarm == null -> RingService.ACTION_DISMISS
+            behavior.isFinalWindowSafeguard -> null
+            alarm.habitType != HabitType.NONE -> RingService.ACTION_DISMISS
+            alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> RingService.ACTION_DISMISS
+            !behavior.canSnooze -> RingService.ACTION_DISMISS
+            else -> RingService.ACTION_SNOOZE
+        }
 
         /**
          * 统一实体按键（音量+ / 音量- / 亮屏电源键）路由：
@@ -232,6 +331,7 @@ class RingActivity : ComponentActivity() {
             behavior.isFinalWindowSafeguard -> null
             alarm.habitType != HabitType.NONE -> RingService.ACTION_DISMISS
             alarm.mode == AlarmMode.REPEAT_IN_WINDOW -> RingService.ACTION_DISMISS
+            !behavior.canSnooze -> RingService.ACTION_DISMISS
             else -> RingService.ACTION_SNOOZE
         }
 
@@ -326,10 +426,19 @@ private fun RingScreenContent(
 ) {
     val backgroundLayer = rememberLayerBackdrop()
     val bannerScale = remember { Animatable(1f) }
+    val bannerShakeDp = remember { Animatable(0f) }
     LaunchedEffect(safeguardNudgeSeq) {
         if (safeguardNudgeSeq > 0) {
-            bannerScale.animateTo(1.04f, tween(90))
-            bannerScale.animateTo(1f, tween(140))
+            launch {
+                bannerScale.animateTo(1.04f, tween(90))
+                bannerScale.animateTo(1f, tween(160))
+            }
+            bannerShakeDp.snapTo(0f)
+            bannerShakeDp.animateTo(-10f, tween(45))
+            bannerShakeDp.animateTo(10f, tween(55))
+            bannerShakeDp.animateTo(-6f, tween(50))
+            bannerShakeDp.animateTo(6f, tween(45))
+            bannerShakeDp.animateTo(0f, tween(45))
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -400,6 +509,7 @@ private fun RingScreenContent(
                             GlassCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .offset(x = bannerShakeDp.value.dp)
                                     .scale(bannerScale.value),
                                 shape = cardShape(20.dp),
                                 fill = Glass.WarningFill,

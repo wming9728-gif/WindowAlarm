@@ -7,9 +7,6 @@ data class BrandGuide(
     val steps: List<String>,
 )
 
-/**
- * 分地区厂商防拦截与权限设置跳转契约。
- */
 interface OemPermissionSupport {
     fun brandGuide(context: Context): BrandGuide
     fun openBackgroundRun(context: Context, batteryIgnoring: Boolean)

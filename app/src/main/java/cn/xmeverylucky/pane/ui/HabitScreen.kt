@@ -128,7 +128,6 @@ fun HabitScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets),
                 ) {
-                    // 一级 Tab 统一顶栏：左上大标题「习惯打卡」 + 右上设置
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

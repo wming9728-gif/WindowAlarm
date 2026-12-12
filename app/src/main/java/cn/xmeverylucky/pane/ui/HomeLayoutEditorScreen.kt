@@ -135,7 +135,6 @@ fun HomeLayoutEditorScreen(
                         .verticalScroll(scrollState)
                         .padding(start = 12.dp, top = 16.dp, end = 12.dp, bottom = 24.dp),
                 ) {
-                    // 1. 首页顶部
                     SectionHeading(stringResource(R.string.layout_editor_section_top))
                     Spacer(Modifier.height(8.dp))
                     if (draft.showNextAlarm) {
@@ -183,7 +182,6 @@ fun HomeLayoutEditorScreen(
 
                     Spacer(Modifier.height(20.dp))
 
-                    // 2. 首页内容
                     val visibleContent = draft.visibleContentWidgets()
                     SectionHeading(stringResource(R.string.layout_editor_section_content))
                     Spacer(Modifier.height(8.dp))
@@ -319,7 +317,6 @@ fun HomeLayoutEditorScreen(
 
                     Spacer(Modifier.height(20.dp))
 
-                    // 3. 组件库
                     SectionHeading(stringResource(R.string.layout_editor_section_library))
                     Spacer(Modifier.height(8.dp))
                     if (draft.isLibraryEmpty) {

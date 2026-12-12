@@ -24,6 +24,7 @@ class AlarmScheduler(
     private val store: AlarmStore,
     private val settings: AppSettings,
     private val prefs: SharedPreferences,
+    private val isAlarmRinging: (Long) -> Boolean = RingService::isActiveFor,
 ) {
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -35,9 +36,13 @@ class AlarmScheduler(
         if (!settings.privacyAccepted.value || !alarm.enabled) return null
         val next = NextTriggerCalculator.nextIncludingSnooze(alarm, now, settings.alarmZone())
         if (next == null) {
-            DiagLog.log("Alarm#${alarm.id} has no next occurrence")
-            if (!alarm.isRepeating) {
+            if (shouldDisableOneShotWhenNoNext(alarm, isAlarmRinging(alarm.id))) {
+                DiagLog.log("Alarm#${alarm.id} has no next occurrence")
                 store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+            } else if (!alarm.isRepeating) {
+                DiagLog.log("Alarm#${alarm.id} is actively ringing, keeping enabled until ring stops")
+            } else {
+                DiagLog.log("Alarm#${alarm.id} has no next occurrence")
             }
             return null
         }
@@ -46,8 +51,8 @@ class AlarmScheduler(
     }
 
     /**
-     * 进程启动对账：若为重启后首次运行则执行关机恢复并全量重排；
-     * 若为后台冷启动（例如由 AlarmReceiver 唤醒），绝不提前取消或覆写 2 分钟内刚到期的排程。
+     * 进程启动对账：若为重启后首次运行则执行关机恢复并强制重排未来闹钟；
+     * 无论是否首次启动，均统一走 2 分钟准点容差保留策略，绝不提前取消或覆写刚到点待消费的排程。
      */
     fun reconcileOnAppStart() {
         if (!settings.privacyAccepted.value) {
@@ -55,74 +60,90 @@ class AlarmScheduler(
             return
         }
         val now = Instant.now()
-        if (isFirstRunSinceBoot()) {
+        val firstSinceBoot = isFirstRunSinceBoot()
+        if (firstSinceBoot) {
             DiagLog.log("First run since boot (bootCount=${bootCount()}, elapsedSec=${SystemClock.elapsedRealtime() / 1000})")
             recoverMissed(now)
-            val alarms = store.alarms.value
-            alarms.forEach { sync(it, now) }
-            lastExactMode = canScheduleExact()
-            DiagLog.log(DiagLog.nextAlarmClock(alarmManager))
-            return
         }
-        reconcileActiveAlarms(now)
+        reconcileActiveAlarms(now, forceRescheduleFuture = firstSinceBoot)
+        if (firstSinceBoot) {
+            DiagLog.log(DiagLog.nextAlarmClock(alarmManager))
+        }
     }
 
     fun reconcileOnResume() {
         if (!settings.privacyAccepted.value) return
         val now = Instant.now()
-        if (isFirstRunSinceBoot()) {
+        val firstSinceBoot = isFirstRunSinceBoot()
+        if (firstSinceBoot) {
             DiagLog.log("First run since boot (bootCount=${bootCount()}, elapsedSec=${SystemClock.elapsedRealtime() / 1000})")
             recoverMissed(now)
-            val alarms = store.alarms.value
-            alarms.forEach { sync(it, now) }
-            lastExactMode = canScheduleExact()
-            return
         }
-        reconcileActiveAlarms(now)
+        reconcileActiveAlarms(now, forceRescheduleFuture = firstSinceBoot)
     }
 
-    private fun reconcileActiveAlarms(now: Instant) {
+    private fun reconcileActiveAlarms(now: Instant, forceRescheduleFuture: Boolean) {
         val exactNow = canScheduleExact()
         val exactChanged = lastExactMode != null && lastExactMode != exactNow
         lastExactMode = exactNow
         val zone = settings.alarmZone()
         for (alarm in store.alarms.value) {
             val currentScheduled = scheduledAt(alarm.id)
-            if (!alarm.enabled) {
-                if (currentScheduled != null) cancel(alarm.id)
-                continue
+            val ringing = isAlarmRinging(alarm.id)
+            val nextTrigger = if (alarm.enabled && (currentScheduled == null || currentScheduled.isAfter(now))) {
+                NextTriggerCalculator.nextIncludingSnooze(alarm, now, zone)
+            } else {
+                null
             }
-            if (currentScheduled != null && !currentScheduled.isAfter(now)) {
-                if (AlarmFiringPolicy.shouldFireNow(alarm, currentScheduled, now, zone)) {
-                    // 刚到期且仍在 2 分钟准点容差内，保留现有排程交由 AlarmReceiver 消费
+            when (
+                val decision = AlarmReconcilePolicy.evaluateActiveAlarm(
+                    alarm = alarm,
+                    currentScheduled = currentScheduled,
+                    nextTrigger = nextTrigger,
+                    now = now,
+                    appZone = zone,
+                    isActivelyRinging = ringing,
+                    forceRescheduleFuture = forceRescheduleFuture,
+                    exactModeChanged = exactChanged,
+                )
+            ) {
+                is AlarmReconcilePolicy.ActiveDecision.CancelDisabled -> {
+                    if (decision.hasExistingSchedule) cancel(alarm.id)
+                }
+                AlarmReconcilePolicy.ActiveDecision.PreserveDueOrRinging -> {
+                    // 正在响铃中或仍在 2 分钟准点容差内，严禁取消或覆写，保留现有排程交由响铃流程消费
                     continue
                 }
-                // 已超准点容差或已越过窗口上限仍未被系统派发，清理残留贪睡并发送错过通知
-                DiagLog.log("Alarm#${alarm.id} expired unconsumed schedule at ${DiagLog.time(currentScheduled)}")
-                val cleaned = if (alarm.snoozeAt != null) {
-                    store.upsert(alarm.copy(snoozeAt = null))
-                } else {
-                    alarm
+                is AlarmReconcilePolicy.ActiveDecision.ExpireAndNotifyDelayed -> {
+                    // 已超准点容差或已越过窗口上限仍未被系统派发，清理残留贪睡并发送错过通知
+                    DiagLog.log("Alarm#${alarm.id} expired unconsumed schedule at ${DiagLog.time(decision.missedAt)}")
+                    val cleaned = if (alarm.snoozeAt != null) {
+                        store.upsert(alarm.copy(snoozeAt = null))
+                    } else {
+                        alarm
+                    }
+                    MissedAlarmNotifier.notify(
+                        context = context,
+                        alarm = cleaned,
+                        missedAt = decision.missedAt,
+                        zone = NextTriggerCalculator.zoneOf(cleaned, zone),
+                        reason = MissedAlarmNotifier.MissedReason.DELAYED,
+                    )
+                    sync(cleaned, now)
                 }
-                MissedAlarmNotifier.notify(
-                    context = context,
-                    alarm = cleaned,
-                    missedAt = currentScheduled,
-                    zone = NextTriggerCalculator.zoneOf(cleaned, zone),
-                    reason = MissedAlarmNotifier.MissedReason.DELAYED,
-                )
-                sync(cleaned, now)
-                continue
-            }
-            val next = NextTriggerCalculator.nextIncludingSnooze(alarm, now, zone)
-            if (next == null) {
-                if (currentScheduled != null) cancel(alarm.id)
-                if (!alarm.isRepeating) {
-                    store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                is AlarmReconcilePolicy.ActiveDecision.ClearAndMaybeDisable -> {
+                    if (decision.hasExistingSchedule) cancel(alarm.id)
+                    if (decision.disableOneShot) {
+                        store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                    } else if (!alarm.isRepeating && ringing) {
+                        DiagLog.log("Alarm#${alarm.id} is actively ringing, keeping enabled until ring stops")
+                    }
                 }
-            } else if (exactChanged || currentScheduled == null || currentScheduled.toEpochMilli() != next.toEpochMilli()) {
-                cancel(alarm.id)
-                set(alarm.id, next)
+                is AlarmReconcilePolicy.ActiveDecision.ScheduleNext -> {
+                    cancel(alarm.id)
+                    set(alarm.id, decision.triggerAt)
+                }
+                AlarmReconcilePolicy.ActiveDecision.KeepExisting -> Unit
             }
         }
     }
@@ -139,8 +160,8 @@ class AlarmScheduler(
         }
         val alarms = store.alarms.value
         DiagLog.log("Reschedule all ($reason): total=${alarms.size}, enabled=${alarms.count { it.enabled }}")
-        alarms.forEach { sync(it, now) }
-        lastExactMode = canScheduleExact()
+        // 统一复用 reconcileActiveAlarms 的 2 分钟准点容差保护，严禁 BOOT_COMPLETED / TIME_SET 取消刚到点待消费排程
+        reconcileActiveAlarms(now, forceRescheduleFuture = true)
         DiagLog.log(DiagLog.nextAlarmClock(alarmManager))
     }
 
@@ -189,21 +210,31 @@ class AlarmScheduler(
         store.alarms.value.forEach { alarm ->
             val missed = scheduledAt(alarm.id)?.takeIf { alarm.enabled && !it.isAfter(now) } ?: return@forEach
             DiagLog.log("Alarm#${alarm.id} missed during power-off at ${DiagLog.time(missed)}")
-            if (AlarmFiringPolicy.shouldFireNow(alarm, missed, now, appZone)) {
-                store.upsert(alarm.copy(snoozeAt = now.plusSeconds(2).toEpochMilli()))
-            } else {
-                val cleaned = if (alarm.snoozeAt != null) {
-                    store.upsert(alarm.copy(snoozeAt = null))
-                } else {
-                    alarm
+            when (val decision = AlarmReconcilePolicy.evaluateBootMissed(alarm, missed, now, appZone)) {
+                is AlarmReconcilePolicy.BootMissedDecision.ScheduleRecovery -> {
+                    // 直接安排独立补响，保留原 scheduledAt 供 2 分钟容差保护与延迟计算，严禁借壳污染 snoozeAt
+                    set(
+                        id = alarm.id,
+                        triggerAt = decision.triggerAt,
+                        recordedScheduledAt = decision.originalScheduledAt,
+                    )
                 }
-                MissedAlarmNotifier.notify(
-                    context = context,
-                    alarm = cleaned,
-                    missedAt = missed,
-                    zone = NextTriggerCalculator.zoneOf(cleaned, appZone),
-                    reason = MissedAlarmNotifier.MissedReason.POWER_OFF,
-                )
+                is AlarmReconcilePolicy.BootMissedDecision.NotifyPowerOffMissed -> {
+                    val cleaned = if (alarm.snoozeAt != null) {
+                        store.upsert(alarm.copy(snoozeAt = null))
+                    } else {
+                        alarm
+                    }
+                    // 清理已过期的 scheduled 记录，避免紧随其后的 reconcileActiveAlarms 重复发送延迟错过通知
+                    cancel(alarm.id)
+                    MissedAlarmNotifier.notify(
+                        context = context,
+                        alarm = cleaned,
+                        missedAt = decision.missedAt,
+                        zone = NextTriggerCalculator.zoneOf(cleaned, appZone),
+                        reason = MissedAlarmNotifier.MissedReason.POWER_OFF,
+                    )
+                }
             }
         }
     }
@@ -238,10 +269,22 @@ class AlarmScheduler(
     fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    private fun set(id: Long, at: Instant) {
-        prefs.edit().putLong(keyScheduled(id), at.toEpochMilli()).apply()
-        val fire = firePendingIntent(id, at.toEpochMilli())
-        DiagLog.log("Alarm#$id scheduled at ${DiagLog.time(at)}${if (canScheduleExact()) "" else " (inexact)"}")
+    private fun set(
+        id: Long,
+        triggerAt: Instant,
+        recordedScheduledAt: Instant = triggerAt,
+    ) {
+        prefs.edit().putLong(keyScheduled(id), recordedScheduledAt.toEpochMilli()).apply()
+        val fire = firePendingIntent(id, recordedScheduledAt.toEpochMilli())
+        val suffix = buildString {
+            if (recordedScheduledAt != triggerAt) {
+                append(" (boot recovery for ${DiagLog.time(recordedScheduledAt)})")
+            }
+            if (!canScheduleExact()) {
+                append(" (inexact)")
+            }
+        }
+        DiagLog.log("Alarm#$id scheduled at ${DiagLog.time(triggerAt)}$suffix")
         if (canScheduleExact()) {
             val show = PendingIntent.getActivity(
                 context,
@@ -249,9 +292,9 @@ class AlarmScheduler(
                 App.launchAppIntent(context),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), show), fire)
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt.toEpochMilli(), show), fire)
         } else {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), fire)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt.toEpochMilli(), fire)
         }
     }
 
@@ -276,5 +319,9 @@ class AlarmScheduler(
         private const val KEY_BOOT_RECEIVED = "boot_broadcast_received"
         private const val KEY_RAN_IN_EARLIER_BOOT = "ran_in_earlier_boot"
         private val BOOT_BROADCAST_DELAY: Duration = Duration.ofMinutes(3)
+
+        /** 仅当非重复单次闹钟未处于活跃响铃中且无下一次触发时，才允许将其自动落盘为关闭。 */
+        internal fun shouldDisableOneShotWhenNoNext(alarm: Alarm, isActivelyRinging: Boolean): Boolean =
+            !alarm.isRepeating && !isActivelyRinging
     }
 }

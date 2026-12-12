@@ -4,9 +4,6 @@ import cn.xmeverylucky.pane.region.DeviceVendor
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-/**
- * 商店更新支持的设备厂商分类。
- */
 enum class StoreVendor {
     VIVO,
     OPPO,
@@ -18,18 +15,12 @@ enum class StoreVendor {
     OTHER,
 }
 
-/**
- * vivo 应用商店自更新调起参数。
- */
 data class VivoUpdateOptions(
     val delayInstall: Boolean = false,
     val halfScreen: Boolean = false,
     val grayApkId: String? = null,
 )
 
-/**
- * 商店详情页/更新页跳转目标。
- */
 data class StoreLaunchTarget(
     val uri: String,
     val packageName: String? = null,

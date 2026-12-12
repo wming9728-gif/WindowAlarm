@@ -10,6 +10,8 @@
     <string name="channel_gentle_desc">Non-intrusive banner reminders for hydration and movement</string>
     <string name="channel_missed_name">Missed Alarms</string>
     <string name="channel_missed_desc">Notifications for alarms missed due to power-off or system delivery delays</string>
+    <string name="channel_timer_name">Timer Alerts</string>
+    <string name="channel_timer_desc">Sound and vibration alerts when a countdown timer finishes</string>
 
     <string name="common_cancel">Cancel</string>
     <string name="common_confirm">OK</string>
@@ -55,8 +57,13 @@
     <string name="ring_action_dismiss">Dismiss</string>
     <string name="ring_slide_to_dismiss">Slide to dismiss</string>
     <string name="ring_slide_to_dismiss_a11y">Slide right to dismiss alarm</string>
-    <string name="ring_final_safeguard_banner">Final ring of this window · Hardware keys locked, slide to dismiss</string>
+    <string name="ring_final_safeguard_banner">Final ring of this window · Keys &amp; back locked, slide to dismiss</string>
     <string name="ring_final_safeguard_notif_text">Final ring of this window — open and slide to dismiss</string>
+    <string name="ring_recall_banner_title_format">Ringing · %1$s</string>
+    <string name="ring_recall_banner_subtitle">Tap to return to full-screen alarm</string>
+    <string name="ring_recall_banner_safeguard_subtitle">Final window safeguard · Tap to slide &amp; dismiss</string>
+    <string name="ring_recall_banner_open">Open</string>
+    <string name="ring_recall_banner_stop">Stop</string>
 
     <string name="issue_notifications">Notifications are disabled; alarms may not be visible</string>
     <string name="issue_exact_alarm">Alarms &amp; reminders permission is off; alarms may be delayed</string>
@@ -176,6 +183,7 @@
     <string name="timer_finished_title">Time\'s up</string>
     <string name="timer_finished_stop">Stop</string>
     <string name="timer_finished_restart">Restart</string>
+    <string name="timer_notification_duration_format">%1$s timer finished</string>
 
     <string name="layout_editor_title">Edit layout</string>
     <string name="layout_editor_done">Done</string>

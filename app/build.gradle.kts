@@ -29,8 +29,8 @@ android {
         applicationId = "cn.xmeverylucky.pane"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.1"
+        versionCode = 7
+        versionName = "1.2.2"
     }
 
     flavorDimensions += "region"

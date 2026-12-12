@@ -141,7 +141,6 @@ fun SettingsScreen(
                         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // 1. 个性化
                     SettingsSectionCard(title = stringResource(R.string.settings_section_personalization)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.settings_item_appearance),
@@ -156,7 +155,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    // 2. 闹钟与响铃
                     SettingsSectionCard(title = stringResource(R.string.settings_section_alarms_ringing)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.settings_item_ringing),
@@ -173,7 +171,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    // 3. 保障与引导
                     SettingsSectionCard(title = stringResource(R.string.settings_section_reliability_guides)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.reliability_menu_item),
@@ -194,7 +191,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    // 4. 其他
                     SettingsSectionCard(title = stringResource(R.string.settings_section_other)) {
                         if (onShowDiagnostics != null) {
                             SettingsLinkRow(

@@ -1,13 +1,6 @@
 package cn.xmeverylucky.pane.ui
 
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.Ringtone
-import android.media.RingtoneManager
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,7 +12,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -33,7 +25,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,12 +33,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.format.hm
+import cn.xmeverylucky.pane.timer.TimerEngine
+import cn.xmeverylucky.pane.timer.TimerSnapshot
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
@@ -74,151 +63,39 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-private const val DEFAULT_TIMER_MS = 5 * 60_000L
-private const val MAX_TIMER_MS = 23 * 3_600_000L + 59 * 60_000L + 59_000L
-
 /**
- * 跨 Tab 保活的倒计时状态控制器：切去闹钟/世界时钟/习惯页再返回，倒计时仍精准走表。
+ * 纯展示与意图派发的倒计时界面：
+ * 不持有计时业务状态，不驱动归零判定，也不触碰任何硬件音频或震动资源；
+ * 所有计时、后台精准调度与响铃震动均由 Application 级 TimerController 与 TimerAlertService 独立托管。
  */
-@Stable
-class TimerSessionState {
-    var totalDurationMs by mutableLongStateOf(DEFAULT_TIMER_MS)
-        private set
-    var remainingMs by mutableLongStateOf(DEFAULT_TIMER_MS)
-        private set
-    var isRunning by mutableStateOf(false)
-        private set
-    var isFinished by mutableStateOf(false)
-        private set
-    var endAtEpochMs by mutableLongStateOf(0L)
-        private set
-
-    val isIdle: Boolean
-        get() = !isRunning && !isFinished && remainingMs == totalDurationMs
-
-    val progress: Float
-        get() = if (totalDurationMs <= 0L) 0f else (remainingMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
-
-    fun setDuration(durationMs: Long) {
-        val clamped = durationMs.coerceIn(1_000L, MAX_TIMER_MS)
-        totalDurationMs = clamped
-        remainingMs = clamped
-        isRunning = false
-        isFinished = false
-        endAtEpochMs = 0L
-    }
-
-    fun adjustIdleDuration(deltaMs: Long) {
-        if (isRunning || isFinished) return
-        val next = (totalDurationMs + deltaMs).coerceIn(1_000L, MAX_TIMER_MS)
-        totalDurationMs = next
-        remainingMs = next
-    }
-
-    fun startOrResume(nowMs: Long = System.currentTimeMillis()) {
-        if (remainingMs <= 0L) {
-            remainingMs = totalDurationMs
-        }
-        isFinished = false
-        isRunning = true
-        endAtEpochMs = nowMs + remainingMs
-    }
-
-    fun pause(nowMs: Long = System.currentTimeMillis()) {
-        if (!isRunning) return
-        remainingMs = (endAtEpochMs - nowMs).coerceAtLeast(0L)
-        isRunning = false
-        endAtEpochMs = 0L
-    }
-
-    fun reset() {
-        isRunning = false
-        isFinished = false
-        endAtEpochMs = 0L
-        remainingMs = totalDurationMs
-    }
-
-    fun addOneMinute(nowMs: Long = System.currentTimeMillis()) {
-        val added = 60_000L
-        totalDurationMs = (totalDurationMs + added).coerceAtMost(MAX_TIMER_MS)
-        if (isRunning) {
-            endAtEpochMs += added
-            remainingMs = (endAtEpochMs - nowMs).coerceAtLeast(0L)
-        } else {
-            remainingMs = (remainingMs + added).coerceAtMost(MAX_TIMER_MS)
-        }
-    }
-
-    fun tick(nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (!isRunning) return false
-        val left = (endAtEpochMs - nowMs).coerceAtLeast(0L)
-        remainingMs = left
-        if (left == 0L) {
-            isRunning = false
-            isFinished = true
-            endAtEpochMs = 0L
-            return true
-        }
-        return false
-    }
-
-    fun dismissFinished() {
-        isFinished = false
-        remainingMs = totalDurationMs
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TimerScreen(
-    timerState: TimerSessionState,
-    globalVibrate: Boolean,
+    snapshot: TimerSnapshot,
+    onSetDuration: (Long) -> Unit,
+    onAdjustDuration: (Long) -> Unit,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onReset: () -> Unit,
+    onAddOneMinute: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onRestart: () -> Unit,
     onSelectMainTab: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     showBottomNav: Boolean = true,
 ) {
-    val context = LocalContext.current
-    var activeRingtone by remember { mutableStateOf<Ringtone?>(null) }
-
-    fun stopAlert() {
-        runCatching { activeRingtone?.stop() }
-        activeRingtone = null
-    }
-
-    fun triggerFinishedAlert() {
-        stopAlert()
-        runCatching {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val r = RingtoneManager.getRingtone(context, uri)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                r?.isLooping = false
-            }
-            r?.audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            r?.play()
-            activeRingtone = r
-        }
-        if (globalVibrate) {
-            vibrateTimerFinished(context)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { stopAlert() }
-    }
-
-    LaunchedEffect(timerState.isRunning) {
-        while (timerState.isRunning) {
-            if (timerState.tick()) {
-                triggerFinishedAlert()
-                break
-            }
+    // 仅驱动本页可见期间的界面帧刷新，离开组合树即停止重绘，绝不影响底层走表与到期响铃
+    var nowElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(snapshot.isRunning, snapshot.sessionToken) {
+        nowElapsedMs = SystemClock.elapsedRealtime()
+        while (snapshot.isRunning) {
             delay(100L)
+            nowElapsedMs = SystemClock.elapsedRealtime()
         }
     }
+
+    val remainingMs = snapshot.remainingAt(nowElapsedMs)
+    val progress = snapshot.progressAt(nowElapsedMs)
 
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val isCompactWidth = screenWidthDp < 360
@@ -231,15 +108,11 @@ fun TimerScreen(
     val backgroundLayer = rememberLayerBackdrop()
     val pageLayer = rememberLayerBackdrop()
 
-    val displaySec = ((timerState.remainingMs + 999L) / 1_000L).coerceAtLeast(0L)
+    val displaySec = ((remainingMs + 999L) / 1_000L).coerceAtLeast(0L)
     val hours = (displaySec / 3_600L).toInt()
     val minutes = ((displaySec % 3_600L) / 60L).toInt()
     val seconds = (displaySec % 60L).toInt()
-    val formattedClock = if (hours > 0) {
-        String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    }
+    val formattedClock = TimerEngine.formatClock(remainingMs)
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
@@ -250,7 +123,6 @@ fun TimerScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(topInsets),
                 ) {
-                    // 顶栏：左上角大标题「倒计时」 + 右上设置
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -298,7 +170,6 @@ fun TimerScreen(
                             ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        // 主倒计时环形玻璃卡
                         GlassLightCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(24.dp),
@@ -306,7 +177,6 @@ fun TimerScreen(
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
-                            // 环形进度与大号时钟
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -314,7 +184,7 @@ fun TimerScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 val trackColor = Glass.Track
-                                val activeColor = if (timerState.isFinished) Glass.Danger else Glass.Ink
+                                val activeColor = if (snapshot.isFinished) Glass.Danger else Glass.Ink
                                 Canvas(modifier = Modifier.size(204.dp)) {
                                     val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
                                     drawArc(
@@ -327,7 +197,7 @@ fun TimerScreen(
                                     drawArc(
                                         color = activeColor,
                                         startAngle = -90f,
-                                        sweepAngle = 360f * timerState.progress,
+                                        sweepAngle = 360f * progress,
                                         useCenter = false,
                                         style = stroke,
                                     )
@@ -342,18 +212,18 @@ fun TimerScreen(
                                             size = if (hours > 0) 38.sp else 48.sp,
                                             weight = FontWeight.SemiBold,
                                         ),
-                                        color = if (timerState.isFinished) Glass.Danger else Glass.Ink,
+                                        color = if (snapshot.isFinished) Glass.Danger else Glass.Ink,
                                         maxLines = 1,
                                     )
                                     when {
-                                        timerState.isFinished -> Text(
+                                        snapshot.isFinished -> Text(
                                             text = stringResource(R.string.timer_finished_title),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = Glass.Danger,
                                         )
-                                        timerState.isRunning && timerState.endAtEpochMs > 0L -> {
-                                            val finishHm = Instant.ofEpochMilli(timerState.endAtEpochMs)
+                                        snapshot.isRunning && snapshot.endAtEpochMs > 0L -> {
+                                            val finishHm = Instant.ofEpochMilli(snapshot.endAtEpochMs)
                                                 .atZone(ZoneId.systemDefault())
                                                 .toLocalTime()
                                                 .hm()
@@ -367,8 +237,7 @@ fun TimerScreen(
                                 }
                             }
 
-                            // 空闲态：时 / 分 / 秒直观步进微调
-                            if (!timerState.isRunning && !timerState.isFinished) {
+                            if (!snapshot.isRunning && !snapshot.isFinished) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,92 +246,81 @@ fun TimerScreen(
                                         label = stringResource(R.string.timer_unit_hour),
                                         value = hours,
                                         modifier = Modifier.weight(1f),
-                                        onMinus = { timerState.adjustIdleDuration(-3_600_000L) },
-                                        onPlus = { timerState.adjustIdleDuration(3_600_000L) },
+                                        onMinus = { onAdjustDuration(-3_600_000L) },
+                                        onPlus = { onAdjustDuration(3_600_000L) },
                                     )
                                     TimerUnitStepper(
                                         label = stringResource(R.string.timer_unit_minute),
                                         value = minutes,
                                         modifier = Modifier.weight(1f),
-                                        onMinus = { timerState.adjustIdleDuration(-60_000L) },
-                                        onPlus = { timerState.adjustIdleDuration(60_000L) },
+                                        onMinus = { onAdjustDuration(-60_000L) },
+                                        onPlus = { onAdjustDuration(60_000L) },
                                     )
                                     TimerUnitStepper(
                                         label = stringResource(R.string.timer_unit_second),
                                         value = seconds,
                                         modifier = Modifier.weight(1f),
-                                        onMinus = { timerState.adjustIdleDuration(-10_000L) },
-                                        onPlus = { timerState.adjustIdleDuration(10_000L) },
+                                        onMinus = { onAdjustDuration(-10_000L) },
+                                        onPlus = { onAdjustDuration(10_000L) },
                                     )
                                 }
                             }
 
-                            // 操作按钮行
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 when {
-                                    timerState.isFinished -> {
+                                    snapshot.isFinished -> {
                                         TimerActionButton(
                                             label = stringResource(R.string.timer_finished_stop),
                                             primary = true,
                                             modifier = Modifier.weight(1f),
-                                            onClick = {
-                                                stopAlert()
-                                                timerState.dismissFinished()
-                                            },
+                                            onClick = onDismissFinished,
                                         )
                                         TimerActionButton(
                                             label = stringResource(R.string.timer_finished_restart),
                                             primary = false,
                                             modifier = Modifier.weight(1f),
-                                            onClick = {
-                                                stopAlert()
-                                                timerState.reset()
-                                                timerState.startOrResume()
-                                            },
+                                            onClick = onRestart,
                                         )
                                     }
-                                    timerState.isRunning -> {
+                                    snapshot.isRunning -> {
                                         TimerActionButton(
                                             label = stringResource(R.string.timer_pause),
                                             primary = true,
                                             modifier = Modifier.weight(1f),
-                                            onClick = { timerState.pause() },
+                                            onClick = onPause,
                                         )
                                         TimerActionButton(
                                             label = stringResource(R.string.timer_plus_one_min),
                                             primary = false,
                                             modifier = Modifier.weight(1f),
-                                            onClick = { timerState.addOneMinute() },
+                                            onClick = onAddOneMinute,
                                         )
                                         TimerActionButton(
                                             label = stringResource(R.string.timer_reset),
                                             primary = false,
                                             modifier = Modifier.weight(0.8f),
-                                            onClick = {
-                                                stopAlert()
-                                                timerState.reset()
-                                            },
+                                            onClick = onReset,
                                         )
                                     }
                                     else -> {
-                                        val isPaused = !timerState.isIdle
+                                        val isPaused = snapshot.isPaused
                                         TimerActionButton(
                                             label = stringResource(
                                                 if (isPaused) R.string.timer_resume else R.string.timer_start,
                                             ),
                                             primary = true,
                                             modifier = Modifier.weight(1f),
-                                            onClick = { timerState.startOrResume() },
+                                            onClick = onStartOrResume,
                                         )
                                         if (isPaused) {
                                             TimerActionButton(
                                                 label = stringResource(R.string.timer_reset),
                                                 primary = false,
                                                 modifier = Modifier.weight(1f),
-                                                onClick = { timerState.reset() },
+                                                onClick = onReset,
                                             )
                                         }
                                     }
@@ -470,7 +328,6 @@ fun TimerScreen(
                             }
                         }
 
-                        // 快捷时长预设玻璃卡
                         GlassLightCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(20.dp),
@@ -490,17 +347,14 @@ fun TimerScreen(
                             ) {
                                 listOf(1, 3, 5, 10, 15, 30).forEach { mins ->
                                     val presetMs = mins * 60_000L
-                                    val selected = timerState.totalDurationMs == presetMs && !timerState.isRunning
+                                    val selected = snapshot.totalDurationMs == presetMs && !snapshot.isRunning
                                     Box(
                                         modifier = Modifier
                                             .heightIn(min = 38.dp)
                                             .clip(PillShape)
                                             .background(if (selected) Glass.HomeFabFill else Glass.Chip)
                                             .then(if (selected) Modifier else Modifier.border(0.6.dp, Glass.Rim, PillShape))
-                                            .clickable(role = Role.Button) {
-                                                stopAlert()
-                                                timerState.setDuration(presetMs)
-                                            }
+                                            .clickable(role = Role.Button) { onSetDuration(presetMs) }
                                             .padding(horizontal = 14.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -617,20 +471,6 @@ private fun TimerActionButton(
             fontWeight = FontWeight.Medium,
             color = fg,
             maxLines = 1,
-        )
-    }
-}
-
-private fun vibrateTimerFinished(context: Context) {
-    runCatching {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-        vibrator?.vibrate(
-            VibrationEffect.createWaveform(longArrayOf(0, 300, 180, 300, 180, 450), -1),
         )
     }
 }

@@ -322,7 +322,6 @@ fun ZoneSettingsScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // 出行中一键切回常驻提示卡
                     if (zoneState.isAway) {
                         GlassLightCard(
                             modifier = Modifier.fillMaxWidth(),
@@ -356,7 +355,6 @@ fun ZoneSettingsScreen(
                         }
                     }
 
-                    // 主时区选择卡片（可滚动搜索全部时区）
                     GlassLightCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -423,7 +421,6 @@ fun ZoneSettingsScreen(
                         )
                     }
 
-                    // 清理已关闭的一次性闹钟
                     if (hasDisabledOneShots) {
                         val clearedToast = stringResource(R.string.settings_clear_oneshots_done)
                         SettingsSectionCard(title = stringResource(R.string.settings_section_cleanup)) {
@@ -484,7 +481,6 @@ fun GuidesSettingsScreen(
                         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // 核心新手引导
                     SettingsSectionCard(title = stringResource(R.string.guides_section_core)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.guides_item_core_onboarding),
@@ -493,7 +489,6 @@ fun GuidesSettingsScreen(
                         )
                     }
 
-                    // 4 类按需功能引导随时预览
                     SettingsSectionCard(title = stringResource(R.string.guides_section_features)) {
                         SettingsLinkRow(
                             label = stringResource(R.string.guides_item_lock_test),
@@ -525,7 +520,6 @@ fun GuidesSettingsScreen(
                         )
                     }
 
-                    // 重置全部按需引导
                     SettingsSectionCard(title = stringResource(R.string.guides_section_reset)) {
                         Column(
                             modifier = Modifier

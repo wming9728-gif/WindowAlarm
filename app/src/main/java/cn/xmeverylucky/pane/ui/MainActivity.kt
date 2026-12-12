@@ -1,5 +1,6 @@
 package cn.xmeverylucky.pane.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
 
     private val permissionSnapshotState = mutableStateOf(PermissionSnapshot())
     private val testRingScheduledAtState = mutableStateOf<Instant?>(null)
+    private val pendingRouteState = mutableStateOf<String?>(null)
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshPermissions() }
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = App.of(this)
+        consumeRouteIntent(intent)
         applyPaneWindowBackground(this, app.settings.themeMode.value)
         setContent {
             val themeMode by app.settings.themeMode.collectAsState()
@@ -41,6 +44,8 @@ class MainActivity : ComponentActivity() {
                     app = app,
                     permissionSnapshot = permissionSnapshotState.value,
                     testRingScheduledAt = testRingScheduledAtState.value,
+                    pendingRoute = pendingRouteState.value,
+                    onConsumePendingRoute = { pendingRouteState.value = null },
                     onUpdateTestRingScheduledAt = { testRingScheduledAtState.value = it },
                     onRequestNotificationPermission = ::requestNotificationPermission,
                     onRefreshPermissions = ::refreshPermissions,
@@ -50,6 +55,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeRouteIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         val app = App.of(this)
@@ -57,6 +68,15 @@ class MainActivity : ComponentActivity() {
             refreshPermissions()
             testRingScheduledAtState.value = app.scheduler.scheduledLockScreenTestAt()
             app.scheduler.reconcileOnResume()
+            app.timerController.reconcile("resume")
+        }
+    }
+
+    private fun consumeRouteIntent(intent: Intent?) {
+        val route = intent?.getStringExtra(App.EXTRA_INITIAL_ROUTE)
+        if (!route.isNullOrBlank()) {
+            pendingRouteState.value = route
+            intent.removeExtra(App.EXTRA_INITIAL_ROUTE)
         }
     }
 

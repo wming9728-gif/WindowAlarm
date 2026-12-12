@@ -292,7 +292,6 @@ fun AlarmEditScreen(
                         fill = Glass.LayoutRowFill,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        // 1. 名称
                         FormSummaryRow(
                             label = stringResource(R.string.edit_name_label),
                             value = draft.label.ifBlank { stringResource(R.string.edit_name_empty_value) },
@@ -308,7 +307,6 @@ fun AlarmEditScreen(
                         }
                         ThinFormDivider()
 
-                        // 2. 模式
                         FormSummaryRow(
                             label = stringResource(R.string.edit_mode_label),
                             value = modeShortLabel(draft.mode),
@@ -338,14 +336,12 @@ fun AlarmEditScreen(
                         }
                         ThinFormDivider()
 
-                        // 3. 时间区
                         EditTimeSection(
                             draft = draft,
                             hasValidWindowPoints = hasValidWindowPoints,
                             onPickTime = { timeDialog = it },
                         )
 
-                        // 4. 响铃间隔（仅时段重复模式）
                         if (draft.mode == AlarmMode.REPEAT_IN_WINDOW) {
                             ThinFormDivider()
                             FormSummaryRow(
@@ -364,7 +360,6 @@ fun AlarmEditScreen(
 
                         ThinFormDivider()
 
-                        // 5. 重复
                         FormSummaryRow(
                             label = stringResource(R.string.edit_repeat_label),
                             value = describeDays(draft),
@@ -388,7 +383,6 @@ fun AlarmEditScreen(
                         fill = Glass.LayoutRowFill,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        // 6. 下次响铃
                         val nextRingSummary = when {
                             !hasValidWindowPoints -> stringResource(R.string.edit_upcoming_none)
                             previewData.first == null -> stringResource(R.string.edit_upcoming_none)
@@ -470,7 +464,6 @@ fun AlarmEditScreen(
 
                         ThinFormDivider()
 
-                        // 7. 更多设置
                         val moreA11y = stringResource(
                             if (moreExpanded) R.string.edit_more_settings_collapse_a11y else R.string.edit_more_settings_expand_a11y,
                         )
@@ -1210,7 +1203,6 @@ private fun MoreSettingsContent(
     ) {
         ThinFormDivider()
 
-        // 铃声 / 提示音
         val silentLabel = stringResource(R.string.edit_ringtone_silent)
         val defaultNotifLabel = stringResource(R.string.edit_ringtone_default_notif)
         val defaultAlarmLabel = stringResource(R.string.edit_ringtone_default_alarm)
@@ -1275,7 +1267,6 @@ private fun MoreSettingsContent(
 
         ThinFormDivider()
 
-        // 振动
         val vibrateInteraction = remember { MutableInteractionSource() }
         Column {
             SettingRow(
@@ -1302,7 +1293,6 @@ private fun MoreSettingsContent(
 
         ThinFormDivider()
 
-        // 贪睡 / 稍后提醒
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
@@ -1327,7 +1317,6 @@ private fun MoreSettingsContent(
 
         ThinFormDivider()
 
-        // 提醒方式
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.edit_reminder_style_label), fontSize = 15.sp, color = Glass.Ink)
             GlassSegmentedSelector(
@@ -1361,7 +1350,6 @@ private fun MoreSettingsContent(
 
         ThinFormDivider()
 
-        // 打卡记录
         val waterLabel = stringResource(R.string.habit_template_water_label)
         val standLabel = stringResource(R.string.habit_template_stand_label)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1395,7 +1383,6 @@ private fun MoreSettingsContent(
 
         ThinFormDivider()
 
-        // 单闹钟固定时区
         val zone = NextTriggerCalculator.zoneOf(draft, alarmZone)
         Column(Modifier.clickable(onClick = onPickZone).padding(vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

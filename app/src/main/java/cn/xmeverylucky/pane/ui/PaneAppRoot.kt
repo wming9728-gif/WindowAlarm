@@ -3,13 +3,33 @@ package cn.xmeverylucky.pane.ui
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,9 +43,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -40,6 +65,7 @@ import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
 import cn.xmeverylucky.pane.region.RegionConfig
+import cn.xmeverylucky.pane.ring.RingActivity
 import cn.xmeverylucky.pane.ring.RingService
 import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ui.navigation.PaneRoute
@@ -56,6 +82,8 @@ fun PaneAppRoot(
     app: App,
     permissionSnapshot: PermissionSnapshot,
     testRingScheduledAt: Instant?,
+    pendingRoute: String? = null,
+    onConsumePendingRoute: () -> Unit = {},
     onUpdateTestRingScheduledAt: (Instant?) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRefreshPermissions: () -> Unit,
@@ -79,6 +107,7 @@ fun PaneAppRoot(
     val worldClockZones by app.settings.worldClockZones.collectAsState()
     val seenFeatureGuides by app.settings.seenFeatureGuides.collectAsState()
     val testResult by RingService.testRingResult.collectAsState()
+    val activeRinging by RingService.ringing.collectAsState()
 
     val storeUpdateManager = app.storeUpdateManager
     val availableUpdateVersion by storeUpdateManager.availableVersionName.collectAsState()
@@ -87,7 +116,7 @@ fun PaneAppRoot(
 
     val backStack = rememberPaneBackStack()
     val homeListState = rememberLazyListState()
-    val timerState = remember { TimerSessionState() }
+    val timerSnapshot by app.timerController.state.collectAsState()
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
     var showRevokedNoticeDialog by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +150,14 @@ fun PaneAppRoot(
         }
     }
 
+    LaunchedEffect(privacyAccepted, onboardingCompleted, pendingRoute) {
+        if (privacyAccepted && onboardingCompleted && pendingRoute == App.ROUTE_TIMER) {
+            backStack.resetToRoot()
+            backStack.push(PaneRoute.Timer)
+            onConsumePendingRoute()
+        }
+    }
+
     LaunchedEffect(privacyAccepted, onboardingCompleted, guidesSeeded, backStack.current, seenFeatureGuides) {
         if (!privacyAccepted || !onboardingCompleted || !guidesSeeded || activeFeatureGuide != null) return@LaunchedEffect
         val candidate = when (backStack.current) {
@@ -134,6 +171,7 @@ fun PaneAppRoot(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     when {
         !privacyAccepted -> {
             PrivacyConsentScreen(
@@ -221,8 +259,15 @@ fun PaneAppRoot(
                             }
                             PaneRoute.Timer -> {
                                 TimerScreen(
-                                    timerState = timerState,
-                                    globalVibrate = globalVibrate,
+                                    snapshot = timerSnapshot,
+                                    onSetDuration = app.timerController::setDuration,
+                                    onAdjustDuration = app.timerController::adjustIdleDuration,
+                                    onStartOrResume = app.timerController::startOrResume,
+                                    onPause = app.timerController::pause,
+                                    onReset = app.timerController::reset,
+                                    onAddOneMinute = app.timerController::addOneMinute,
+                                    onDismissFinished = app.timerController::dismissFinished,
+                                    onRestart = app.timerController::restart,
                                     onSelectMainTab = switchMainTab,
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
                                     showBottomNav = false,
@@ -557,6 +602,25 @@ fun PaneAppRoot(
         }
     }
 
+    ActiveRingingRecallBanner(
+        ringing = activeRinging,
+        alarms = alarms,
+        onOpenRingScreen = { alarmId ->
+            runCatching {
+                activity.startActivity(RingActivity.launchIntent(activity, alarmId))
+            }
+        },
+        onStopRinging = { alarmId ->
+            RingService.send(activity, RingService.ACTION_DISMISS, alarmId, forceStop = true)
+        },
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+    }
+
     if (BuildConfig.DEBUG && showDiagnostics) {
         DiagnosticsDialog(onDismiss = { showDiagnostics = false })
     }
@@ -693,5 +757,130 @@ fun PaneAppRoot(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ActiveRingingRecallBanner(
+    ringing: RingService.Ringing?,
+    alarms: List<Alarm>,
+    onOpenRingScreen: (Long) -> Unit,
+    onStopRinging: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val defaultAlarmLabel = stringResource(R.string.alarm_default_label)
+    val testTitle = stringResource(R.string.lock_test_screen_title)
+    var lastRinging by remember { mutableStateOf(ringing) }
+    if (ringing != null) {
+        lastRinging = ringing
+    }
+    AnimatedVisibility(
+        visible = ringing != null,
+        enter = fadeIn() + slideInVertically { -it },
+        exit = fadeOut() + slideOutVertically { -it },
+        modifier = modifier,
+    ) {
+        val current = ringing ?: lastRinging ?: return@AnimatedVisibility
+        val isTest = current.alarmId == RingService.TEST_ALARM_ID
+        val isSafeguard = current.behavior.isFinalWindowSafeguard
+        val alarmLabel = if (isTest) {
+            testTitle
+        } else {
+            alarms.firstOrNull { it.id == current.alarmId }?.label?.ifBlank { defaultAlarmLabel } ?: defaultAlarmLabel
+        }
+        val bannerShape = cardShape(20.dp)
+        val containerColor = if (Glass.IsDark) Color(0xFF991B1B) else Color(0xFFB3261E)
+        val contentColor = Color.White
+        val subContentColor = Color.White.copy(alpha = 0.86f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(14.dp, bannerShape, spotColor = Color.Black.copy(alpha = 0.28f))
+                .clip(bannerShape)
+                .background(containerColor)
+                .border(0.8.dp, Color.White.copy(alpha = 0.28f), bannerShape)
+                .clickable(role = Role.Button) { onOpenRingScreen(current.alarmId) }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = GlassIcons.Bell,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = contentColor,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ring_recall_banner_title_format, alarmLabel),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(
+                        if (isSafeguard) {
+                            R.string.ring_recall_banner_safeguard_subtitle
+                        } else {
+                            R.string.ring_recall_banner_subtitle
+                        },
+                    ),
+                    fontSize = 12.sp,
+                    color = subContentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!isSafeguard) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 34.dp)
+                        .clip(PillShape)
+                        .background(Color.White)
+                        .clickable(role = Role.Button) { onStopRinging(current.alarmId) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.ring_recall_banner_stop),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = containerColor,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 34.dp)
+                        .clip(PillShape)
+                        .background(Color.White)
+                        .clickable(role = Role.Button) { onOpenRingScreen(current.alarmId) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.ring_recall_banner_open),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = containerColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }

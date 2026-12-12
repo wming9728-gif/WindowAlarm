@@ -17,6 +17,7 @@ import cn.xmeverylucky.pane.region.StoreUpdateManager
 import cn.xmeverylucky.pane.region.withRegionLocale
 import cn.xmeverylucky.pane.scheduler.AlarmCoordinator
 import cn.xmeverylucky.pane.scheduler.AlarmScheduler
+import cn.xmeverylucky.pane.timer.TimerController
 import java.io.File
 import java.util.Locale
 
@@ -36,6 +37,8 @@ class App : Application() {
     lateinit var storeUpdateManager: StoreUpdateManager
         private set
     lateinit var coordinator: AlarmCoordinator
+        private set
+    lateinit var timerController: TimerController
         private set
 
     override fun attachBaseContext(base: Context) {
@@ -58,10 +61,19 @@ class App : Application() {
         settings = AppSettings(storage)
         scheduler = AlarmScheduler(this, store, settings, storage.getSharedPreferences(SCHEDULER_PREFS, MODE_PRIVATE))
         storeUpdateManager = RegionConfig.createStoreUpdateManager(this, storage, settings)
-        coordinator = AlarmCoordinator(this, store, settings, scheduler, storeUpdateManager)
+        timerController = TimerController(this, storage.getSharedPreferences(TIMER_PREFS, MODE_PRIVATE))
+        coordinator = AlarmCoordinator(
+            appContext = this,
+            store = store,
+            settings = settings,
+            scheduler = scheduler,
+            storeUpdateManager = storeUpdateManager,
+            onCancelTimerForPrivacyRevoke = timerController::cancelForPrivacyRevoke,
+        )
         createChannels()
         if (settings.privacyAccepted.value) {
             scheduler.reconcileOnAppStart()
+            timerController.reconcile("app_start", deferImmediateFire = true)
         }
     }
 
@@ -111,16 +123,29 @@ class App : Application() {
         ).apply {
             description = getString(R.string.channel_missed_desc)
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(ring, gentle, missed))
+        val timer = NotificationChannel(
+            CHANNEL_TIMER,
+            getString(R.string.channel_timer_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = getString(R.string.channel_timer_desc)
+            setSound(null, null)
+            enableVibration(false)
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(ring, gentle, missed, timer))
     }
 
     companion object {
         const val CHANNEL_RING = "ring"
         const val CHANNEL_GENTLE = "gentle"
         const val CHANNEL_MISSED = "missed"
+        const val CHANNEL_TIMER = "timer"
+        const val EXTRA_INITIAL_ROUTE = "pane_initial_route"
+        const val ROUTE_TIMER = "timer"
         private const val ALARMS_FILE = "alarms.json"
         private const val HABITS_FILE = "habits.json"
         private const val SCHEDULER_PREFS = "scheduler"
+        private const val TIMER_PREFS = "timer_state"
 
         fun of(context: Context): App = context.applicationContext as App
 
@@ -130,5 +155,10 @@ class App : Application() {
                     .addCategory(Intent.CATEGORY_LAUNCHER)
                     .setPackage(context.packageName))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+        fun launchTimerIntent(context: Context): Intent =
+            launchAppIntent(context)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_INITIAL_ROUTE, ROUTE_TIMER)
     }
 }

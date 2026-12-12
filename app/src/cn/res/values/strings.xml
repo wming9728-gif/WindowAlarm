@@ -10,6 +10,8 @@
     <string name="channel_gentle_desc">喝水、起身活动等轻量横幅提醒</string>
     <string name="channel_missed_name">错过的闹钟</string>
     <string name="channel_missed_desc">手机关机或被省电限制错过的闹钟提醒</string>
+    <string name="channel_timer_name">倒计时提醒</string>
+    <string name="channel_timer_desc">倒计时结束时的响铃与震动提醒</string>
 
     <string name="common_cancel">取消</string>
     <string name="common_confirm">确定</string>
@@ -55,8 +57,13 @@
     <string name="ring_action_dismiss">关闭</string>
     <string name="ring_slide_to_dismiss">向右滑动关闭</string>
     <string name="ring_slide_to_dismiss_a11y">向右滑动关闭闹钟</string>
-    <string name="ring_final_safeguard_banner">本时段最后一次响铃 · 实体按键已停用，请向右滑动关闭</string>
+    <string name="ring_final_safeguard_banner">本时段最后一次响铃 · 按键与返回已锁定，请向右滑动关闭</string>
     <string name="ring_final_safeguard_notif_text">本时段最后一次响铃，请打开界面向右滑动关闭</string>
+    <string name="ring_recall_banner_title_format">正在响铃 · %1$s</string>
+    <string name="ring_recall_banner_subtitle">点此回到全屏响铃界面</string>
+    <string name="ring_recall_banner_safeguard_subtitle">本时段末次兜底 · 点此返回滑动关闭</string>
+    <string name="ring_recall_banner_open">查看</string>
+    <string name="ring_recall_banner_stop">停铃</string>
 
     <string name="issue_notifications">未允许通知，闹钟响铃时可能看不到提醒</string>
     <string name="issue_exact_alarm">未允许「闹钟和提醒」，闹钟可能不准时</string>
@@ -178,6 +185,7 @@
     <string name="timer_finished_title">倒计时结束</string>
     <string name="timer_finished_stop">停止提醒</string>
     <string name="timer_finished_restart">再来一次</string>
+    <string name="timer_notification_duration_format">%1$s 倒计时已结束</string>
 
     <string name="layout_editor_title">编辑布局</string>
     <string name="layout_editor_done">完成</string>

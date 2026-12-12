@@ -8,9 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import cn.xmeverylucky.pane.domain.HabitType
 
-/**
- * 主界面显式类型安全路由定义。
- */
 sealed interface PaneRoute {
     data object AlarmList : PaneRoute
     data object WorldClock : PaneRoute

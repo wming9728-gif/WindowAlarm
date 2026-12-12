@@ -14,7 +14,9 @@ class SystemEventReceiver : BroadcastReceiver() {
         if (!app.settings.privacyAccepted.value) return
         DiagLog.log("Received system event $action")
         if (action in BOOT_ACTIONS) app.scheduler.markBootBroadcastReceived()
-        app.scheduler.rescheduleAll(action.substringAfterLast('.'))
+        val reason = action.substringAfterLast('.')
+        app.scheduler.rescheduleAll(reason)
+        app.timerController.reconcile(reason)
     }
 
     private companion object {
