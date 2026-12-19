@@ -33,6 +33,7 @@ import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.RingBehavior
 import cn.xmeverylucky.pane.format.describeWindow
+import cn.xmeverylucky.pane.scheduler.MissedAlarmNotifier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,8 +46,12 @@ class RingService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var lastStartId: Int = -1
+    private var isForegroundActive: Boolean = false
+    private var currentNotification: Notification? = null
+    private var currentIsSilent: Boolean = false
     private val handler = Handler(Looper.getMainLooper())
-    private val autoStop = Runnable { stopRinging(finalizeAlarm = true) }
+    private val autoStop = Runnable { handleAutoStop() }
     private var crescendoTask: Runnable? = null
     private var popupCheck: Runnable? = null
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -55,22 +60,71 @@ class RingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val id = intent?.getLongExtra(EXTRA_ALARM_ID, -1) ?: -1
         val triggerDelayMs = intent?.getLongExtra(EXTRA_TRIGGER_DELAY_MS, 0L) ?: 0L
         val scheduledAtMillis = intent?.getLongExtra(EXTRA_SCHEDULED_AT, -1L) ?: -1L
         val forceStop = intent?.getBooleanExtra(EXTRA_FORCE_STOP, false) ?: false
+        val startedAsForeground = intent?.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) == true
         when (intent?.action) {
-            ACTION_RING -> ring(id, triggerDelayMs, scheduledAtMillis)
-            ACTION_SNOOZE -> snooze(id)
-            ACTION_END_WINDOW -> endWindow(id)
-            ACTION_DISMISS -> dismiss(id, forceStop)
-            ACTION_STOP_ONLY -> stopOnly(id)
-            else -> stopRinging(finalizeAlarm = true)
+            ACTION_RING -> ring(id, triggerDelayMs, scheduledAtMillis, startedAsForeground)
+            ACTION_SNOOZE -> {
+                ensureForegroundIfPromised(startedAsForeground, id)
+                snooze(id)
+            }
+            ACTION_END_WINDOW -> {
+                ensureForegroundIfPromised(startedAsForeground, id)
+                endWindow(id)
+            }
+            ACTION_DISMISS -> {
+                ensureForegroundIfPromised(startedAsForeground, id)
+                dismiss(id, forceStop)
+            }
+            ACTION_STOP_ONLY -> {
+                ensureForegroundIfPromised(startedAsForeground, id)
+                stopOnly(id)
+            }
+            else -> {
+                ensureForegroundIfPromised(startedAsForeground, id)
+                stopRinging(finalizeAlarm = true)
+            }
         }
         return START_NOT_STICKY
     }
 
-    private fun ring(id: Long, triggerDelayMs: Long, scheduledAtMillis: Long) {
+    private fun ensureForegroundIfPromised(startedAsForeground: Boolean, id: Long) {
+        if (!startedAsForeground) return
+        val existing = currentNotification
+        if (existing != null && isForegroundActive) {
+            startInForeground(existing, currentIsSilent)
+        } else {
+            startInForeground(
+                buildNotification(Alarm(id = id), RingBehavior(canSnooze = false, isFinalWindowSafeguard = false)),
+                isSilent = true,
+            )
+        }
+    }
+
+    private fun handleAutoStop() {
+        val current = _ringing.value
+        if (current != null && current.alarmId != TEST_ALARM_ID && current.alarmId > 0L) {
+            val app = App.of(this)
+            val alarm = app.store.get(current.alarmId)
+            // 非时段中间刻度（即普通闹钟、单次闹钟、快捷小睡或时段末次兜底）超时无人操作时补发未接通知
+            if (alarm != null && !current.behavior.hasRemainingWindowOccurrences) {
+                MissedAlarmNotifier.notify(
+                    context = this,
+                    alarm = alarm,
+                    missedAt = current.firedAt,
+                    zone = NextTriggerCalculator.zoneOf(alarm, app.settings.alarmZone()),
+                    reason = MissedAlarmNotifier.MissedReason.TIMEOUT,
+                )
+            }
+        }
+        stopRinging(finalizeAlarm = true)
+    }
+
+    private fun ring(id: Long, triggerDelayMs: Long, scheduledAtMillis: Long, startedAsForeground: Boolean) {
         val isTest = id == TEST_ALARM_ID
         val app = App.of(this)
         val alarm = if (isTest) testAlarm(getString(R.string.lock_test_screen_title)) else app.store.get(id)
@@ -78,24 +132,43 @@ class RingService : Service() {
             activeTracker.onRingRejected(id)
             releaseHandoffWakeLock()
             if (_ringing.value != null && _ringing.value?.alarmId != id) {
+                // 即使忽略过期请求，若本次由 startForegroundService 发起也必须兑现 startForeground 避免系统报超时闪退
+                ensureForegroundIfPromised(startedAsForeground, id)
                 DiagLog.log("Alarm#$id ignored stale/disabled ring request while Alarm#${_ringing.value?.alarmId} is ringing")
                 return
             }
-            startInForeground(buildNotification(Alarm(id = id), RingBehavior(canSnooze = false, isFinalWindowSafeguard = false)))
+            startInForeground(
+                buildNotification(Alarm(id = id), RingBehavior(canSnooze = false, isFinalWindowSafeguard = false)),
+                isSilent = true,
+            )
             return stopRinging(finalizeAlarm = false)
         }
         val now = Instant.now()
+        val appZone = app.settings.alarmZone()
         val referenceAt = scheduledAtMillis.takeIf { it > 0L }?.let(Instant::ofEpochMilli) ?: now
-        val behavior = NextTriggerCalculator.evaluateRingBehavior(alarm, isTest, referenceAt, app.settings.alarmZone())
-        startInForeground(buildNotification(alarm, behavior))
+        val behavior = NextTriggerCalculator.evaluateRingBehavior(alarm, isTest, referenceAt, appZone)
+        val isSilent = alarm.ringtoneUri == Alarm.SILENT_URI
+        startInForeground(buildNotification(alarm, behavior), isSilent = isSilent)
         DiagLog.log(
             "Alarm#$id RingService foreground started, delay=${triggerDelayMs}ms, fullScreen=${canFullScreen()}, " +
-                "importance=${ringChannelImportance(this)}, canSnooze=${behavior.canSnooze}, finalSafeguard=${behavior.isFinalWindowSafeguard}",
+                "importance=${ringChannelImportance(this)}, silent=$isSilent, canSnooze=${behavior.canSnooze}, " +
+                "remaining=${behavior.hasRemainingWindowOccurrences}, finalSafeguard=${behavior.isFinalWindowSafeguard}",
         )
+        val previousRinging = _ringing.value
         val displacedAlarmId = activeTracker.onRingEntered(alarm.id)
         _ringing.value = Ringing(alarm.id, referenceAt, triggerDelayMs, behavior)
         if (displacedAlarmId != null && displacedAlarmId != TEST_ALARM_ID && displacedAlarmId > 0L) {
-            // 若旧单次闹钟在响铃期被新闹钟顶替，补做状态结算防止残留 enabled = true
+            app.store.get(displacedAlarmId)?.let { displacedAlarm ->
+                val displacedFiredAt = previousRinging?.takeIf { it.alarmId == displacedAlarmId }?.firedAt ?: now
+                MissedAlarmNotifier.notify(
+                    context = this,
+                    alarm = displacedAlarm,
+                    missedAt = displacedFiredAt,
+                    zone = NextTriggerCalculator.zoneOf(displacedAlarm, appZone),
+                    reason = MissedAlarmNotifier.MissedReason.REPLACED,
+                )
+            }
+            // 若旧单次/小睡闹钟在响铃期被新闹钟顶替，补做状态结算防止残留
             app.coordinator.dismiss(displacedAlarmId, now)
         }
         registerScreenOffReceiver()
@@ -391,22 +464,49 @@ class RingService : Service() {
         if (finalizeAlarm && stoppedAlarmId != null && stoppedAlarmId != TEST_ALARM_ID && stoppedAlarmId > 0L) {
             App.of(this).coordinator.dismiss(stoppedAlarmId, Instant.now())
         }
+        isForegroundActive = false
+        currentNotification = null
+        currentIsSilent = false
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (lastStartId != -1) {
+            stopSelfResult(lastStartId)
+        } else {
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
         unregisterScreenOffReceiver()
+        isForegroundActive = false
+        currentNotification = null
         if (_ringing.value != null) stopRinging(finalizeAlarm = true)
         super.onDestroy()
     }
 
-    private fun startInForeground(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    private fun startInForeground(notification: Notification, isSilent: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isSilent) {
+            val startedExempted = runCatching {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+                )
+                true
+            }.getOrElse {
+                DiagLog.error("Fallback to mediaPlayback FGS type for silent alarm", it)
+                false
+            }
+            if (!startedExempted) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        isForegroundActive = true
+        currentNotification = notification
+        currentIsSilent = isSilent
     }
 
     private fun buildNotification(alarm: Alarm, behavior: RingBehavior): Notification {
@@ -444,7 +544,7 @@ class RingService : Service() {
                 )
             }
             builder.addAction(0, getString(R.string.ring_action_dismiss), actionIntent(ACTION_DISMISS, alarm.id))
-            if (!isTest && alarm.mode == AlarmMode.REPEAT_IN_WINDOW && behavior.canSnooze) {
+            if (!isTest && alarm.mode == AlarmMode.REPEAT_IN_WINDOW && behavior.hasRemainingWindowOccurrences) {
                 builder.addAction(0, getString(R.string.alarm_action_end_window), actionIntent(ACTION_END_WINDOW, alarm.id))
             }
         }
@@ -472,6 +572,7 @@ class RingService : Service() {
         const val EXTRA_TRIGGER_DELAY_MS = "trigger_delay_ms"
         const val EXTRA_SCHEDULED_AT = "scheduled_at"
         const val EXTRA_FORCE_STOP = "force_stop"
+        private const val EXTRA_STARTED_AS_FOREGROUND = "started_as_foreground"
         const val ACTION_RING = "cn.xmeverylucky.pane.RING"
         const val ACTION_SNOOZE = "cn.xmeverylucky.pane.SNOOZE"
         const val ACTION_DISMISS = "cn.xmeverylucky.pane.DISMISS"
@@ -481,7 +582,7 @@ class RingService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val MAX_RING_MS = 5 * 60_000L
         private const val TEST_RING_MAX_MS = 30_000L
-        private const val HANDOFF_WAKELOCK_MS = 5_000L
+        private const val HANDOFF_WAKELOCK_MS = 10_000L
         private const val POPUP_CHECK_MS = 4_000L
         private const val PREFS = "ring"
         private const val KEY_POPUP_FAILED = "lock_screen_popup_failed"
@@ -558,24 +659,38 @@ class RingService : Service() {
             decision.testResult?.let { _testRingResult.value = it }
         }
 
+        fun markStarting(alarmId: Long) {
+            activeTracker.markStarting(alarmId)
+        }
+
+        fun cancelStarting(alarmId: Long) {
+            activeTracker.cancelStarting(alarmId)
+        }
+
         fun start(
             context: Context,
             alarmId: Long,
             triggerDelayMs: Long = 0L,
             scheduledAtMillis: Long = -1L,
+            alreadyMarkedStarting: Boolean = false,
         ) {
-            // 在投递前台服务前同步登记启动交接态，防止 AlarmReceiver 紧随其后的 sync() 提前将单次闹钟置为关闭
-            activeTracker.markStarting(alarmId)
+            if (!alreadyMarkedStarting) {
+                // 在投递前台服务前同步登记启动交接态，防止紧随其后的 sync() 提前将单次闹钟置为关闭
+                activeTracker.markStarting(alarmId)
+            }
             try {
                 context.startForegroundService(
                     Intent(context, RingService::class.java)
                         .setAction(ACTION_RING)
                         .putExtra(EXTRA_ALARM_ID, alarmId)
                         .putExtra(EXTRA_TRIGGER_DELAY_MS, triggerDelayMs)
-                        .putExtra(EXTRA_SCHEDULED_AT, scheduledAtMillis),
+                        .putExtra(EXTRA_SCHEDULED_AT, scheduledAtMillis)
+                        .putExtra(EXTRA_STARTED_AS_FOREGROUND, true),
                 )
             } catch (e: RuntimeException) {
-                activeTracker.cancelStarting(alarmId)
+                if (!alreadyMarkedStarting) {
+                    activeTracker.cancelStarting(alarmId)
+                }
                 throw e
             }
         }
@@ -595,12 +710,56 @@ class RingService : Service() {
                 .getNotificationChannel(App.CHANNEL_RING)?.importance ?: NotificationManager.IMPORTANCE_NONE
 
         fun send(context: Context, action: String, alarmId: Long, forceStop: Boolean = false) {
-            context.startService(
-                Intent(context, RingService::class.java)
-                    .setAction(action)
-                    .putExtra(EXTRA_ALARM_ID, alarmId)
-                    .putExtra(EXTRA_FORCE_STOP, forceStop),
-            )
+            val appContext = context.applicationContext
+            val dispatched = runCatching {
+                appContext.startService(
+                    Intent(appContext, RingService::class.java)
+                        .setAction(action)
+                        .putExtra(EXTRA_ALARM_ID, alarmId)
+                        .putExtra(EXTRA_FORCE_STOP, forceStop),
+                )
+                true
+            }.getOrElse { err ->
+                // Android 8+/12+ 下若服务恰在毫秒级前自动停服，后台 startService 会抛 IllegalStateException
+                DiagLog.error("RingService.send($action, Alarm#$alarmId) failed, applying fallback", err)
+                false
+            }
+            if (!dispatched) {
+                val current = _ringing.value
+                when (action) {
+                    ACTION_STOP_ONLY -> {
+                        if (alarmId == STOP_ANY_ALARM_ID) {
+                            activeTracker.clearAllForStop()
+                            _ringing.value = null
+                        } else {
+                            activeTracker.clearForStop(alarmId)
+                            if (current?.alarmId == alarmId) _ringing.value = null
+                        }
+                    }
+                    ACTION_DISMISS -> {
+                        activeTracker.clearForStop(alarmId)
+                        if (current?.alarmId == alarmId) _ringing.value = null
+                        if (alarmId != TEST_ALARM_ID && alarmId > 0L) {
+                            App.of(appContext).coordinator.dismiss(alarmId, Instant.now())
+                        }
+                    }
+                    ACTION_SNOOZE -> {
+                        activeTracker.clearForStop(alarmId)
+                        if (current?.alarmId == alarmId) _ringing.value = null
+                        if (alarmId != TEST_ALARM_ID && alarmId > 0L) {
+                            App.of(appContext).coordinator.snooze(alarmId, Instant.now())
+                        }
+                    }
+                    ACTION_END_WINDOW -> {
+                        val firedAt = current?.takeIf { it.alarmId == alarmId }?.firedAt ?: Instant.now()
+                        activeTracker.clearForStop(alarmId)
+                        if (current?.alarmId == alarmId) _ringing.value = null
+                        if (alarmId != TEST_ALARM_ID && alarmId > 0L) {
+                            App.of(appContext).coordinator.endWindow(alarmId, firedAt)
+                        }
+                    }
+                }
+            }
         }
     }
 }

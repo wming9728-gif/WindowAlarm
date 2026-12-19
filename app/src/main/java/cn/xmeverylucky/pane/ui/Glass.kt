@@ -118,14 +118,10 @@ import androidx.core.view.WindowCompat
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.ThemeMode
 import cn.xmeverylucky.pane.data.ThemeSeed
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
@@ -138,7 +134,6 @@ import kotlin.math.roundToInt
 data class GlassPalette(
     val isDark: Boolean,
     val baseTop: Color,
-    val baseBottom: Color,
     val ink: Color,
     val inkSoft: Color,
     val inkMuted: Color,
@@ -156,9 +151,7 @@ data class GlassPalette(
     val fillSoft: Color,
     val fillSubtle: Color,
     val cardBorder: Color,
-    val cardSheen: Color,
     val buttonFill: Color,
-    val buttonBorder: Color,
     val inputFill: Color,
     val segmentTrack: Color,
     val segmentActive: Color,
@@ -169,7 +162,6 @@ data class GlassPalette(
     val track: Color,
     val warningFill: Color,
     val warningInk: Color,
-    val warningAction: Color,
     val successFill: Color,
     val successInk: Color,
     val chartIdle: Color,
@@ -181,13 +173,11 @@ data class GlassPalette(
     val homeFabFill: Color,
     val homeFabIcon: Color,
     val homeSwitchOn: Color,
-    val homeSwitchOff: Color,
 )
 
 private val LightGlassPalette = GlassPalette(
     isDark = false,
     baseTop = Color(0xFFF0F2F5),
-    baseBottom = Color(0xFFE7E9EF),
     ink = Color(0xFF18181B),
     inkSoft = Color(0xFF52525B),
     inkMuted = Color(0xFF8E8E98),
@@ -205,9 +195,7 @@ private val LightGlassPalette = GlassPalette(
     fillSoft = Color.White.copy(alpha = 0.36f),
     fillSubtle = Color.White.copy(alpha = 0.28f),
     cardBorder = Color.White.copy(alpha = 0.82f),
-    cardSheen = Color.White.copy(alpha = 0.45f),
     buttonFill = Color.White.copy(alpha = 0.80f),
-    buttonBorder = Color.White.copy(alpha = 0.88f),
     inputFill = Color.White.copy(alpha = 0.45f),
     segmentTrack = Color(0xFF18181B).copy(alpha = 0.07f),
     segmentActive = Color.White,
@@ -218,7 +206,6 @@ private val LightGlassPalette = GlassPalette(
     track = Color(0xFF0F172A).copy(alpha = 0.12f),
     warningFill = Color(0x59FFECE2),
     warningInk = Color(0xFF6B3420),
-    warningAction = Color(0xFF8A3A1E),
     successFill = Color(0x2634C759),
     successInk = Color(0xFF1F7A3E),
     chartIdle = Color(0xFFBFC4CE),
@@ -230,13 +217,11 @@ private val LightGlassPalette = GlassPalette(
     homeFabFill = Color(0xFF30343B),
     homeFabIcon = Color.White,
     homeSwitchOn = Color(0xFF4B4E55),
-    homeSwitchOff = Color(0xFFD4D7E0),
 )
 
 private val DarkGlassPalette = GlassPalette(
     isDark = true,
     baseTop = Color(0xFF0A0F1A),
-    baseBottom = Color(0xFF131C2E),
     ink = Color(0xFFF3F6FC),
     inkSoft = Color(0xFFA2ACC0),
     inkMuted = Color(0xFF6B758A),
@@ -254,9 +239,7 @@ private val DarkGlassPalette = GlassPalette(
     fillSoft = Color(0xFF1A2438).copy(alpha = 0.50f),
     fillSubtle = Color(0xFF1A2438).copy(alpha = 0.36f),
     cardBorder = Color(0xFFD6E2F7).copy(alpha = 0.16f),
-    cardSheen = Color(0xFFD6E2F7).copy(alpha = 0.10f),
     buttonFill = Color(0xFF202C44).copy(alpha = 0.84f),
-    buttonBorder = Color(0xFFD6E2F7).copy(alpha = 0.18f),
     inputFill = Color(0xFF1B263B).copy(alpha = 0.74f),
     segmentTrack = Color(0xFF0D1422).copy(alpha = 0.65f),
     segmentActive = Color(0xFF2A3852),
@@ -267,7 +250,6 @@ private val DarkGlassPalette = GlassPalette(
     track = Color(0xFFD6E2F7).copy(alpha = 0.18f),
     warningFill = Color(0xFF3A2419).copy(alpha = 0.78f),
     warningInk = Color(0xFFFFC29E),
-    warningAction = Color(0xFFFF9B6A),
     successFill = Color(0xFF143522).copy(alpha = 0.78f),
     successInk = Color(0xFF7BE39A),
     chartIdle = Color(0xFF475570),
@@ -279,7 +261,6 @@ private val DarkGlassPalette = GlassPalette(
     homeFabFill = Color(0xFFE9EFF8),
     homeFabIcon = Color(0xFF0E1420),
     homeSwitchOn = Color(0xFF7B879E),
-    homeSwitchOff = Color(0xFF2B364B),
 )
 
 val LocalGlassPalette = staticCompositionLocalOf { LightGlassPalette }
@@ -288,7 +269,6 @@ val LocalFollowSystemFont = staticCompositionLocalOf { false }
 object Glass {
     val IsDark: Boolean @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.isDark
     val BaseTop: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.baseTop
-    val BaseBottom: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.baseBottom
     val Ink: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.ink
     val InkSoft: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.inkSoft
     val InkMuted: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.inkMuted
@@ -317,7 +297,6 @@ object Glass {
     val Track: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.track
     val WarningFill: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.warningFill
     val WarningInk: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.warningInk
-    val WarningAction: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.warningAction
     val SuccessFill: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.successFill
     val SuccessInk: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.successInk
     val ChartIdle: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.chartIdle
@@ -329,7 +308,6 @@ object Glass {
     val HomeFabFill: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.homeFabFill
     val HomeFabIcon: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.homeFabIcon
     val HomeSwitchOn: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.homeSwitchOn
-    val HomeSwitchOff: Color @Composable @ReadOnlyComposable get() = LocalGlassPalette.current.homeSwitchOff
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -643,10 +621,6 @@ private fun resolveColorScheme(
     ThemeSeed.GRAPHITE -> if (darkTheme) GraphiteDarkColorScheme else GraphiteLightColorScheme
 }
 
-/**
- * 将 Material 3 Expressive 动态/预设 ColorScheme 映射到全站语义调色板，
- * 以实色 Tonal Surface 分层取代全屏模糊玻璃，回归原生 Android 旗舰质感。
- */
 private fun paletteFromColorScheme(scheme: ColorScheme, isDark: Boolean): GlassPalette {
     val bg = scheme.surfaceContainerLow
     val cardOn = if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
@@ -654,7 +628,6 @@ private fun paletteFromColorScheme(scheme: ColorScheme, isDark: Boolean): GlassP
     return GlassPalette(
         isDark = isDark,
         baseTop = bg,
-        baseBottom = bg,
         ink = scheme.onSurface,
         inkSoft = scheme.onSurfaceVariant,
         inkMuted = scheme.onSurfaceVariant.copy(alpha = if (isDark) 0.65f else 0.72f),
@@ -672,9 +645,7 @@ private fun paletteFromColorScheme(scheme: ColorScheme, isDark: Boolean): GlassP
         fillSoft = scheme.surfaceContainer,
         fillSubtle = scheme.surfaceContainer,
         cardBorder = scheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.55f),
-        cardSheen = Color.Transparent,
         buttonFill = scheme.secondaryContainer,
-        buttonBorder = scheme.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.50f),
         inputFill = scheme.surfaceContainerHigh,
         segmentTrack = scheme.surfaceContainerHigh,
         segmentActive = if (isDark) scheme.secondaryContainer else scheme.surfaceContainerLowest,
@@ -685,7 +656,6 @@ private fun paletteFromColorScheme(scheme: ColorScheme, isDark: Boolean): GlassP
         track = scheme.surfaceContainerHighest,
         warningFill = if (isDark) Color(0xFF3B2418) else Color(0xFFFFECE2),
         warningInk = if (isDark) Color(0xFFFFCDB4) else Color(0xFF6B3420),
-        warningAction = if (isDark) Color(0xFFFFB48A) else Color(0xFF9A3D1F),
         successFill = if (isDark) Color(0xFF143524) else Color(0xFFDDF5E4),
         successInk = if (isDark) Color(0xFF8BE5A8) else Color(0xFF146C35),
         chartIdle = scheme.outlineVariant,
@@ -697,7 +667,6 @@ private fun paletteFromColorScheme(scheme: ColorScheme, isDark: Boolean): GlassP
         homeFabFill = scheme.primaryContainer,
         homeFabIcon = scheme.onPrimaryContainer,
         homeSwitchOn = scheme.primary,
-        homeSwitchOff = scheme.surfaceContainerHighest,
     )
 }
 
@@ -764,49 +733,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-class Glow(val color: Color, val alpha: Float, val x: Float, val y: Float, val radius: Dp, val blur: Dp)
-
-private val LightListGlows = listOf(
-    Glow(Color(0xFFFFFFFF), 0.75f, x = 0.14f, y = 0.10f, radius = 190.dp, blur = 80.dp),
-    Glow(Color(0xFFF0F2F6), 0.70f, x = 0.90f, y = 0.44f, radius = 175.dp, blur = 75.dp),
-    Glow(Color(0xFFE9ECF2), 0.45f, x = 0.20f, y = 0.90f, radius = 185.dp, blur = 85.dp),
-)
-
-private val DarkListGlows = listOf(
-    Glow(Color(0xFF1C355E), 0.56f, x = 0.14f, y = 0.10f, radius = 195.dp, blur = 85.dp),
-    Glow(Color(0xFF242D52), 0.50f, x = 0.90f, y = 0.44f, radius = 180.dp, blur = 80.dp),
-    Glow(Color(0xFF152A47), 0.52f, x = 0.20f, y = 0.90f, radius = 190.dp, blur = 90.dp),
-)
-
-private val LightEditGlows = listOf(
-    Glow(Color(0xFFFFFFFF), 0.72f, x = 0.88f, y = 0.08f, radius = 190.dp, blur = 80.dp),
-    Glow(Color(0xFFF0F2F6), 0.68f, x = 0.08f, y = 0.42f, radius = 175.dp, blur = 75.dp),
-    Glow(Color(0xFFECEFF4), 0.50f, x = 0.90f, y = 0.76f, radius = 180.dp, blur = 85.dp),
-    Glow(Color(0xFFE9ECF2), 0.42f, x = 0.16f, y = 0.98f, radius = 170.dp, blur = 85.dp),
-)
-
-private val DarkEditGlows = listOf(
-    Glow(Color(0xFF1D355C), 0.54f, x = 0.88f, y = 0.08f, radius = 195.dp, blur = 85.dp),
-    Glow(Color(0xFF252E52), 0.48f, x = 0.08f, y = 0.42f, radius = 180.dp, blur = 80.dp),
-    Glow(Color(0xFF1B3054), 0.46f, x = 0.90f, y = 0.76f, radius = 185.dp, blur = 85.dp),
-    Glow(Color(0xFF152946), 0.48f, x = 0.16f, y = 0.98f, radius = 175.dp, blur = 85.dp),
-)
-
-val ListGlows: List<Glow>
-    @Composable @ReadOnlyComposable
-    get() = if (Glass.IsDark) DarkListGlows else LightListGlows
-
-val EditGlows: List<Glow>
-    @Composable @ReadOnlyComposable
-    get() = if (Glass.IsDark) DarkEditGlows else LightEditGlows
-
-private val GLOW_EDGE = listOf(-2f to 0.98f, -1f to 0.84f, 0f to 0.5f, 1f to 0.16f, 2f to 0.02f, 2.5f to 0f)
-
 @Composable
-fun Modifier.glassBackground(glows: List<Glow>): Modifier {
-    val bg = Glass.BaseTop
-    return background(bg)
-}
+fun Modifier.glassBackground(): Modifier = background(Glass.BaseTop)
 
 fun Modifier.fadeTopEdge(enabled: Boolean = true, height: Dp = 16.dp): Modifier =
     if (!enabled) {
@@ -829,8 +757,6 @@ fun Modifier.fadeTopEdge(enabled: Boolean = true, height: Dp = 16.dp): Modifier 
         }
     }
 
-val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
-
 @Composable
 fun GlassDivider(modifier: Modifier = Modifier) {
     Box(
@@ -845,31 +771,12 @@ fun cardShape(radius: Dp = 28.dp) = RoundedRectangle(radius)
 
 val PillShape = Capsule(RoundedCornerStyle.Circular)
 
-private fun DrawScope.drawGlassSurface(fill: Color, sheen: Color) {
-    val topAlpha = (fill.alpha * 1.24f).coerceAtMost(0.92f)
-    val bottomAlpha = (fill.alpha * 0.92f).coerceAtMost(0.84f)
-    drawRect(
-        Brush.verticalGradient(
-            listOf(fill.copy(alpha = topAlpha), fill.copy(alpha = bottomAlpha)),
-        ),
-    )
-    drawRect(
-        Brush.linearGradient(
-            0f to sheen,
-            0.48f to Color.Transparent,
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-        ),
-    )
-}
-
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     shape: RoundedRectangle = cardShape(),
     fill: Color = Glass.Fill,
     rim: Float = 1f,
-    backdrop: Backdrop = LocalGlassBackdrop.current,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     onClick: (() -> Unit)? = null,
@@ -902,17 +809,12 @@ fun GlassCard(
     )
 }
 
-/**
- * Material 3 Expressive Tonal 实色卡片容器：
- * 以清晰色阶分层与 0.75 dp 极细描边替代模糊玻璃，兼顾原生 Android 实体质感与 120Hz 满帧性能。
- */
 @Composable
 fun GlassLightCard(
     modifier: Modifier = Modifier,
     shape: RoundedRectangle = cardShape(22.dp),
     fill: Color = Glass.HomeCardOnFill,
     rim: Float = 0.85f,
-    backdrop: Backdrop = LocalGlassBackdrop.current,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     onClick: (() -> Unit)? = null,
@@ -963,9 +865,6 @@ fun GlassLightCard(
     )
 }
 
-/**
- * 统一极简二级页顶栏（最小高 56 dp）：左返回箭头（48 × 48 dp 触控区），居中 20 sp SemiBold 标题，右侧可选操作区。
- */
 @Composable
 fun PaneSubTopBar(
     title: String,
@@ -1048,7 +947,6 @@ fun PaneSubTopBar(
 @Composable
 fun PaneLiquidGlassNavBar(
     selectedIndex: Int,
-    pageBackdrop: Backdrop,
     isCompact: Boolean,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -1128,7 +1026,6 @@ fun PaneLiquidGlassNavBar(
         scheme.surfaceContainerLowest.copy(alpha = 0.92f)
     }
     val dockBorder = scheme.outlineVariant.copy(alpha = if (palette.isDark) 0.45f else 0.60f)
-    // 静止时为 M3 secondaryContainer 主题胶囊，滑动/拖动时褪为高透色散光学水珠
     val restingPillFill = scheme.secondaryContainer.copy(alpha = (if (palette.isDark) 0.92f else 0.90f) * (1f - dropletProgress))
     val dropletBorder = if (palette.isDark) {
         Color.White.copy(alpha = 0.36f * dropletProgress)
@@ -1322,7 +1219,7 @@ fun PaneLiquidGlassNavBar(
 fun LiquidButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop = LocalGlassBackdrop.current,
+    enabled: Boolean = true,
     tint: Color? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp),
     onClickLabel: String? = null,
@@ -1333,7 +1230,7 @@ fun LiquidButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed && enabled) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "press",
     )
@@ -1349,9 +1246,10 @@ fun LiquidButton(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = if (enabled) 1f else 0.45f
             }
             .shadow(
-                elevation = if (tint != null) 4.dp else 0.dp,
+                elevation = if (tint != null && enabled) 4.dp else 0.dp,
                 shape = PillShape,
                 ambientColor = palette.shadow,
                 spotColor = palette.shadow,
@@ -1359,6 +1257,7 @@ fun LiquidButton(
             .clip(PillShape)
             .background(containerColor, PillShape)
             .clickable(
+                enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
                 onClickLabel = onClickLabel,
@@ -1423,10 +1322,6 @@ fun <T> GlassSegmentedSelector(
     }
 }
 
-/**
- * Material 3 Expressive 实体触感开关：
- * 开启态饱满主题主色轨道 + 大圆钮内嵌主题色对勾；关闭态实色轨道 + 清晰轮廓边框 + 较小圆钮，按压弹性膨胀。
- */
 @Composable
 fun GlassSwitch(
     checked: Boolean,
@@ -1534,9 +1429,6 @@ fun GlassSwitch(
     }
 }
 
-/**
- * 首页闹钟专用 Material 3 Expressive 实体开关（与全局设置页完全统一）。
- */
 @Composable
 fun HomeAlarmSwitch(
     checked: Boolean,
@@ -1598,7 +1490,6 @@ object GlassIcons {
     val ChevronDown = strokeIcon("ChevronDown", "M6 9l6 6 6-6")
     val Plus = strokeIcon("Plus", "M12 5v14M5 12h14", width = 2.2f)
     val Close = strokeIcon("Close", "M6 6l12 12M18 6L6 18")
-    val More = strokeIcon("More", "M5 12h.01M12 12h.01M19 12h.01", width = 3f)
     val Settings = strokeIcon(
         "Settings",
         "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" +

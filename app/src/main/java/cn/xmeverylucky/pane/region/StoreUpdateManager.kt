@@ -1,6 +1,5 @@
 package cn.xmeverylucky.pane.region
 
-import android.app.Activity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,8 +18,8 @@ interface StoreUpdateManager {
     val pendingPrompt: StateFlow<StoreUpdatePrompt?>
 
     fun onAppReady(scope: CoroutineScope)
-    fun checkManually(activity: Activity, scope: CoroutineScope)
-    fun confirmUpdatePrompt(activity: Activity)
+    fun checkManually(scope: CoroutineScope)
+    fun confirmUpdatePrompt()
     fun dismissUpdatePrompt()
     fun onPrivacyRevoked()
 }

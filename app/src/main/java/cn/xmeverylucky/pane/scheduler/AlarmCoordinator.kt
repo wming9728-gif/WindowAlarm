@@ -1,6 +1,7 @@
 package cn.xmeverylucky.pane.scheduler
 
 import android.content.Context
+import android.net.Uri
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.AlarmStore
 import cn.xmeverylucky.pane.data.AppSettings
@@ -16,11 +17,19 @@ import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.region.StoreUpdateManager
 import cn.xmeverylucky.pane.ring.GentleReminderNotifier
 import cn.xmeverylucky.pane.ring.RingService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 核心闹钟业务协调器：收口闹钟增删改、贪睡/结束本轮、孤儿铃声清理与隐私协议状态切换。
@@ -35,6 +44,11 @@ class AlarmCoordinator(
     private val stopAlarmRinging: (Long) -> Unit = { RingService.stopIfRinging(appContext, it) },
     private val onCancelTimerForPrivacyRevoke: () -> Unit = {},
 ) {
+
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val protectedDraftRingtones = ConcurrentHashMap.newKeySet<String>()
+    private val pendingUndoRingtones = ConcurrentHashMap<Long, String>()
+    private val pendingUndoJobs = ConcurrentHashMap<Long, Job>()
 
     fun saveAlarm(draft: Alarm): Alarm {
         val wasRinging = draft.id > 0L && isAlarmRinging(draft.id)
@@ -82,19 +96,60 @@ class AlarmCoordinator(
         stopAlarmRinging(alarm.id)
         scheduler.cancel(alarm.id)
         store.delete(alarm.id)
+        pendingUndoJobs.remove(alarm.id)?.cancel()
         if (pruneImmediately) {
+            pendingUndoRingtones.remove(alarm.id)
             pruneUnusedRingtones()
+        } else {
+            val uri = alarm.ringtoneUri
+            if (!uri.isNullOrBlank()) {
+                pendingUndoRingtones[alarm.id] = uri
+            }
+            // 在 Application 作用域定时回收，防止用户删完闹钟 5 秒内切 Tab 或跳转导致撤销条协程取消而漏清理
+            pendingUndoJobs[alarm.id] = backgroundScope.launch {
+                delay(UNDO_PRUNE_DELAY_MS)
+                pendingUndoRingtones.remove(alarm.id)
+                pendingUndoJobs.remove(alarm.id)
+                pruneUnusedRingtones()
+            }
         }
     }
 
     fun restoreAlarm(alarm: Alarm): Alarm {
+        pendingUndoJobs.remove(alarm.id)?.cancel()
+        pendingUndoRingtones.remove(alarm.id)
         val saved = store.upsert(prepareForSave(alarm))
         scheduler.sync(saved)
         return saved
     }
 
+    suspend fun importRingtone(source: Uri): Result<Uri> = withContext(Dispatchers.IO) {
+        RingtoneFiles.import(appContext, source).onSuccess { uri ->
+            protectedDraftRingtones.add(uri.toString())
+        }
+    }
+
+    fun protectDraftRingtone(uri: String?) {
+        if (!uri.isNullOrBlank()) {
+            protectedDraftRingtones.add(uri)
+        }
+    }
+
+    fun releaseDraftRingtones(uris: Collection<String>) {
+        if (uris.isNotEmpty()) {
+            protectedDraftRingtones.removeAll(uris.toSet())
+            pruneUnusedRingtones()
+        }
+    }
+
     fun pruneUnusedRingtones() {
-        RingtoneFiles.prune(appContext, store.alarms.value.map { it.ringtoneUri })
+        RingtoneFiles.pruneAsync(appContext) {
+            buildList {
+                store.alarms.value.forEach { add(it.ringtoneUri) }
+                addAll(protectedDraftRingtones)
+                addAll(pendingUndoRingtones.values)
+            }
+        }
     }
 
     fun deleteDisabledOneShots() {
@@ -144,7 +199,6 @@ class AlarmCoordinator(
     fun scheduleQuickNap(minutes: Int, now: Instant = Instant.now()): Alarm {
         val safeMinutes = minutes.coerceAtLeast(1)
         val zone = settings.alarmZone()
-        // 清理既有快捷小睡，保持单次小睡语义清晰
         store.alarms.value
             .filter { it.autoDeleteAfterDismiss }
             .forEach { existing ->
@@ -298,11 +352,16 @@ class AlarmCoordinator(
     }
 
     companion object {
+        private const val UNDO_PRUNE_DELAY_MS = 5_500L
+
         internal fun resolveToggleDecision(
             alarm: Alarm,
             requestedEnabled: Boolean,
             isActivelyRinging: Boolean,
         ): ToggleDecision {
+            if (!requestedEnabled && alarm.autoDeleteAfterDismiss) {
+                return ToggleDecision.STOP_AND_DELETE
+            }
             if (!isActivelyRinging) return ToggleDecision.NORMAL_TOGGLE
             if (!requestedEnabled || !alarm.isRepeating) {
                 return if (alarm.autoDeleteAfterDismiss) {

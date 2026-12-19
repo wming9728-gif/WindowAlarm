@@ -55,8 +55,6 @@ import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.timer.TimerEngine
 import cn.xmeverylucky.pane.timer.TimerSnapshot
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -80,9 +78,7 @@ fun TimerScreen(
     onAddOneMinute: () -> Unit,
     onDismissFinished: () -> Unit,
     onRestart: () -> Unit,
-    onSelectMainTab: (Int) -> Unit,
     onOpenSettings: () -> Unit,
-    showBottomNav: Boolean = true,
 ) {
     // 仅驱动本页可见期间的界面帧刷新，离开组合树即停止重绘，绝不影响底层走表与到期响铃
     var nowElapsedMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -105,24 +101,18 @@ fun TimerScreen(
     val scrollState = rememberScrollState()
     val settingsA11y = stringResource(R.string.settings_title)
 
-    val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
-
     val displaySec = ((remainingMs + 999L) / 1_000L).coerceAtLeast(0L)
     val hours = (displaySec / 3_600L).toInt()
     val minutes = ((displaySec % 3_600L) / 60L).toInt()
     val seconds = (displaySec % 60L).toInt()
     val formattedClock = TimerEngine.formatClock(remainingMs)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets),
-                ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -369,27 +359,6 @@ fun TimerScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // 共享 4 项透明液态水珠导航栏（选中 index = 3「倒计时」）
-        if (showBottomNav) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = horizontalPadding)
-                    .padding(bottom = 12.dp),
-            ) {
-                PaneLiquidGlassNavBar(
-                    selectedIndex = 3,
-                    pageBackdrop = pageLayer,
-                    isCompact = isCompactWidth,
-                    onSelectTab = onSelectMainTab,
-                )
-            }
         }
     }
 }

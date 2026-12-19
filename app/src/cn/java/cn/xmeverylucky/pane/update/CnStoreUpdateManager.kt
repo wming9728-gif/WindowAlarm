@@ -1,6 +1,5 @@
 package cn.xmeverylucky.pane.update
 
-import android.app.Activity
 import android.content.Context
 import android.widget.Toast
 import cn.xmeverylucky.pane.BuildConfig
@@ -70,11 +69,11 @@ class CnStoreUpdateManager(
         }
     }
 
-    override fun checkManually(activity: Activity, scope: CoroutineScope) {
+    override fun checkManually(scope: CoroutineScope) {
         if (_isChecking.value) return
         if (!VivoSelfUpdateClient.isVivoDevice()) {
-            if (!VivoSelfUpdateClient.launchStoreUpdate(activity)) {
-                Toast.makeText(activity, activity.getString(R.string.about_update_no_store), Toast.LENGTH_SHORT).show()
+            if (!VivoSelfUpdateClient.launchStoreUpdate(appContext)) {
+                Toast.makeText(appContext, appContext.getString(R.string.about_update_no_store), Toast.LENGTH_SHORT).show()
             }
             return
         }
@@ -86,16 +85,16 @@ class CnStoreUpdateManager(
                     is StoreUpdateCheckResult.UpToDate -> {
                         clearAvailable(recordCheckTime = true)
                         Toast.makeText(
-                            activity,
-                            activity.getString(R.string.about_update_up_to_date),
+                            appContext,
+                            appContext.getString(R.string.about_update_up_to_date),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
                     is StoreUpdateCheckResult.Unavailable -> {
-                        if (!VivoSelfUpdateClient.launchStoreUpdate(activity)) {
+                        if (!VivoSelfUpdateClient.launchStoreUpdate(appContext)) {
                             Toast.makeText(
-                                activity,
-                                activity.getString(R.string.about_update_no_store),
+                                appContext,
+                                appContext.getString(R.string.about_update_no_store),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -107,13 +106,13 @@ class CnStoreUpdateManager(
         }
     }
 
-    override fun confirmUpdatePrompt(activity: Activity) {
+    override fun confirmUpdatePrompt() {
         _pendingPrompt.value = null
         val options = StoreUpdateProtocol.DEFAULT_VIVO_OPTIONS.copy(
             grayApkId = cachedInfo?.grayApkId,
         )
-        if (!VivoSelfUpdateClient.launchStoreUpdate(activity, options)) {
-            Toast.makeText(activity, activity.getString(R.string.about_update_no_store), Toast.LENGTH_SHORT).show()
+        if (!VivoSelfUpdateClient.launchStoreUpdate(appContext, options)) {
+            Toast.makeText(appContext, appContext.getString(R.string.about_update_no_store), Toast.LENGTH_SHORT).show()
         }
     }
 

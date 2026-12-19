@@ -16,6 +16,8 @@ object MissedAlarmNotifier {
     enum class MissedReason {
         POWER_OFF,
         DELAYED,
+        TIMEOUT,
+        REPLACED,
     }
 
     private const val NOTIFICATION_ID_BASE = 1000
@@ -44,6 +46,8 @@ object MissedAlarmNotifier {
         val bodyRes = when (reason) {
             MissedReason.POWER_OFF -> R.string.missed_alarm_body_format
             MissedReason.DELAYED -> R.string.missed_alarm_delayed_body_format
+            MissedReason.TIMEOUT -> R.string.missed_alarm_timeout_body_format
+            MissedReason.REPLACED -> R.string.missed_alarm_replaced_body_format
         }
         val notification = NotificationCompat.Builder(context, App.CHANNEL_MISSED)
             .setSmallIcon(R.drawable.ic_stat_alarm)

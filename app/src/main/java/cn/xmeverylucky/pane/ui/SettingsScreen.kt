@@ -46,8 +46,6 @@ import cn.xmeverylucky.pane.data.HomeLayoutConfig
 import cn.xmeverylucky.pane.data.ThemeMode
 import cn.xmeverylucky.pane.data.ThemeSeed
 import cn.xmeverylucky.pane.format.placeName
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.time.ZoneId
 
 @Composable
@@ -72,7 +70,6 @@ fun SettingsScreen(
     hasStoreUpdate: Boolean = false,
     onOpenAbout: () -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
@@ -120,14 +117,12 @@ fun SettingsScreen(
         null
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                 PaneSubTopBar(
                     title = stringResource(R.string.settings_title),
                     onBack = onBack,
@@ -211,7 +206,6 @@ fun SettingsScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 

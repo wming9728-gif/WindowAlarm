@@ -30,6 +30,7 @@ enum class PermissionIssue(@param:StringRes val messageRes: Int) {
     RING_CHANNEL(R.string.issue_ring_channel),
     LOCK_SCREEN_POPUP(R.string.issue_lock_screen_popup),
     AUTOSTART(R.string.issue_autostart),
+    UNUSED_APP_RESTRICTIONS(R.string.issue_unused_app_restrictions),
 }
 
 data class PermissionSnapshot(
@@ -53,11 +54,21 @@ data class PermissionSnapshot(
  */
 object PermissionCoordinator {
 
+    fun areNotificationsAvailable(context: Context): Boolean {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
     fun inspect(context: Context, scheduler: AlarmScheduler): PermissionSnapshot {
         val issues = mutableListOf<PermissionIssue>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!areNotificationsAvailable(context)) {
             issues += PermissionIssue.NOTIFICATIONS
         }
         if (!scheduler.canScheduleExact()) issues += PermissionIssue.EXACT_ALARM
@@ -80,6 +91,9 @@ object PermissionCoordinator {
         }
         val unusedRestrictionsEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             runCatching { !context.packageManager.isAutoRevokeWhitelisted }.getOrDefault(false)
+        if (unusedRestrictionsEnabled) {
+            issues += PermissionIssue.UNUSED_APP_RESTRICTIONS
+        }
         return PermissionSnapshot(
             issues = issues,
             batteryIgnoring = ignoringBattery,
@@ -93,22 +107,24 @@ object PermissionCoordinator {
         batteryIgnoring: Boolean,
         onAlreadyGranted: () -> Unit,
     ) {
+        if (areNotificationsAvailable(activity)) {
+            onAlreadyGranted()
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
+            val runtimeGranted = ContextCompat.checkSelfPermission(
                 activity,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
-            if (granted) {
-                onAlreadyGranted()
-                return
-            }
-            val settings = App.of(activity).settings
-            val canPromptInApp = !settings.hasPromptedNotification() ||
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
-            if (canPromptInApp) {
-                settings.markNotificationPrompted()
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                return
+            if (!runtimeGranted) {
+                val settings = App.of(activity).settings
+                val canPromptInApp = !settings.hasPromptedNotification() ||
+                    ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+                if (canPromptInApp) {
+                    settings.markNotificationPrompted()
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    return
+                }
             }
         }
         fixIssue(activity, PermissionIssue.NOTIFICATIONS, batteryIgnoring)
@@ -124,7 +140,12 @@ object PermissionCoordinator {
                 return
             }
             PermissionIssue.AUTOSTART -> {
+                App.of(context).scheduler.acknowledgeAutostartFixedForCurrentBoot()
                 oem.openAutostart(context)
+                return
+            }
+            PermissionIssue.UNUSED_APP_RESTRICTIONS -> {
+                oem.openAntiFreeze(context)
                 return
             }
             PermissionIssue.RING_CHANNEL -> {

@@ -83,7 +83,6 @@ private fun buildReport(context: Context): String {
         "Notifications: ${nm.areNotificationsEnabled()}",
         "Full screen intent: ${Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()}",
         "Ring channel importance: ${RingService.ringChannelImportance(context)} (4 = HIGH)",
-        "Overlay permission: ${Settings.canDrawOverlays(context)}",
         "Lock screen popup failed: ${RingService.lockScreenPopupFailed(context)}",
         "Ignoring battery opt: ${context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)}",
         "Boot broadcast blocked: ${scheduler.bootBroadcastBlocked()}",

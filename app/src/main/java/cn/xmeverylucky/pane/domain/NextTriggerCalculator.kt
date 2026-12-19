@@ -10,11 +10,12 @@ import java.time.temporal.ChronoUnit
 import kotlin.random.Random
 
 /**
- * 单次响铃的行为约束状态：控制是否允许贪睡及是否启用普通时段闹钟末次强制滑动兜底。
+ * 单次响铃的行为约束状态：控制是否允许贪睡、是否启用普通时段闹钟末次强制滑动兜底，以及本时段内是否仍有后续刻度点。
  */
-data class RingBehavior(
+data class RingBehavior @JvmOverloads constructor(
     val canSnooze: Boolean,
     val isFinalWindowSafeguard: Boolean,
+    val hasRemainingWindowOccurrences: Boolean = false,
 )
 
 object NextTriggerCalculator {
@@ -72,6 +73,33 @@ object NextTriggerCalculator {
         return gridBoundsInWindow(alarm, GRID_VALIDATION_DATE) != null
     }
 
+    /**
+     * 按与真实调度完全一致的整点刻度网格规则采样时段内前若干个响铃时刻，供预览动画与界面展示使用。
+     */
+    fun sampleRepeatWindowTimes(
+        windowStart: java.time.LocalTime,
+        windowEnd: java.time.LocalTime?,
+        intervalMinutes: Int,
+        limit: Int = 3,
+    ): List<java.time.LocalTime> {
+        if (limit <= 0) return emptyList()
+        val probe = Alarm(
+            mode = AlarmMode.REPEAT_IN_WINDOW,
+            windowStart = windowStart,
+            windowEnd = windowEnd ?: windowStart,
+            intervalMinutes = intervalMinutes.coerceAtLeast(1),
+        )
+        val (firstGrid, lastGrid) = gridBoundsInWindow(probe, GRID_VALIDATION_DATE) ?: return emptyList()
+        val step = probe.intervalMinutes.toLong()
+        val result = ArrayList<java.time.LocalTime>(limit)
+        var current = firstGrid
+        while (!current.isAfter(lastGrid) && result.size < limit) {
+            result.add(current.toLocalTime())
+            current = current.plusMinutes(step)
+        }
+        return result
+    }
+
     fun currentWindowEnd(
         alarm: Alarm,
         at: Instant,
@@ -126,14 +154,30 @@ object NextTriggerCalculator {
         defaultZone: ZoneId,
     ): RingBehavior {
         if (isTest || alarm == null) {
-            return RingBehavior(canSnooze = false, isFinalWindowSafeguard = false)
+            return RingBehavior(
+                canSnooze = false,
+                isFinalWindowSafeguard = false,
+                hasRemainingWindowOccurrences = false,
+            )
         }
         val canSnooze = computeSnoozeTarget(alarm, firedAt, defaultZone) != null
+        val zone = zoneOf(alarm, defaultZone)
+        val active = if (alarm.mode == AlarmMode.REPEAT_IN_WINDOW) {
+            activeWindow(alarm, firedAt, zone, DEFAULT_POST_END_GRACE_SECONDS)
+        } else {
+            null
+        }
+        val hasRemaining = active != null && hasOccurrenceAfter(alarm, active.date, zone, firedAt.plusSeconds(1))
         val isFinalSafeguard = alarm.mode == AlarmMode.REPEAT_IN_WINDOW &&
             alarm.habitType == HabitType.NONE &&
             alarm.reminderStyle == ReminderStyle.FULL_ALARM &&
-            !hasRemainingGridPointsInWindow(alarm, firedAt, defaultZone)
-        return RingBehavior(canSnooze = canSnooze, isFinalWindowSafeguard = isFinalSafeguard)
+            active != null &&
+            !hasRemaining
+        return RingBehavior(
+            canSnooze = canSnooze,
+            isFinalWindowSafeguard = isFinalSafeguard,
+            hasRemainingWindowOccurrences = hasRemaining,
+        )
     }
 
     fun firstOneShotDate(alarm: Alarm, now: Instant, defaultZone: ZoneId): LocalDate {
@@ -174,7 +218,8 @@ object NextTriggerCalculator {
         postEndGraceSeconds: Long,
     ): ActiveWindow? {
         val day = at.atZone(zone).toLocalDate()
-        val candidates = arrayOf(day.minusDays(1), day)
+        // 覆盖跨午夜超长时段第三日凌晨缓冲期（day - 2）与 00:00 起始窗口前置 60 秒容差（day + 1）
+        val candidates = arrayOf(day.minusDays(2), day.minusDays(1), day, day.plusDays(1))
         // 优先匹配严格落在窗口本体内的日程，避免相邻日窗口在尾随缓冲期内误抢占
         for (candidate in candidates) {
             if (!matchesDate(alarm, candidate)) continue

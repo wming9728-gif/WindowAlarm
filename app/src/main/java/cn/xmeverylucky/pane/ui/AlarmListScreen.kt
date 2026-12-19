@@ -121,24 +121,17 @@ import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.format.describeDays
 import cn.xmeverylucky.pane.format.describeMainTime
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
-import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.formatRelativeDay
+import cn.xmeverylucky.pane.format.formatRemainingSummary
 import cn.xmeverylucky.pane.format.formatShortMonthDay
 import cn.xmeverylucky.pane.format.formatShortSkipDate
 import cn.xmeverylucky.pane.format.formatSkipButtonLabel
+import cn.xmeverylucky.pane.format.formatZoneOffsetDiff
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.narrowWeekdayLabel
 import cn.xmeverylucky.pane.format.placeName
 import cn.xmeverylucky.pane.format.shortWeekday
 import cn.xmeverylucky.pane.ui.permission.PermissionIssue
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.RoundedRectangle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,14 +160,15 @@ fun AlarmListScreen(
     onScheduleQuickNap: (Int) -> Unit = {},
     onCancelQuickNap: (Alarm) -> Unit = {},
     onSwitchBackHome: () -> Unit = {},
+    systemZoneMismatch: AppSettings.SystemZoneMismatch? = null,
+    onUseSystemZoneTemporarily: (String) -> Unit = {},
+    onUpdateHomeToSystemZone: (String) -> Unit = {},
+    onDismissSystemZoneMismatch: (String) -> Unit = {},
     onOpenSettings: () -> Unit,
-    onOpenWorldClock: () -> Unit,
     showLockScreenTestBanner: Boolean = false,
     onDismissLockScreenTestBanner: () -> Unit = {},
     onOpenLockScreenTest: () -> Unit,
     onAdd: () -> Unit,
-    onOpenHabits: () -> Unit,
-    onOpenTimer: () -> Unit,
     onEdit: (Alarm) -> Unit,
     onQuickUpdate: (Alarm) -> Unit,
     onToggle: (Alarm, Boolean) -> Unit,
@@ -184,7 +178,6 @@ fun AlarmListScreen(
     onDelete: (Alarm) -> Unit,
     onRestore: (Alarm) -> Unit,
     onUndoExpired: () -> Unit,
-    showBottomNav: Boolean = true,
 ) {
     var now by remember { mutableStateOf(Instant.now()) }
     val context = LocalContext.current
@@ -262,18 +255,12 @@ fun AlarmListScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val safeTopHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
-
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(safeTopHorizontal),
-                ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(safeTopHorizontal),
+        ) {
                     HomeTopHeroHeader(
                         showNextAlarm = layoutConfig.showNextAlarm,
                         upcoming = upcoming,
@@ -298,6 +285,17 @@ fun AlarmListScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
+                        if (systemZoneMismatch != null) {
+                            item(key = "system-zone-mismatch-banner") {
+                                SystemZoneMismatchBanner(
+                                    mismatch = systemZoneMismatch,
+                                    horizontalPadding = cardInnerPadding,
+                                    onUseTemporarily = { onUseSystemZoneTemporarily(systemZoneMismatch.systemZone.id) },
+                                    onUpdateHome = { onUpdateHomeToSystemZone(systemZoneMismatch.systemZone.id) },
+                                    onKeepCurrent = { onDismissSystemZoneMismatch(systemZoneMismatch.systemZone.id) },
+                                )
+                            }
+                        }
                         if (showLockScreenTestBanner) {
                             item(key = "lock-test-tip-banner") {
                                 HomeLockScreenTestBanner(
@@ -413,12 +411,10 @@ fun AlarmListScreen(
                             }
                         }
                     }
-                }
-            }
         }
 
-        // 底部层级：上层为独立悬浮新建闹钟按钮与撤销条，底层为平行铺开的 4 项透明液态玻璃导航栏
-        val dockReserveBottom = if (showBottomNav) 12.dp else (if (isCompactWidth) 58.dp else 62.dp) + 24.dp
+        // 底部层级：悬浮新建闹钟按钮与撤销条（常驻底部导航栏由 PaneAppRoot 统一托管）
+        val dockReserveBottom = (if (isCompactWidth) 60.dp else 64.dp) + 24.dp
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -430,7 +426,6 @@ fun AlarmListScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HomeFloatingAddButton(
-                backdrop = pageLayer,
                 onClick = onAdd,
             )
 
@@ -439,7 +434,6 @@ fun AlarmListScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = cardShape(20.dp),
                     fill = Glass.Fill,
-                    backdrop = pageLayer,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Row(
@@ -462,7 +456,6 @@ fun AlarmListScreen(
                                 onRestore(deleted)
                             },
                             modifier = Modifier.height(34.dp),
-                            backdrop = pageLayer,
                             tint = Glass.Accent,
                             contentPadding = PaddingValues(horizontal = 14.dp),
                         ) {
@@ -470,21 +463,6 @@ fun AlarmListScreen(
                         }
                     }
                 }
-            }
-
-            if (showBottomNav) {
-                PaneLiquidGlassNavBar(
-                    selectedIndex = 0,
-                    pageBackdrop = pageLayer,
-                    isCompact = isCompactWidth,
-                    onSelectTab = { index ->
-                        when (index) {
-                            1 -> onOpenWorldClock()
-                            2 -> onOpenHabits()
-                            3 -> onOpenTimer()
-                        }
-                    },
-                )
             }
         }
     }
@@ -575,11 +553,11 @@ private fun HomeTopHeroHeader(
                 } else {
                     val (alarm, at) = upcoming
                     val snoozing = alarm.snoozeAt != null && at.toEpochMilli() == alarm.snoozeAt
-                    val remaining = formatRemaining(now, at)
-                    val heroTitle = if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
-                        remaining
+                    val remaining = formatRemainingSummary(now, at)
+                    val heroTitle = if (remaining.isSoon) {
+                        remaining.text
                     } else {
-                        stringResource(R.string.list_hero_rings_in_format, remaining)
+                        stringResource(R.string.list_hero_rings_in_format, remaining.text)
                     }
                     val snoozePrefix = if (snoozing) stringResource(R.string.list_snoozing_prefix) else ""
                     val compactTime = formatCompactNextAlarm(at, now, appZone)
@@ -648,12 +626,8 @@ private fun HomeIconAction(
     }
 }
 
-/**
- * Material 3 Expressive 标志性大圆角方圆 FAB（primaryContainer 主题容器 + onPrimaryContainer 图标）。
- */
 @Composable
 private fun HomeFloatingAddButton(
-    backdrop: Backdrop,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -702,250 +676,99 @@ private fun HomeFloatingAddButton(
     }
 }
 
-/**
- * 平行铺开的 4 项透明液态玻璃导航栏，带可左右拖动且实时折射图标文字的悬浮水珠玻璃。
- */
 @Composable
-private fun HomeLiquidGlassNavBar(
-    pageBackdrop: Backdrop,
-    isCompact: Boolean,
-    onOpenWorldClock: () -> Unit,
-    onOpenHabits: () -> Unit,
-    onOpenTimer: () -> Unit,
+private fun SystemZoneMismatchBanner(
+    mismatch: AppSettings.SystemZoneMismatch,
+    horizontalPadding: Dp,
+    onUseTemporarily: () -> Unit,
+    onUpdateHome: () -> Unit,
+    onKeepCurrent: () -> Unit,
 ) {
-    val palette = LocalGlassPalette.current
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val dockHeight = if (isCompact) 58.dp else 62.dp
-    val dockPadding = 4.dp
-    val dockPaddingPx = with(density) { dockPadding.toPx() }
-    val tabCount = 4
-
-    val tabs = listOf(
-        Triple(GlassIcons.Clock, stringResource(R.string.list_nav_alarms), 0),
-        Triple(GlassIcons.WorldClock, stringResource(R.string.list_nav_world_clock_short), 1),
-        Triple(GlassIcons.Droplet, stringResource(R.string.list_nav_habits_short), 2),
-        Triple(GlassIcons.Hourglass, stringResource(R.string.list_nav_timer_short), 3),
-    )
-
-    var trackWidthPx by remember { mutableFloatStateOf(0f) }
-    var isDragging by remember { mutableStateOf(false) }
-    var isAnimatingTab by remember { mutableStateOf(false) }
-    val indicatorPos = remember { Animatable(0f) }
-    val activeSlot = indicatorPos.value.roundToInt().coerceIn(0, tabCount - 1)
-    val lensActive = isDragging || isAnimatingTab
-
-    // 静止时贴合胶囊；拖动/滑动时膨胀溢出底栏并开启强光学色散水珠透镜
-    val dropletProgress by animateFloatAsState(
-        targetValue = if (lensActive) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
-        label = "dropletProgress",
-    )
-    val dropletScaleX = 1f + 0.16f * dropletProgress
-    val dropletScaleY = 1f + 0.24f * dropletProgress
-
-    fun activateTab(index: Int) {
-        scope.launch {
-            isAnimatingTab = true
-            indicatorPos.animateTo(
-                targetValue = index.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-            when (index) {
-                0 -> Unit
-                1 -> {
-                    onOpenWorldClock()
-                    indicatorPos.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
-                }
-                2 -> {
-                    onOpenHabits()
-                    indicatorPos.snapTo(0f)
-                }
-                3 -> {
-                    onOpenTimer()
-                    indicatorPos.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
-                }
-            }
-            isAnimatingTab = false
-        }
-    }
-
-    // 极高透中性纯白玻璃底栏（背后滚动卡片清晰可见，绝不偏蓝）
-    val dockFill = if (palette.isDark) {
-        Color(0xFF181D26).copy(alpha = 0.36f)
-    } else {
-        Color.White.copy(alpha = 0.36f)
-    }
-    val dockBorder = if (palette.isDark) {
-        Color.White.copy(alpha = 0.22f)
-    } else {
-        Color.White.copy(alpha = 0.90f)
-    }
-    // 静止时柔和微亮胶囊，滑动时褪成几乎全透明的清澈光学水珠
-    val restingPillFill = if (palette.isDark) {
-        Color.White.copy(alpha = 0.12f * (1f - dropletProgress))
-    } else {
-        Color(0xFF18181B).copy(alpha = 0.065f * (1f - dropletProgress))
-    }
-    val dropletHighlightBorder = if (palette.isDark) {
-        Color.White.copy(alpha = 0.22f + 0.26f * dropletProgress)
-    } else {
-        Color.White.copy(alpha = 0.45f + 0.50f * dropletProgress)
-    }
-
-    // 内层 backdrop 采样「透明玻璃底座 + 4 个导航图标与文字」，供上方水珠实时折射放大
-    val dockLayer = rememberLayerBackdrop()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dockHeight)
-            .onSizeChanged { size ->
-                val inner = (size.width - dockPaddingPx * 2f).coerceAtLeast(1f)
-                trackWidthPx = inner
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        if (trackWidthPx > 0f) {
-                            val slotWidth = trackWidthPx / tabCount
-                            val target = ((offset.x - dockPaddingPx) / slotWidth - 0.5f)
-                                .coerceIn(0f, (tabCount - 1).toFloat())
-                            scope.launch { indicatorPos.snapTo(target) }
-                        }
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        if (trackWidthPx > 0f) {
-                            val slotWidth = trackWidthPx / tabCount
-                            val next = (indicatorPos.value + dragAmount / slotWidth)
-                                .coerceIn(0f, (tabCount - 1).toFloat())
-                            scope.launch { indicatorPos.snapTo(next) }
-                        }
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        val snapped = indicatorPos.value.roundToInt().coerceIn(0, tabCount - 1)
-                        activateTab(snapped)
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        scope.launch {
-                            indicatorPos.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
-                        }
-                    },
-                )
-            },
+    val systemCity = placeName(mismatch.systemZone)
+    val activeCity = placeName(mismatch.activeZone)
+    val diffText = formatZoneOffsetDiff(mismatch.offsetDiffSeconds)
+    GlassLightCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = cardShape(20.dp),
+        fill = Glass.WarningFill,
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 第 1 层：极通透纯白玻璃底座 + 4 个平行铺开的导航项（进入 dockLayer 供水珠实时折射）
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(dockLayer)
-                .drawBackdrop(
-                    backdrop = pageBackdrop,
-                    shape = { PillShape },
-                    effects = {
-                        blur(2.dp.toPx())
-                        lens(10.dp.toPx(), 20.dp.toPx(), depthEffect = false, chromaticAberration = false)
-                    },
-                    highlight = { Highlight(width = 1.dp, alpha = if (palette.isDark) 0.26f else 0.95f) },
-                    shadow = { Shadow(radius = 12.dp, color = palette.shadow) },
-                    onDrawSurface = {
-                        drawRect(dockFill)
-                    },
-                )
-                .border(0.75.dp, dockBorder, PillShape)
-                .padding(dockPadding),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            tabs.forEach { (icon, label, index) ->
-                val isSelected = activeSlot == index
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(PillShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClickLabel = label,
-                            onClick = { activateTab(index) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(21.dp),
-                            tint = if (isSelected) Glass.Ink else Glass.InkSoft,
-                        )
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) Glass.Ink else Glass.InkSoft,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
-        // 第 2 层：清澈液态水珠悬浮玻璃（拖动时膨胀溢出、无白雾、强凸镜色散折射下方图标文字）
-        if (trackWidthPx > 0f) {
-            val slotWidthPx = trackWidthPx / tabCount
-            val slotWidthDp = with(density) { slotWidthPx.toDp() }
-            val dropletHeight = dockHeight - dockPadding * 2
             Box(
                 modifier = Modifier
-                    .padding(dockPadding)
-                    .offset {
-                        IntOffset(x = (indicatorPos.value * slotWidthPx).roundToInt(), y = 0)
-                    }
-                    .size(width = slotWidthDp, height = dropletHeight)
-                    .graphicsLayer {
-                        scaleX = dropletScaleX
-                        scaleY = dropletScaleY
-                    }
-                    .then(
-                        if (dropletProgress > 0.02f) {
-                            Modifier.drawBackdrop(
-                                backdrop = dockLayer,
-                                shape = { PillShape },
-                                effects = {
-                                    lens(
-                                        refractionHeight = (20f * dropletProgress).dp.toPx(),
-                                        refractionAmount = (42f * dropletProgress).dp.toPx(),
-                                        depthEffect = true,
-                                        chromaticAberration = true,
-                                    )
-                                },
-                                highlight = { Highlight(width = 1.4.dp, alpha = if (palette.isDark) 0.50f else 1f) },
-                                shadow = { Shadow(radius = (12f * dropletProgress).dp, color = palette.shadow) },
-                                onDrawSurface = {
-                                    if (restingPillFill.alpha > 0.001f) {
-                                        drawRect(restingPillFill)
-                                    }
-                                    drawRect(Color.White.copy(alpha = 0.04f * dropletProgress))
-                                },
-                            )
-                        } else {
-                            Modifier.background(restingPillFill, PillShape)
-                        },
-                    )
-                    .border(0.75.dp, dropletHighlightBorder, PillShape),
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Glass.WarningInk.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = GlassIcons.Globe,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Glass.WarningInk,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.zone_mismatch_title_format, systemCity),
+                    fontSize = 14.5.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Glass.WarningInk,
+                )
+                Text(
+                    text = stringResource(R.string.zone_mismatch_desc_format, activeCity, diffText),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = Glass.Ink,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.zone_mismatch_action_temp),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Glass.OnAccent,
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(Glass.Accent)
+                    .clickable(role = Role.Button, onClick = onUseTemporarily)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Text(
+                text = stringResource(R.string.zone_mismatch_action_home),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.Ink,
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(Glass.Fill)
+                    .clickable(role = Role.Button, onClick = onUpdateHome)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.zone_mismatch_action_keep),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = Glass.InkSoft,
+                modifier = Modifier
+                    .clip(PillShape)
+                    .clickable(role = Role.Button, onClick = onKeepCurrent)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
     }
@@ -1244,7 +1067,15 @@ private fun AlarmCard(
     val ownZone = remember(alarm.zoneId, appZone) { NextTriggerCalculator.zoneOf(alarm, appZone) }
     val todayInOwnZone = now.atZone(ownZone).toLocalDate()
     val fixedZone = remember(alarm.zoneId, appZone) {
-        alarm.zoneId?.let { ZoneId.of(it) }?.takeIf { it.rules != appZone.rules }
+        alarm.zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() }?.takeIf { it.rules != appZone.rules }
+    }
+    val holidayOutdatedMaxYear = remember(alarm.scheduleMode, next, todayInOwnZone) {
+        if (!RegionConfig.supportsHolidaySchedule) return@remember null
+        if (alarm.scheduleMode != ScheduleMode.CN_WORKDAY && alarm.scheduleMode != ScheduleMode.CN_HOLIDAY) return@remember null
+        val calendar = RegionConfig.workdayCalendar
+        val checkYear = next?.atZone(ownZone)?.year ?: todayInOwnZone.year
+        val outdated = !calendar.isSupportedYear(todayInOwnZone.year) || !calendar.isSupportedYear(checkYear)
+        if (outdated) calendar.maxSupportedYear else null
     }
     val activeSkips = remember(alarm.skipDates, alarm.windowStart, alarm.windowEnd, now, ownZone) {
         activeSkippedDates(alarm, now, ownZone)
@@ -1326,7 +1157,6 @@ private fun AlarmCard(
             onLongClick = { menu = true },
             contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
         ) {
-            // 顶行：标签与规则 + Google Clock 风格圆形展开/收起按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1367,7 +1197,6 @@ private fun AlarmCard(
 
             Spacer(Modifier.height(4.dp))
 
-            // 主行：醒目大号时间（可直接点按快改） + 石墨色开关
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1399,10 +1228,16 @@ private fun AlarmCard(
                 )
             }
 
-            // 状态补充行（时区、跳过、额外日期、贪睡）
             if (fixedZone != null) {
-                val converted = alarm.windowStart.atDate(now.atZone(fixedZone).toLocalDate())
-                    .atZone(fixedZone).withZoneSameInstant(appZone).toLocalTime()
+                val referenceDate = (next ?: now).atZone(fixedZone).toLocalDate()
+                val convertedZdt = alarm.windowStart.atDate(referenceDate)
+                    .atZone(fixedZone)
+                    .withZoneSameInstant(appZone)
+                val convertedTimeText = if (convertedZdt.toLocalDate() != referenceDate) {
+                    "${formatRelativeDay(convertedZdt.toLocalDate(), referenceDate)} ${convertedZdt.toLocalTime().hm()}"
+                } else {
+                    convertedZdt.toLocalTime().hm()
+                }
                 Row(
                     modifier = Modifier.padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1414,7 +1249,7 @@ private fun AlarmCard(
                             R.string.list_fixed_zone_equiv_format,
                             placeName(fixedZone),
                             placeName(appZone),
-                            converted.hm(),
+                            convertedTimeText,
                         ),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -1423,6 +1258,17 @@ private fun AlarmCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (holidayOutdatedMaxYear != null) {
+                Text(
+                    stringResource(R.string.holiday_calendar_outdated_short_format, holidayOutdatedMaxYear),
+                    Modifier.padding(top = 2.dp),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = Glass.WarningInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (activeSkips.isNotEmpty()) {
                 val dateList = activeSkips.take(2).joinToString(", ") { formatShortSkipDate(it, todayInOwnZone) }
@@ -1471,7 +1317,6 @@ private fun AlarmCard(
                 )
             }
 
-            // Google Clock 混合态：原地展开高频快捷区
             AnimatedVisibility(
                 visible = expanded,
                 enter = expandVertically(tween(200)) + fadeIn(tween(160)),
@@ -1490,7 +1335,6 @@ private fun AlarmCard(
                             .background(Glass.Divider),
                     )
 
-                    // 星期快选（按星期模式直接原地切换）
                     if (alarm.scheduleMode == ScheduleMode.WEEKDAYS) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1514,7 +1358,6 @@ private fun AlarmCard(
                         }
                     }
 
-                    // 快捷操作胶囊：跳过 / 取消贪睡 / 恢复跳过 / 振动开关
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1549,7 +1392,6 @@ private fun AlarmCard(
                         )
                     }
 
-                    // 底部两翼：左删除，右进入完整编辑页
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1863,11 +1705,8 @@ fun AlarmListScreenPreview() {
             onQuickCreateWakeUp = {},
             onQuickCreateWater = {},
             onOpenSettings = {},
-            onOpenWorldClock = {},
             onOpenLockScreenTest = {},
             onAdd = {},
-            onOpenHabits = {},
-            onOpenTimer = {},
             onEdit = {},
             onQuickUpdate = {},
             onToggle = { _, _ -> },

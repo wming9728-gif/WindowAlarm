@@ -149,7 +149,7 @@ object StoreUpdateProtocol {
         raw?.trim()?.toLongOrNull()?.takeIf { it > 0L }
 
     fun isRemoteVersionNewer(remoteVersionCode: String?, currentVersionCode: Long): Boolean {
-        val parsed = parseVersionCode(remoteVersionCode) ?: return true
+        val parsed = parseVersionCode(remoteVersionCode) ?: return false
         return parsed > currentVersionCode
     }
 

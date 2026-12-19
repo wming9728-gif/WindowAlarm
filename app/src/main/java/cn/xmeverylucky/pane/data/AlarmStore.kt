@@ -47,12 +47,7 @@ class AlarmStore(private val file: File) {
 
     private fun persist(list: List<Alarm>) {
         val json = JSONArray().apply { list.forEach { put(it.toJson()) } }.toString()
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json)
-        if (!tmp.renameTo(file)) {
-            file.writeText(json)
-            tmp.delete()
-        }
+        file.writeTextAtomically(json)
         _alarms.value = list
     }
 
@@ -62,6 +57,11 @@ class AlarmStore(private val file: File) {
         (0 until array.length()).map { array.getJSONObject(it).toAlarm() }
     }.getOrElse { emptyList() }
 }
+
+internal fun Alarm.toJsonString(): String = toJson().toString()
+
+internal fun alarmFromJsonString(raw: String): Alarm? =
+    runCatching { JSONObject(raw).toAlarm() }.getOrNull()
 
 private fun Alarm.toJson() = JSONObject().apply {
     put("id", id)

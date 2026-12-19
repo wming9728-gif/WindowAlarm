@@ -45,7 +45,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,21 +85,17 @@ import cn.xmeverylucky.pane.format.describeWindow
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.placeName
 import cn.xmeverylucky.pane.region.withRegionLocale
-import cn.xmeverylucky.pane.ui.EditGlows
 import cn.xmeverylucky.pane.ui.Glass
 import cn.xmeverylucky.pane.ui.GlassCard
 import cn.xmeverylucky.pane.ui.GlassDivider
 import cn.xmeverylucky.pane.ui.GlassIcons
 import cn.xmeverylucky.pane.ui.GlassTheme
 import cn.xmeverylucky.pane.ui.LiquidButton
-import cn.xmeverylucky.pane.ui.LocalGlassBackdrop
 import cn.xmeverylucky.pane.ui.PillShape
 import cn.xmeverylucky.pane.ui.applyPaneWindowBackground
 import cn.xmeverylucky.pane.ui.cardShape
 import cn.xmeverylucky.pane.ui.clockStyle
 import cn.xmeverylucky.pane.ui.glassBackground
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -396,7 +391,7 @@ private fun RingScreen(
         windowDesc = if (isTest) testDesc else windowDesc,
         snoozeMinutes = alarm?.snoozeMinutes ?: 5,
         showSnooze = !isTest && behavior.canSnooze,
-        showEndWindow = !isTest && alarm?.mode == AlarmMode.REPEAT_IN_WINDOW && !behavior.isFinalWindowSafeguard && behavior.canSnooze,
+        showEndWindow = !isTest && alarm?.mode == AlarmMode.REPEAT_IN_WINDOW && !behavior.isFinalWindowSafeguard && behavior.hasRemainingWindowOccurrences,
         showSkip = isTest,
         isFinalWindowSafeguard = behavior.isFinalWindowSafeguard,
         safeguardNudgeSeq = safeguardNudgeSeq,
@@ -424,7 +419,6 @@ private fun RingScreenContent(
     onSnooze: () -> Unit,
     onEndWindow: () -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val bannerScale = remember { Animatable(1f) }
     val bannerShakeDp = remember { Animatable(0f) }
     LaunchedEffect(safeguardNudgeSeq) {
@@ -441,15 +435,13 @@ private fun RingScreenContent(
             bannerShakeDp.animateTo(0f, tween(45))
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            BoxWithConstraints(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding(),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .navigationBarsPadding(),
+        ) {
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -575,7 +567,6 @@ private fun RingScreenContent(
                     }
                 }
             }
-        }
     }
 }
 

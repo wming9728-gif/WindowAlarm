@@ -67,34 +67,60 @@ class AlarmReceiver : BroadcastReceiver() {
                 zone = NextTriggerCalculator.zoneOf(cleaned, appZone),
                 reason = MissedAlarmNotifier.MissedReason.DELAYED,
             )
-            app.scheduler.sync(cleaned, now)
+            if (cleaned.autoDeleteAfterDismiss) {
+                app.scheduler.cancel(cleaned.id)
+                app.store.delete(cleaned.id)
+            } else {
+                app.scheduler.sync(cleaned, now)
+            }
             return
         }
 
         val referenceEpochMillis = scheduled?.toEpochMilli() ?: now.toEpochMilli()
-        var pendingResult: PendingResult? = null
-        try {
-            if (alarm.reminderStyle == ReminderStyle.GENTLE) {
+        if (alarm.reminderStyle == ReminderStyle.GENTLE) {
+            var pendingResult: PendingResult? = null
+            try {
                 pendingResult = goAsync()
                 GentleReminderNotifier.notify(context, alarm, pendingResult)
-            } else {
-                RingService.acquireHandoffWakeLock(context)
-                RingService.start(context, id, delayMs, referenceEpochMillis)
+            } catch (e: RuntimeException) {
+                pendingResult?.finish()
+                DiagLog.error("Alarm#$id failed to start gentle reminder", e)
+                throw e
             }
-        } catch (e: RuntimeException) {
-            RingService.releaseHandoffWakeLock()
-            pendingResult?.finish()
-            DiagLog.error("Alarm#$id failed to start reminder", e)
-            throw e
+            // 闹钟已触发提醒，无条件清空此前残留的 snoozeAt，防止旧贪睡在后续非预期时间点诈尸
+            val updated = if (alarm.snoozeAt != null) {
+                app.store.upsert(alarm.copy(snoozeAt = null))
+            } else {
+                alarm
+            }
+            app.scheduler.sync(updated, now)
+            return
         }
 
-        // 闹钟已触发响铃，无条件清空此前残留的 snoozeAt，防止旧贪睡在后续非预期时间点诈尸
-        val updated = if (alarm.snoozeAt != null) {
-            app.store.upsert(alarm.copy(snoozeAt = null))
-        } else {
-            alarm
+        // 先锁定交接态并完成主线程写库与排程同步，最后再调起 startForegroundService，
+        // 避免广播阶段磁盘 I/O 或 AlarmManager IPC 挤占 Android 12+ 前台服务启动超时窗口
+        RingService.acquireHandoffWakeLock(context)
+        RingService.markStarting(id)
+        try {
+            val updated = if (alarm.snoozeAt != null) {
+                app.store.upsert(alarm.copy(snoozeAt = null))
+            } else {
+                alarm
+            }
+            app.scheduler.sync(updated, now)
+            RingService.start(
+                context = context,
+                alarmId = id,
+                triggerDelayMs = delayMs,
+                scheduledAtMillis = referenceEpochMillis,
+                alreadyMarkedStarting = true,
+            )
+        } catch (e: RuntimeException) {
+            RingService.cancelStarting(id)
+            RingService.releaseHandoffWakeLock()
+            DiagLog.error("Alarm#$id failed to start RingService", e)
+            throw e
         }
-        app.scheduler.sync(updated, now)
     }
 
     private fun deviceState(context: Context, scheduled: Instant?): String {

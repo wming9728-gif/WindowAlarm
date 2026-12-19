@@ -39,19 +39,33 @@ class TimerAlertService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var lastStartId: Int = -1
+    private var isForegroundActive: Boolean = false
     private val handler = Handler(Looper.getMainLooper())
     private val autoStop = Runnable { stopAlertInternal() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
+        val startedAsForeground = intent?.getBooleanExtra(EXTRA_STARTED_AS_FOREGROUND, false) == true
         when (intent?.action) {
             ACTION_START_ALERT -> {
                 val totalDurationMs = intent.getLongExtra(EXTRA_TOTAL_DURATION_MS, TimerEngine.DEFAULT_TIMER_MS)
                 startAlertInternal(totalDurationMs)
             }
-            ACTION_STOP_ALERT -> stopAlertInternal()
-            else -> stopAlertInternal()
+            ACTION_STOP_ALERT -> {
+                if (startedAsForeground && !isForegroundActive) {
+                    startInForeground(buildAlertNotification(this, TimerEngine.DEFAULT_TIMER_MS))
+                }
+                stopAlertInternal()
+            }
+            else -> {
+                if (startedAsForeground && !isForegroundActive) {
+                    startInForeground(buildAlertNotification(this, TimerEngine.DEFAULT_TIMER_MS))
+                }
+                stopAlertInternal()
+            }
         }
         return START_NOT_STICKY
     }
@@ -170,11 +184,17 @@ class TimerAlertService : Service() {
         releaseHandoffWakeLock()
         _isAlerting.value = false
         serviceRunning = false
+        isForegroundActive = false
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (lastStartId != -1) {
+            stopSelfResult(lastStartId)
+        } else {
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
+        isForegroundActive = false
         if (serviceRunning || _isAlerting.value) {
             handler.removeCallbacks(autoStop)
             releasePlayer()
@@ -195,16 +215,18 @@ class TimerAlertService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        isForegroundActive = true
     }
 
     companion object {
         const val ACTION_START_ALERT = "cn.xmeverylucky.pane.TIMER_START_ALERT"
         const val ACTION_STOP_ALERT = "cn.xmeverylucky.pane.TIMER_STOP_ALERT"
         private const val EXTRA_TOTAL_DURATION_MS = "total_duration_ms"
+        private const val EXTRA_STARTED_AS_FOREGROUND = "started_as_foreground"
 
         private const val NOTIFICATION_ID = 3001
         private const val MAX_ALERT_MS = 3 * 60_000L
-        private const val HANDOFF_WAKELOCK_MS = 5_000L
+        private const val HANDOFF_WAKELOCK_MS = 10_000L
 
         private val _isAlerting = MutableStateFlow(false)
         val isAlerting: StateFlow<Boolean> = _isAlerting.asStateFlow()
@@ -239,7 +261,8 @@ class TimerAlertService : Service() {
                 appContext.startForegroundService(
                     Intent(appContext, TimerAlertService::class.java)
                         .setAction(ACTION_START_ALERT)
-                        .putExtra(EXTRA_TOTAL_DURATION_MS, totalDurationMs),
+                        .putExtra(EXTRA_TOTAL_DURATION_MS, totalDurationMs)
+                        .putExtra(EXTRA_STARTED_AS_FOREGROUND, true),
                 )
                 true
             } catch (e: RuntimeException) {

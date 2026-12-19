@@ -41,7 +41,9 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
-import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.formatRelativeDay
+import cn.xmeverylucky.pane.format.formatRemainingSummary
+import cn.xmeverylucky.pane.format.formatZoneOffsetDiff
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.mdE
 import cn.xmeverylucky.pane.format.placeName
@@ -55,10 +57,6 @@ import java.time.ZonedDateTime
 
 private val QuickNapPresets = listOf(15, 20, 30)
 
-/**
- * 1. 快捷小睡组件：提供 15 / 20 / 30 分钟一键午睡胶囊，创建一次性精准 AlarmClock 闹钟，
- * 响铃关闭后自动删除，不污染闹钟列表。
- */
 @Composable
 fun QuickNapWidgetCard(
     activeNap: Pair<Alarm, Instant>?,
@@ -98,7 +96,7 @@ fun QuickNapWidgetCard(
             if (activeNap != null) {
                 val (napAlarm, targetInstant) = activeNap
                 val targetTime = ZonedDateTime.ofInstant(targetInstant, appZone).toLocalTime()
-                val remaining = formatRemaining(now, targetInstant)
+                val remaining = formatRemainingSummary(now, targetInstant)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -115,10 +113,10 @@ fun QuickNapWidgetCard(
                             maxLines = 1,
                         )
                         Text(
-                            text = if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
-                                remaining
+                            text = if (remaining.isSoon) {
+                                remaining.text
                             } else {
-                                stringResource(R.string.widget_quick_nap_remaining_format, remaining)
+                                stringResource(R.string.widget_quick_nap_remaining_format, remaining.text)
                             },
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
@@ -152,10 +150,6 @@ fun QuickNapWidgetCard(
     }
 }
 
-/**
- * 2. 睡眠时长测算组件：自动匹配下一次全屏闹铃（过滤喝水/起身轻提醒），
- * 按 90 分钟睡眠周期换算当前入睡可获得的完整睡眠时长与周期数。
- */
 @Composable
 fun SleepDurationWidgetCard(
     nextFullAlarm: Pair<Alarm, Instant>?,
@@ -257,10 +251,6 @@ fun SleepDurationWidgetCard(
     }
 }
 
-/**
- * 3. 明日节假日 / 调休预告组件（仅中国大陆渠道可见）：
- * 基于内置法定节假日与调休补班日历，提示明日日期属性及明日预计响铃的闹钟条数。
- */
 @Composable
 fun TomorrowHolidayWidgetCard(
     alarms: List<Alarm>,
@@ -270,9 +260,11 @@ fun TomorrowHolidayWidgetCard(
 ) {
     val palette = LocalGlassPalette.current
     val tomorrow = remember(now, appZone) {
-        LocalDate.now(appZone).plusDays(1)
+        now.atZone(appZone).toLocalDate().plusDays(1)
     }
     val calendar = RegionConfig.workdayCalendar
+    val tomorrowSupported = calendar.isSupportedYear(tomorrow.year)
+    val maxSupportedYear = calendar.maxSupportedYear
     val isHoliday = calendar.isOfficialHoliday(tomorrow)
     val isMakeup = calendar.isMakeupWorkday(tomorrow)
     val isWorkday = calendar.isWorkday(tomorrow)
@@ -351,14 +343,18 @@ fun TomorrowHolidayWidgetCard(
                     color = Color(0xFFD97706),
                 )
             }
+            if (!tomorrowSupported && maxSupportedYear != null) {
+                Text(
+                    text = stringResource(R.string.holiday_calendar_outdated_format, maxSupportedYear),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = Glass.WarningInk,
+                )
+            }
         }
     }
 }
 
-/**
- * 4. 差旅时区状态组件：仅在切换至临时出差时区（zoneState.isAway == true）时浮现，
- * 平时在家自动隐藏不占位；对比当前闹钟时区与常驻家时区，并提供一键切回。
- */
 @Composable
 fun TravelTimezoneWidgetCard(
     zoneState: AppSettings.ZoneState,
@@ -369,13 +365,24 @@ fun TravelTimezoneWidgetCard(
 ) {
     val homeZoneId = zoneState.home ?: return
     val homeZone = remember(homeZoneId) { runCatching { ZoneId.of(homeZoneId) }.getOrNull() } ?: return
-    val awayTime = ZonedDateTime.ofInstant(now, alarmZone).toLocalTime()
-    val homeTime = ZonedDateTime.ofInstant(now, homeZone).toLocalTime()
+    val awayZdt = ZonedDateTime.ofInstant(now, alarmZone)
+    val homeZdt = ZonedDateTime.ofInstant(now, homeZone)
+    val awayTime = awayZdt.toLocalTime()
+    val homeTime = homeZdt.toLocalTime()
+    val homeDaySuffix = if (homeZdt.toLocalDate() != awayZdt.toLocalDate()) {
+        " · ${formatRelativeDay(homeZdt.toLocalDate(), awayZdt.toLocalDate())}"
+    } else {
+        ""
+    }
     val awayName = placeName(alarmZone)
     val homeName = placeName(homeZone)
 
-    val offsetDiffMinutes = (alarmZone.rules.getOffset(now).totalSeconds - homeZone.rules.getOffset(now).totalSeconds) / 60
-    val diffText = formatZoneOffsetDiff(offsetDiffMinutes)
+    val offsetDiffSeconds = alarmZone.rules.getOffset(now).totalSeconds - homeZone.rules.getOffset(now).totalSeconds
+    val diffText = if (offsetDiffSeconds == 0) {
+        stringResource(R.string.widget_travel_diff_same)
+    } else {
+        formatZoneOffsetDiff(offsetDiffSeconds)
+    }
 
     GlassLightCard(
         modifier = Modifier.fillMaxWidth(),
@@ -423,7 +430,7 @@ fun TravelTimezoneWidgetCard(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = stringResource(R.string.widget_travel_home_label, homeName),
+                            text = stringResource(R.string.widget_travel_home_label, homeName) + homeDaySuffix,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             color = Glass.InkSoft,
@@ -579,20 +586,6 @@ private fun WidgetActionPill(
             color = textColor,
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun formatZoneOffsetDiff(diffMinutes: Int): String {
-    if (diffMinutes == 0) return stringResource(R.string.widget_travel_diff_same)
-    val absMins = kotlin.math.abs(diffMinutes)
-    val hours = absMins / 60
-    val mins = absMins % 60
-    val sign = if (diffMinutes > 0) "+" else "-"
-    return if (mins == 0) {
-        "${sign}${hours}h"
-    } else {
-        "${sign}${hours}h ${mins}m"
     }
 }
 

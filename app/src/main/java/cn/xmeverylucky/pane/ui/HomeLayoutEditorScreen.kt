@@ -67,8 +67,6 @@ import androidx.compose.ui.zIndex
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.data.HomeContentWidget
 import cn.xmeverylucky.pane.data.HomeLayoutConfig
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private val LayoutEditorTopBarHeight = 56.dp
 
@@ -99,7 +97,6 @@ fun HomeLayoutEditorScreen(
         encodedContent = HomeLayoutConfig.encodeContentWidgets(next.contentWidgets)
     }
 
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
@@ -110,14 +107,12 @@ fun HomeLayoutEditorScreen(
     val defaultRowStepPx = with(density) { 54.dp.toPx() }
     val currentDraft by rememberUpdatedState(draft)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                 LayoutEditorTopBar(
                     onCancel = onCancel,
                     onDone = {
@@ -360,7 +355,6 @@ fun HomeLayoutEditorScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 

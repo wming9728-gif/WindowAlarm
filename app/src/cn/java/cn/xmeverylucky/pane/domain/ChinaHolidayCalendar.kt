@@ -45,14 +45,12 @@ object ChinaHolidayCalendar : WorkdayCalendar {
     }
 
     private val MAKEUP_WORKDAYS: Set<LocalDate> = setOf(
-        // 2025 年调休补班
         LocalDate.of(2025, 1, 26),
         LocalDate.of(2025, 2, 8),
         LocalDate.of(2025, 4, 27),
         LocalDate.of(2025, 9, 28),
         LocalDate.of(2025, 10, 11),
 
-        // 2026 年调休补班
         LocalDate.of(2026, 1, 4),
         LocalDate.of(2026, 2, 14),
         LocalDate.of(2026, 2, 28),
@@ -60,7 +58,6 @@ object ChinaHolidayCalendar : WorkdayCalendar {
         LocalDate.of(2026, 9, 20),
         LocalDate.of(2026, 10, 10),
 
-        // 2027 年调休补班
         LocalDate.of(2027, 1, 31),
         LocalDate.of(2027, 2, 14),
         LocalDate.of(2027, 5, 8),
@@ -68,7 +65,7 @@ object ChinaHolidayCalendar : WorkdayCalendar {
         LocalDate.of(2027, 10, 9),
     )
 
-    fun isSupportedYear(year: Int): Boolean = year in SUPPORTED_YEARS
+    override fun isSupportedYear(year: Int): Boolean = year in SUPPORTED_YEARS
 
     override fun isOfficialHoliday(date: LocalDate): Boolean = date in HOLIDAYS
 

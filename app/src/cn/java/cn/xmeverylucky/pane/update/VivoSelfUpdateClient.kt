@@ -71,6 +71,9 @@ object VivoSelfUpdateClient {
         val unregistered = AtomicBoolean(false)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
+                // 优先校验目标包名，阻止三方应用在 5 秒窗口内伪造广播或提前注销合法接收器
+                val targetPackage = intent.getStringExtra("packageName")?.trim()
+                if (targetPackage != appContext.packageName) return
                 if (!unregistered.compareAndSet(false, true)) return
                 runCatching { appContext.unregisterReceiver(this) }
 
@@ -80,19 +83,18 @@ object VivoSelfUpdateClient {
                 val versionCodeRaw = intent.getStringExtra("versionCode")
                 val grayApkId = intent.getStringExtra("grayApkId")?.trim()?.takeIf { it.isNotEmpty() }
 
-                val parsedResult = if (
-                    resultCode == 0 &&
-                    StoreUpdateProtocol.isRemoteVersionNewer(versionCodeRaw, currentVersionCode)
-                ) {
-                    StoreUpdateCheckResult.Available(
-                        StoreUpdateInfo(
-                            versionName = versionName.ifEmpty { versionCodeRaw.orEmpty() },
-                            versionCode = StoreUpdateProtocol.parseVersionCode(versionCodeRaw),
-                            grayApkId = grayApkId,
-                        ),
-                    )
-                } else {
-                    StoreUpdateCheckResult.UpToDate(resultMsg)
+                val parsedResult = when {
+                    resultCode != 0 -> StoreUpdateCheckResult.Unavailable("result_code_$resultCode")
+                    StoreUpdateProtocol.isRemoteVersionNewer(versionCodeRaw, currentVersionCode) -> {
+                        StoreUpdateCheckResult.Available(
+                            StoreUpdateInfo(
+                                versionName = versionName.ifEmpty { versionCodeRaw.orEmpty() },
+                                versionCode = StoreUpdateProtocol.parseVersionCode(versionCodeRaw),
+                                grayApkId = grayApkId,
+                            ),
+                        )
+                    }
+                    else -> StoreUpdateCheckResult.UpToDate(resultMsg)
                 }
                 if (cont.isActive) cont.resume(parsedResult)
             }

@@ -8,6 +8,7 @@ import cn.xmeverylucky.pane.domain.ReminderStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Instant
 import java.time.ZoneId
 
 enum class FeatureGuide {
@@ -51,9 +52,19 @@ class AppSettings(context: Context) {
         val activeId: String? get() = current ?: home
     }
 
+    data class SystemZoneMismatch(
+        val systemZone: ZoneId,
+        val activeZone: ZoneId,
+        val offsetDiffSeconds: Int,
+    )
+
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val _zone = MutableStateFlow(read())
     val zone: StateFlow<ZoneState> = _zone.asStateFlow()
+
+    private val _dismissedSystemZoneMismatchId =
+        MutableStateFlow(prefs.getString(KEY_DISMISSED_SYSTEM_ZONE_MISMATCH, null))
+    val dismissedSystemZoneMismatchId: StateFlow<String?> = _dismissedSystemZoneMismatchId.asStateFlow()
 
     private val _privacyAccepted = MutableStateFlow(prefs.getBoolean(KEY_PRIVACY_ACCEPTED, false))
     val privacyAccepted: StateFlow<Boolean> = _privacyAccepted.asStateFlow()
@@ -143,8 +154,6 @@ class AppSettings(context: Context) {
             _habitHintDismissed.value = true
         }
     }
-
-    fun hasSeenFeatureGuide(guide: FeatureGuide): Boolean = guide in _seenFeatureGuides.value
 
     fun markFeatureGuideSeen(guide: FeatureGuide) {
         val current = _seenFeatureGuides.value
@@ -271,14 +280,44 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_NOTIFICATION_PROMPTED, true).apply()
     }
 
-    fun setHome(id: String) = write(_zone.value.copy(home = id, current = null).withRecent(id))
+    fun setHome(id: String) {
+        clearDismissedSystemZoneMismatch()
+        write(_zone.value.copy(home = id, current = null).withRecent(id))
+    }
 
     fun switchTo(id: String) {
+        clearDismissedSystemZoneMismatch()
         val s = _zone.value
         write(s.copy(current = if (id == s.home) null else id).withRecent(id))
     }
 
-    fun switchBackHome() = write(_zone.value.copy(current = null))
+    fun switchBackHome() {
+        clearDismissedSystemZoneMismatch()
+        write(_zone.value.copy(current = null))
+    }
+
+    fun dismissSystemZoneMismatch(systemZoneId: String) {
+        prefs.edit().putString(KEY_DISMISSED_SYSTEM_ZONE_MISMATCH, systemZoneId).apply()
+        _dismissedSystemZoneMismatchId.value = systemZoneId
+    }
+
+    fun clearDismissedSystemZoneMismatch() {
+        if (_dismissedSystemZoneMismatchId.value != null) {
+            prefs.edit().remove(KEY_DISMISSED_SYSTEM_ZONE_MISMATCH).apply()
+            _dismissedSystemZoneMismatchId.value = null
+        }
+    }
+
+    fun detectSystemZoneMismatch(
+        now: Instant = Instant.now(),
+        systemZone: ZoneId = ZoneId.systemDefault(),
+    ): SystemZoneMismatch? = detectSystemZoneMismatch(
+        zoneState = _zone.value,
+        activeZone = alarmZone(),
+        dismissedSystemZoneId = _dismissedSystemZoneMismatchId.value,
+        now = now,
+        systemZone = systemZone,
+    )
 
     private fun ZoneState.withRecent(id: String) =
         copy(recents = (listOf(id) + recents.filterNot { it == id }).take(MAX_RECENTS))
@@ -348,6 +387,7 @@ class AppSettings(context: Context) {
         private const val KEY_HOME = "home_zone"
         private const val KEY_CURRENT = "current_zone"
         private const val KEY_RECENTS = "recent_zones"
+        private const val KEY_DISMISSED_SYSTEM_ZONE_MISMATCH = "dismissed_system_zone_mismatch"
         private const val KEY_PRIVACY_ACCEPTED = "privacy_accepted"
         private const val KEY_REVOKED_ALARMS_NOTICE = "revoked_alarms_notice"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
@@ -370,5 +410,27 @@ class AppSettings(context: Context) {
 
         fun sanitizeCrescendo(seconds: Int): Int =
             if (seconds in CRESCENDO_OPTIONS) seconds else 0
+
+        /**
+         * 仅在未主动开启临时差旅时区且系统时区与当前闹钟时区 UTC 偏移不同、
+         * 且用户未针对该系统时区显式忽略时，返回跨时区偏移提醒模型。
+         */
+        fun detectSystemZoneMismatch(
+            zoneState: ZoneState,
+            activeZone: ZoneId,
+            dismissedSystemZoneId: String?,
+            now: Instant,
+            systemZone: ZoneId,
+        ): SystemZoneMismatch? {
+            if (!zoneState.isConfigured || zoneState.isAway) return null
+            if (dismissedSystemZoneId == systemZone.id) return null
+            val diffSeconds = systemZone.rules.getOffset(now).totalSeconds - activeZone.rules.getOffset(now).totalSeconds
+            if (diffSeconds == 0) return null
+            return SystemZoneMismatch(
+                systemZone = systemZone,
+                activeZone = activeZone,
+                offsetDiffSeconds = diffSeconds,
+            )
+        }
     }
 }

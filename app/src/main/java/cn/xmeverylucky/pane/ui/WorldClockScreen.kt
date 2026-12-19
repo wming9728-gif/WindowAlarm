@@ -67,14 +67,6 @@ import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.mdE
 import cn.xmeverylucky.pane.format.placeName
 import cn.xmeverylucky.pane.format.shortUtcOffset
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -99,9 +91,7 @@ fun WorldClockScreen(
     pinnedZones: List<PinnedZone>,
     onAddZone: (String) -> Unit,
     onRemoveZone: (String) -> Unit,
-    onSelectMainTab: (Int) -> Unit,
     onOpenSettings: () -> Unit,
-    showBottomNav: Boolean = true,
 ) {
     var now by remember { mutableStateOf(Instant.now()) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -134,18 +124,12 @@ fun WorldClockScreen(
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val settingsA11y = stringResource(R.string.settings_title)
 
-    val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
-
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets),
-                ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -356,12 +340,10 @@ fun WorldClockScreen(
                             }
                         }
                     }
-                }
-            }
         }
 
-        // 底部：独立悬浮液态玻璃添加城市按钮 + 共享 4 项透明液态水珠导航栏
-        val dockReserveBottom = if (showBottomNav) 12.dp else (if (isCompactWidth) 58.dp else 62.dp) + 24.dp
+        // 底部：悬浮添加城市按钮（底部导航栏由 PaneAppRoot 统一托管，预留对应高度）
+        val dockReserveBottom = (if (isCompactWidth) 60.dp else 64.dp) + 24.dp
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -373,17 +355,8 @@ fun WorldClockScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             WorldClockAddFab(
-                backdrop = pageLayer,
                 onClick = { showAddDialog = true },
             )
-            if (showBottomNav) {
-                PaneLiquidGlassNavBar(
-                    selectedIndex = 1,
-                    pageBackdrop = pageLayer,
-                    isCompact = isCompactWidth,
-                    onSelectTab = onSelectMainTab,
-                )
-            }
         }
     }
 
@@ -406,7 +379,6 @@ fun WorldClockScreen(
 
 @Composable
 private fun WorldClockAddFab(
-    backdrop: Backdrop,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme

@@ -113,7 +113,7 @@ import cn.xmeverylucky.pane.domain.ScheduleMode
 import cn.xmeverylucky.pane.format.describeDays
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
 import cn.xmeverylucky.pane.format.formatRelativeDay
-import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.formatRemainingSummary
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.narrowWeekdayLabel
 import cn.xmeverylucky.pane.format.placeName
@@ -121,10 +121,9 @@ import cn.xmeverylucky.pane.format.shortUtcOffset
 import cn.xmeverylucky.pane.format.shortWeekday
 import cn.xmeverylucky.pane.format.upcomingDateTag
 import cn.xmeverylucky.pane.region.RegionConfig
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -149,6 +148,9 @@ fun AlarmEditScreen(
     showGentleStyleGuide: Boolean = false,
     onDismissRandomModeGuide: () -> Unit = {},
     onDismissGentleStyleGuide: () -> Unit = {},
+    onImportRingtone: (suspend (Uri) -> Result<Uri>)? = null,
+    onProtectDraftRingtone: (String?) -> Unit = {},
+    onReleaseDraftRingtones: (Collection<String>) -> Unit = {},
     onSave: (Alarm) -> Unit,
     onDelete: (Alarm) -> Unit,
     onCancel: () -> Unit,
@@ -163,7 +165,10 @@ fun AlarmEditScreen(
             initial
         }
     }
-    var draft by remember(initial.id, isNew) { mutableStateOf(normalizedInitial) }
+    var draft by rememberSaveable(initial.id, isNew, stateSaver = alarmDraftSaver(normalizedInitial)) {
+        mutableStateOf(normalizedInitial)
+    }
+    var importedDraftUris by rememberSaveable(initial.id, isNew) { mutableStateOf<List<String>>(emptyList()) }
     var timeDialog by remember { mutableStateOf<TimeField?>(null) }
     var dateDialog by remember { mutableStateOf<DateField?>(null) }
     var zoneDialog by remember { mutableStateOf(false) }
@@ -177,6 +182,15 @@ fun AlarmEditScreen(
     var submitted by remember(initial.id, isNew) { mutableStateOf(false) }
 
     val context = LocalContext.current
+    DisposableEffect(initial.id, isNew) {
+        importedDraftUris.forEach(onProtectDraftRingtone)
+        onDispose {
+            val changingConfig = (context as? Activity)?.isChangingConfigurations == true
+            if (!changingConfig && importedDraftUris.isNotEmpty()) {
+                onReleaseDraftRingtones(importedDraftUris)
+            }
+        }
+    }
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -196,15 +210,23 @@ fun AlarmEditScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         importing = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { RingtoneFiles.import(context, uri) }
+            val result = if (onImportRingtone != null) {
+                onImportRingtone(uri)
+            } else {
+                withContext(Dispatchers.IO) { RingtoneFiles.import(context, uri) }
+            }
             importing = false
             result
-                .onSuccess { draft = draft.copy(ringtoneUri = it.toString()) }
+                .onSuccess { imported ->
+                    val importedStr = imported.toString()
+                    importedDraftUris = (importedDraftUris + importedStr).distinct()
+                    onProtectDraftRingtone(importedStr)
+                    draft = draft.copy(ringtoneUri = importedStr)
+                }
                 .onFailure { Toast.makeText(context, it.message ?: importFailedMsg, Toast.LENGTH_LONG).show() }
         }
     }
 
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val noRingtonePickerMsg = stringResource(R.string.edit_no_ringtone_picker)
@@ -263,15 +285,13 @@ fun AlarmEditScreen(
         PreviewSnapshot(now = now, first = times.firstOrNull(), labels = labels)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
-                EditTopBar(
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
+            EditTopBar(
                     title = stringResource(if (isNew) R.string.edit_title_new else R.string.edit_title_edit),
                     onCancel = onCancel,
                     onSave = trySave,
@@ -510,10 +530,15 @@ fun AlarmEditScreen(
                                 onPickZone = { zoneDialog = true },
                                 onPickSystem = {
                                     val existingUri = draft.ringtoneUri?.let(Uri::parse)?.takeIf { it.scheme == "content" }
+                                    val ringtoneType = if (draft.reminderStyle == ReminderStyle.GENTLE) {
+                                        RingtoneManager.TYPE_NOTIFICATION
+                                    } else {
+                                        RingtoneManager.TYPE_ALARM
+                                    }
                                     runCatching {
                                         ringtonePicker.launch(
                                             Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, ringtoneType)
                                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
                                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri),
                                         )
@@ -536,7 +561,6 @@ fun AlarmEditScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 
     timeDialog?.let { field ->
@@ -996,7 +1020,6 @@ private fun RepeatInlineEditor(
         }
         when (effectiveScheduleMode) {
             ScheduleMode.WEEKDAYS -> {
-                // 两行星期按钮：默认 4+3，每个触控区至少 48 × 48 dp，横纵间隔 8 dp
                 val row1 = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY)
                 val row2 = listOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1047,18 +1070,46 @@ private fun RepeatInlineEditor(
                     }
                 }
             }
-            ScheduleMode.CN_WORKDAY -> Text(
-                stringResource(R.string.edit_cn_workday_desc_format, supportedYears.first, supportedYears.last),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = Glass.InkSoft,
-            )
-            ScheduleMode.CN_HOLIDAY -> Text(
-                stringResource(R.string.edit_cn_holiday_desc_format, supportedYears.first, supportedYears.last),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = Glass.InkSoft,
-            )
+            ScheduleMode.CN_WORKDAY -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.edit_cn_workday_desc_format, supportedYears.first, supportedYears.last),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = Glass.InkSoft,
+                )
+                val todayYear = LocalDate.now().year
+                val calendar = RegionConfig.workdayCalendar
+                if (!calendar.isSupportedYear(todayYear) || !calendar.isSupportedYear(todayYear + 1)) {
+                    calendar.maxSupportedYear?.let { maxYear ->
+                        Text(
+                            stringResource(R.string.holiday_calendar_outdated_format, maxYear),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Glass.WarningInk,
+                        )
+                    }
+                }
+            }
+            ScheduleMode.CN_HOLIDAY -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.edit_cn_holiday_desc_format, supportedYears.first, supportedYears.last),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = Glass.InkSoft,
+                )
+                val todayYear = LocalDate.now().year
+                val calendar = RegionConfig.workdayCalendar
+                if (!calendar.isSupportedYear(todayYear) || !calendar.isSupportedYear(todayYear + 1)) {
+                    calendar.maxSupportedYear?.let { maxYear ->
+                        Text(
+                            stringResource(R.string.holiday_calendar_outdated_format, maxYear),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = Glass.WarningInk,
+                        )
+                    }
+                }
+            }
         }
 
         if (draft.isRepeating) {
@@ -1228,7 +1279,7 @@ private fun MoreSettingsContent(
             Spacer(Modifier.width(12.dp))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (draft.ringtoneUri != Alarm.SILENT_URI) {
-                    RingtonePreviewButton(draft.ringtoneUri)
+                    RingtonePreviewButton(draft.ringtoneUri, draft.reminderStyle)
                 }
                 Box(Modifier.weight(1f, fill = false)) {
                     ValueWithChevron(if (importing) stringResource(R.string.edit_ringtone_importing) else ringtoneTitle)
@@ -1520,14 +1571,13 @@ private fun TimeDialog(
                     val now = Instant.now()
                     val nextAt = nextTriggerForPreview(previewDraft, alarmZone, now)
                     val hint = if (nextAt != null) {
-                        val remaining = formatRemaining(now, nextAt)
-                        val isSoon = remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)
+                        val remaining = formatRemainingSummary(now, nextAt)
                         when {
-                            isSoon && draft.enabled -> remaining
-                            isSoon -> stringResource(R.string.edit_next_ring_after_enable_format, remaining)
+                            remaining.isSoon && draft.enabled -> remaining.text
+                            remaining.isSoon -> stringResource(R.string.edit_next_ring_after_enable_format, remaining.text)
                             else -> stringResource(
                                 if (draft.enabled) R.string.edit_next_ring_enabled_format else R.string.edit_next_ring_disabled_format,
-                                remaining,
+                                remaining.text,
                             )
                         }
                     } else {
@@ -1649,7 +1699,10 @@ private fun nextTriggerForPreview(alarm: Alarm, appZone: ZoneId, now: Instant): 
     NextTriggerCalculator.next(probeForPreview(alarm, appZone, now), now, appZone)
 
 @Composable
-private fun RingtonePreviewButton(ringtoneUri: String?) {
+private fun RingtonePreviewButton(
+    ringtoneUri: String?,
+    reminderStyle: ReminderStyle,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -1660,7 +1713,14 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
         }
         player = null
     }
-    DisposableEffect(ringtoneUri, lifecycleOwner) {
+    LaunchedEffect(player, reminderStyle) {
+        // 轻提醒试听与真实通知触发保持一致，2.5 秒后自动停止
+        if (player != null && reminderStyle == ReminderStyle.GENTLE) {
+            delay(2_500L)
+            stop()
+        }
+    }
+    DisposableEffect(ringtoneUri, reminderStyle, lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) stop()
         }
@@ -1673,7 +1733,7 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
     TextButton(
         onClick = {
             if (player != null) return@TextButton stop()
-            player = startPreview(context, ringtoneUri) { stop() }
+            player = startPreview(context, ringtoneUri, reminderStyle) { stop() }
         },
         contentPadding = PaddingValues(horizontal = 10.dp),
     ) {
@@ -1684,14 +1744,23 @@ private fun RingtonePreviewButton(ringtoneUri: String?) {
     }
 }
 
-private fun startPreview(context: Context, ringtoneUri: String?, onDone: () -> Unit): MediaPlayer? {
+private fun startPreview(
+    context: Context,
+    ringtoneUri: String?,
+    reminderStyle: ReminderStyle,
+    onDone: () -> Unit,
+): MediaPlayer? {
+    val isGentle = reminderStyle == ReminderStyle.GENTLE
+    val defaultType = if (isGentle) RingtoneManager.TYPE_NOTIFICATION else RingtoneManager.TYPE_ALARM
     val uri = ringtoneUri?.let(Uri::parse)
-        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        ?: RingtoneManager.getDefaultUri(defaultType)
+        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    val usage = if (isGentle) AudioAttributes.USAGE_NOTIFICATION else AudioAttributes.USAGE_ALARM
     val mp = MediaPlayer()
     return runCatching {
         mp.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(usage)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build(),
         )

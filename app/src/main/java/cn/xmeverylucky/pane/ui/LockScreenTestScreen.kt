@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,14 +46,9 @@ import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ring.TestRingResult
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
-
-private val TestTopBarHeight = 60.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,9 +64,9 @@ fun LockScreenTestScreen(
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
     onOpenAutostart: () -> Unit,
+    onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
@@ -95,14 +87,12 @@ fun LockScreenTestScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                 PaneSubTopBar(
                     title = stringResource(R.string.lock_test_screen_title),
                     onBack = onBack,
@@ -137,6 +127,7 @@ fun LockScreenTestScreen(
                             onRequestFullScreen = onRequestFullScreen,
                             onOpenBackgroundRun = onOpenBackgroundRun,
                             onOpenAutostart = onOpenAutostart,
+                            onOpenLockScreenNotification = onOpenLockScreenNotification,
                             onOpenBackgroundPopup = onOpenBackgroundPopup,
                         )
                     }
@@ -173,7 +164,6 @@ fun LockScreenTestScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 
@@ -225,6 +215,7 @@ private fun TestResultCard(
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundRun: () -> Unit,
     onOpenAutostart: () -> Unit,
+    onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
     val effectiveOutcome = when {
@@ -267,7 +258,7 @@ private fun TestResultCard(
             add(stringResource(R.string.lock_test_missing_fullscreen) to onRequestFullScreen)
         }
         if (!permissions.ringChannelHigh) {
-            add(stringResource(R.string.lock_test_missing_channel) to onRequestNotification)
+            add(stringResource(R.string.lock_test_missing_channel) to onOpenLockScreenNotification)
         }
         if (isCnOem && !permissions.batteryIgnoring) {
             add(stringResource(R.string.lock_test_missing_battery) to onOpenBackgroundRun)
@@ -584,6 +575,7 @@ fun LockScreenTestScreenPreview() {
             onRequestFullScreen = {},
             onOpenBackgroundRun = {},
             onOpenAutostart = {},
+            onOpenLockScreenNotification = {},
             onOpenBackgroundPopup = {},
         )
     }

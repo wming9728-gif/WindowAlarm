@@ -48,14 +48,9 @@ import cn.xmeverylucky.pane.data.ThemeSeed
 import cn.xmeverylucky.pane.domain.PinnedZone
 import cn.xmeverylucky.pane.format.placeName
 import cn.xmeverylucky.pane.format.shortUtcOffset
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.time.Instant
 import java.time.ZoneId
 
-/**
- * 三级设置页：外观与显示（主题模式、主题配色、跟随系统字体）。
- */
 @Composable
 fun AppearanceSettingsScreen(
     themeMode: ThemeMode,
@@ -66,20 +61,17 @@ fun AppearanceSettingsScreen(
     onChangeThemeSeed: (ThemeSeed) -> Unit,
     onChangeFollowSystemFont: (Boolean) -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
-                PaneSubTopBar(
-                    title = stringResource(R.string.settings_item_appearance),
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
+            PaneSubTopBar(
+                title = stringResource(R.string.settings_item_appearance),
                     onBack = onBack,
                 )
                 Column(
@@ -163,13 +155,9 @@ fun AppearanceSettingsScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 
-/**
- * 三级设置页：响铃与震动（全局震动、铃声渐强）。
- */
 @Composable
 fun RingingSettingsScreen(
     globalVibrate: Boolean,
@@ -178,20 +166,17 @@ fun RingingSettingsScreen(
     onChangeGlobalVibrate: (Boolean) -> Unit,
     onChangeCrescendoSeconds: (Int) -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
-                PaneSubTopBar(
-                    title = stringResource(R.string.settings_item_ringing),
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
+            PaneSubTopBar(
+                title = stringResource(R.string.settings_item_ringing),
                     onBack = onBack,
                 )
                 Column(
@@ -270,7 +255,6 @@ fun RingingSettingsScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 
@@ -279,9 +263,6 @@ private enum class ZonePageTab {
     HOME,
 }
 
-/**
- * 三级设置页：时区与清理（常驻/临时出行时区切换 + 清理已关闭的一次性闹钟）。
- */
 @Composable
 fun ZoneSettingsScreen(
     zoneState: AppSettings.ZoneState,
@@ -295,23 +276,20 @@ fun ZoneSettingsScreen(
     onDeleteDisabledOneShots: () -> Unit,
 ) {
     val context = LocalContext.current
-    val backgroundLayer = rememberLayerBackdrop()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     var tab by rememberSaveable { mutableStateOf(ZonePageTab.TEMPORARY) }
     val now = remember { Instant.now() }
-    val homeZone = remember(zoneState.home, alarmZone) { zoneState.home?.let { ZoneId.of(it) } ?: alarmZone }
+    val homeZone = remember(zoneState.home, alarmZone) { zoneState.home?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: alarmZone }
     val selectedId = if (tab == ZonePageTab.TEMPORARY) zoneState.activeId else zoneState.home
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
-                PaneSubTopBar(
-                    title = stringResource(R.string.settings_item_zone_cleanup),
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
+            PaneSubTopBar(
+                title = stringResource(R.string.settings_item_zone_cleanup),
                     onBack = onBack,
                 )
 
@@ -437,13 +415,9 @@ fun ZoneSettingsScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 
-/**
- * 三级设置页：使用引导（重看核心新手引导 + 按需功能引导随时预览 + 重置全部按需引导）。
- */
 @Composable
 fun GuidesSettingsScreen(
     seenGuides: Set<FeatureGuide>,
@@ -453,23 +427,20 @@ fun GuidesSettingsScreen(
     onResetAllFeatureGuides: () -> Unit,
 ) {
     val context = LocalContext.current
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val seenTag = stringResource(R.string.guides_status_seen)
     val pendingTag = stringResource(R.string.guides_status_pending)
     val resetDoneToast = stringResource(R.string.guides_reset_done_toast)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
-                PaneSubTopBar(
-                    title = stringResource(R.string.settings_item_guides),
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
+            PaneSubTopBar(
+                title = stringResource(R.string.settings_item_guides),
                     onBack = onBack,
                 )
                 Column(
@@ -549,6 +520,5 @@ fun GuidesSettingsScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }

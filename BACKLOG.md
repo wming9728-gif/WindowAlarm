@@ -1,6 +1,19 @@
-# Pane 闹钟待处理列表与排期（更新至 2026-12-05 · v1.2.0）
+# Pane 闹钟待处理列表与排期（更新至 2026-12-14 · v1.2.2+）
 
-> 基于 `WindowAlarm` 源码、`app/build` 合并清单、`Pane-v1.2.0-release/`（`versionCode = 5`）及多轮迭代核查结果整理，供后续版本排期与跟踪使用。
+> 基于 `WindowAlarm` 源码、`app/build` 合并清单、线上崩溃反馈及多轮迭代核查结果整理，供后续版本排期与跟踪使用。
+
+---
+
+## 零、线上闪退待修（2026-12-14 vivo 开放平台反馈）
+
+- [x] **修复前台服务启动超时闪退（`ForegroundServiceDidNotStartInTimeException`）**
+  - **来源与现象**：vivo 开放平台 `v1.2.1` 质量分析上报 `JE`（2026-12-10 ~ 2026-12-11，1 位用户闪退 2 次），堆栈：`ActivityThread.generateForegroundServiceDidNotStartInTimeException`。
+  - **排查范围**：`v1.2.1` 仅 `RingService` 调用 `startForegroundService()`；当前 `v1.2.2` 中 `RingService` 隐患仍在，且新增的 `TimerAlertService` 存在同类模式。
+  - **修复要点**：
+    1. `RingService.kt` 与 `TimerAlertService.kt` 记录 `onStartCommand` 的 `lastStartId`，停止时改用 `stopSelfResult(lastStartId)` 替代无参 `stopSelf()`，防止并发 `startForegroundService()` 竞态下误杀尚未处理的新 `startId`。
+    2. 确保所有 `startForegroundService()` 投递路径均必兑现 `startForeground()`（补齐 `RingService.ring()` 忽略过期/禁用请求及已有其他闹钟响铃时的提前返回路径，并保护交接窗口内收到停止指令的场景）。
+    3. 调整 `AlarmReceiver.onReceive()` 顺序：先 `markStarting(id)` → 执行 `store.upsert` 与 `scheduler.sync` → 最后再调用 `startForegroundService()`，避免广播主线程磁盘/IPC 挤占 FGS 启动窗口。
+    4. 将 `RingService.kt` 与 `TimerAlertService.kt` 的 `HANDOFF_WAKELOCK_MS` 由 `5_000L` 延长至 `10_000L`，匹配 Android 12+ 前台服务启动窗口。
 
 ---
 

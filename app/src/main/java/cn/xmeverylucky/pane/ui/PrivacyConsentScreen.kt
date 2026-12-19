@@ -54,8 +54,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 enum class LegalDoc {
     PRIVACY_POLICY,
@@ -98,19 +96,16 @@ fun PrivacyConsentScreen(
     showRevokedAlarmsNotice: Boolean = false,
 ) {
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
-    val backgroundLayer = rememberLayerBackdrop()
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
                 Column(
                     Modifier
                         .weight(1f)
@@ -280,7 +275,6 @@ fun PrivacyConsentScreen(
                     }
                 }
             }
-        }
     }
 
     activeDoc?.let { doc ->

@@ -11,9 +11,9 @@ class SystemEventReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in ALLOWED_ACTIONS) return
         val app = App.of(context)
+        if (action in BOOT_ACTIONS) app.scheduler.markBootBroadcastReceived()
         if (!app.settings.privacyAccepted.value) return
         DiagLog.log("Received system event $action")
-        if (action in BOOT_ACTIONS) app.scheduler.markBootBroadcastReceived()
         val reason = action.substringAfterLast('.')
         app.scheduler.rescheduleAll(reason)
         app.timerController.reconcile(reason)

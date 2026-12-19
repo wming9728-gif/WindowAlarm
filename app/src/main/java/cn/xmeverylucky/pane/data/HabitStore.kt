@@ -52,12 +52,7 @@ class HabitStore(private val file: File) {
                 },
             )
         }
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(root.toString())
-        if (!tmp.renameTo(file)) {
-            file.writeText(root.toString())
-            tmp.delete()
-        }
+        file.writeTextAtomically(root.toString())
         _records.value = map
     }
 

@@ -4,6 +4,8 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -12,10 +14,9 @@ import java.time.LocalTime
 class GlobalFormatTest {
 
     @Test
-    fun describeWindow_andTail_inEnglish() {
+    fun describeWindow_inEnglish() {
         val fixed = Alarm(mode = AlarmMode.FIXED, windowStart = LocalTime.of(7, 30))
         assertEquals("07:30 Exact", describeWindow(fixed))
-        assertEquals("Exact", describeWindowTail(fixed))
 
         val repeatCross = Alarm(
             mode = AlarmMode.REPEAT_IN_WINDOW,
@@ -24,7 +25,6 @@ class GlobalFormatTest {
             intervalMinutes = 15,
         )
         assertEquals("23:30–01:00 (+1d) Every 15 min", describeWindow(repeatCross))
-        assertEquals("– 01:00 (+1d) · Every 15 min", describeWindowTail(repeatCross))
 
         val randomNormal = Alarm(
             mode = AlarmMode.RANDOM_IN_WINDOW,
@@ -61,6 +61,12 @@ class GlobalFormatTest {
         assertEquals("in 15m", formatRemaining(t0, t0.plusSeconds(15 * 60)))
         assertEquals("in 2h 15m", formatRemaining(t0, t0.plusSeconds(2 * 3600 + 15 * 60)))
         assertEquals("in 1d 3h", formatRemaining(t0, t0.plusSeconds(27 * 3600)))
+
+        val soon = formatRemainingSummary(t0, t0)
+        assertTrue(soon.isSoon)
+        val carryHour = formatRemainingSummary(t0, t0.plusSeconds(59 * 60 + 40))
+        assertFalse(carryHour.isSoon)
+        assertEquals("in 1h 0m", carryHour.text)
     }
 
     @Test

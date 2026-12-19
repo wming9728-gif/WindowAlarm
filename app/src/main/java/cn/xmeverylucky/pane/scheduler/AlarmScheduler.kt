@@ -38,7 +38,11 @@ class AlarmScheduler(
         if (next == null) {
             if (shouldDisableOneShotWhenNoNext(alarm, isAlarmRinging(alarm.id))) {
                 DiagLog.log("Alarm#${alarm.id} has no next occurrence")
-                store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                if (alarm.autoDeleteAfterDismiss) {
+                    store.delete(alarm.id)
+                } else {
+                    store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                }
             } else if (!alarm.isRepeating) {
                 DiagLog.log("Alarm#${alarm.id} is actively ringing, keeping enabled until ring stops")
             } else {
@@ -115,7 +119,6 @@ class AlarmScheduler(
                     continue
                 }
                 is AlarmReconcilePolicy.ActiveDecision.ExpireAndNotifyDelayed -> {
-                    // 已超准点容差或已越过窗口上限仍未被系统派发，清理残留贪睡并发送错过通知
                     DiagLog.log("Alarm#${alarm.id} expired unconsumed schedule at ${DiagLog.time(decision.missedAt)}")
                     val cleaned = if (alarm.snoozeAt != null) {
                         store.upsert(alarm.copy(snoozeAt = null))
@@ -129,12 +132,21 @@ class AlarmScheduler(
                         zone = NextTriggerCalculator.zoneOf(cleaned, zone),
                         reason = MissedAlarmNotifier.MissedReason.DELAYED,
                     )
-                    sync(cleaned, now)
+                    if (cleaned.autoDeleteAfterDismiss) {
+                        cancel(cleaned.id)
+                        store.delete(cleaned.id)
+                    } else {
+                        sync(cleaned, now)
+                    }
                 }
                 is AlarmReconcilePolicy.ActiveDecision.ClearAndMaybeDisable -> {
                     if (decision.hasExistingSchedule) cancel(alarm.id)
                     if (decision.disableOneShot) {
-                        store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                        if (alarm.autoDeleteAfterDismiss) {
+                            store.delete(alarm.id)
+                        } else {
+                            store.upsert(alarm.copy(enabled = false, snoozeAt = null, dismissedUntil = null))
+                        }
                     } else if (!alarm.isRepeating && ringing) {
                         DiagLog.log("Alarm#${alarm.id} is actively ringing, keeping enabled until ring stops")
                     }
@@ -234,6 +246,9 @@ class AlarmScheduler(
                         zone = NextTriggerCalculator.zoneOf(cleaned, appZone),
                         reason = MissedAlarmNotifier.MissedReason.POWER_OFF,
                     )
+                    if (cleaned.autoDeleteAfterDismiss) {
+                        store.delete(cleaned.id)
+                    }
                 }
             }
         }
@@ -254,10 +269,18 @@ class AlarmScheduler(
         prefs.edit().putInt(KEY_BOOT_RECEIVED, bootCount()).apply()
     }
 
-    fun bootBroadcastBlocked(): Boolean =
-        prefs.getBoolean(KEY_RAN_IN_EARLIER_BOOT, false) &&
-            prefs.getInt(KEY_BOOT_RECEIVED, Int.MIN_VALUE) != bootCount() &&
+    fun acknowledgeAutostartFixedForCurrentBoot() {
+        prefs.edit().putInt(KEY_AUTOSTART_ACK_BOOT, bootCount()).apply()
+    }
+
+    fun bootBroadcastBlocked(): Boolean {
+        val currentBoot = bootCount()
+        if (currentBoot < 0) return false
+        return prefs.getBoolean(KEY_RAN_IN_EARLIER_BOOT, false) &&
+            prefs.getInt(KEY_BOOT_RECEIVED, Int.MIN_VALUE) != currentBoot &&
+            prefs.getInt(KEY_AUTOSTART_ACK_BOOT, Int.MIN_VALUE) != currentBoot &&
             SystemClock.elapsedRealtime() > BOOT_BROADCAST_DELAY.toMillis()
+    }
 
     private fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
@@ -317,6 +340,7 @@ class AlarmScheduler(
         private const val KEY_SCHEDULED_PREFIX = "scheduled_"
         private const val KEY_BOOT_COUNT = "boot_count"
         private const val KEY_BOOT_RECEIVED = "boot_broadcast_received"
+        private const val KEY_AUTOSTART_ACK_BOOT = "autostart_ack_boot"
         private const val KEY_RAN_IN_EARLIER_BOOT = "ran_in_earlier_boot"
         private val BOOT_BROADCAST_DELAY: Duration = Duration.ofMinutes(3)
 

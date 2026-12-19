@@ -1,6 +1,10 @@
 package cn.xmeverylucky.pane.ui
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -33,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,16 +58,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.BuildConfig
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.data.FeatureGuide
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
+import cn.xmeverylucky.pane.domain.ReminderStyle
 import cn.xmeverylucky.pane.format.formatCompactNextAlarm
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.RingActivity
@@ -75,6 +84,7 @@ import cn.xmeverylucky.pane.ui.permission.PermissionIssue
 import cn.xmeverylucky.pane.ui.permission.PermissionSnapshot
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun PaneAppRoot(
@@ -93,11 +103,10 @@ fun PaneAppRoot(
     val privacyAccepted by app.settings.privacyAccepted.collectAsState()
     val revokedAlarmsNotice by app.settings.revokedAlarmsNotice.collectAsState()
     val onboardingCompleted by app.settings.onboardingCompleted.collectAsState()
-    val reliabilityGuideDismissed by app.settings.reliabilityGuideDismissed.collectAsState()
-    val habitHintDismissed by app.settings.habitHintDismissed.collectAsState()
     val alarms by app.store.alarms.collectAsState()
     val habitRecords by app.habitStore.records.collectAsState()
     val zoneState by app.settings.zone.collectAsState()
+    val dismissedZoneMismatchId by app.settings.dismissedSystemZoneMismatchId.collectAsState()
     val globalVibrate by app.settings.globalVibrate.collectAsState()
     val themeMode by app.settings.themeMode.collectAsState()
     val themeSeed by app.settings.themeSeed.collectAsState()
@@ -119,15 +128,63 @@ fun PaneAppRoot(
     val timerSnapshot by app.timerController.state.collectAsState()
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
+    var showGentleNotificationPrompt by rememberSaveable { mutableStateOf(false) }
     var showRevokedNoticeDialog by rememberSaveable { mutableStateOf(false) }
     var guidesSeeded by remember { mutableStateOf(false) }
     var activeFeatureGuide by remember { mutableStateOf<FeatureGuide?>(null) }
     var isGuidePreview by remember { mutableStateOf(false) }
+    var systemZoneId by remember { mutableStateOf(ZoneId.systemDefault().id) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                systemZoneId = ZoneId.systemDefault().id
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        val tzReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                systemZoneId = ZoneId.systemDefault().id
+            }
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                activity,
+                tzReceiver,
+                IntentFilter(Intent.ACTION_TIMEZONE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { activity.unregisterReceiver(tzReceiver) }
+        }
+    }
 
     val reliabilityPermissions = remember(permissionSnapshot) {
         permissionSnapshot.toReliabilityState()
     }
     val alarmZone = app.settings.alarmZone()
+    val systemZoneMismatch = remember(zoneState, alarmZone, dismissedZoneMismatchId, systemZoneId) {
+        val currentSystemZone = runCatching { ZoneId.of(systemZoneId) }.getOrElse { ZoneId.systemDefault() }
+        AppSettings.detectSystemZoneMismatch(
+            zoneState = zoneState,
+            activeZone = alarmZone,
+            dismissedSystemZoneId = dismissedZoneMismatchId,
+            now = Instant.now(),
+            systemZone = currentSystemZone,
+        )
+    }
+    val maybePromptGentleNotificationPermission: (Alarm) -> Unit = { target ->
+        if (
+            target.enabled &&
+            target.reminderStyle == ReminderStyle.GENTLE &&
+            PermissionIssue.NOTIFICATIONS in permissionSnapshot.issues
+        ) {
+            showGentleNotificationPrompt = true
+        }
+    }
     val today = LocalDate.now(alarmZone)
     val todayCounts = habitRecords[today] ?: HabitStore.DailyCounts()
     val pinned = remember(zoneState) { app.coordinator.pinnedZones(zoneState) }
@@ -239,12 +296,11 @@ fun PaneAppRoot(
                 else -> null
             }
             if (activeMainTab != null) {
-                // 一级 4 Tab 共享唯一常驻液态玻璃底栏，切换页面零重建、零阻塞、水珠跨页连续滑行
-                val sharedPageLayer = rememberLayerBackdrop()
+                // 一级 4 Tab 共享唯一常驻底部导航栏，切换页面零重建、水珠跨页连续滑行
                 val isCompactWidth = LocalConfiguration.current.screenWidthDp < 360
                 val navHorizontalPadding = if (isCompactWidth) 12.dp else 16.dp
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().layerBackdrop(sharedPageLayer)) {
+                    Box(Modifier.fillMaxSize()) {
                         when (route) {
                             PaneRoute.WorldClock -> {
                                 WorldClockScreen(
@@ -252,9 +308,7 @@ fun PaneAppRoot(
                                     pinnedZones = pinned,
                                     onAddZone = { app.settings.addWorldClockZone(it) },
                                     onRemoveZone = { app.settings.removeWorldClockZone(it) },
-                                    onSelectMainTab = switchMainTab,
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
-                                    showBottomNav = false,
                                 )
                             }
                             PaneRoute.Timer -> {
@@ -268,9 +322,7 @@ fun PaneAppRoot(
                                     onAddOneMinute = app.timerController::addOneMinute,
                                     onDismissFinished = app.timerController::dismissFinished,
                                     onRestart = app.timerController::restart,
-                                    onSelectMainTab = switchMainTab,
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
-                                    showBottomNav = false,
                                 )
                             }
                             PaneRoute.Habit -> {
@@ -279,9 +331,6 @@ fun PaneAppRoot(
                                     todayCounts = todayCounts,
                                     habitRecords = habitRecords,
                                     alarms = alarms,
-                                    onOpenAlarms = { switchMainTab(0) },
-                                    onOpenWorldClock = { switchMainTab(1) },
-                                    onOpenTimer = { switchMainTab(3) },
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
                                     onHabitDelta = { type, delta ->
                                         app.habitStore.add(type, LocalDate.now(alarmZone), delta)
@@ -293,9 +342,9 @@ fun PaneAppRoot(
                                         backStack.push(PaneRoute.EditAlarm(alarm.id))
                                     },
                                     onToggleAlarm = { alarm, enabled ->
-                                        app.coordinator.toggleAlarm(alarm, enabled)
+                                        val saved = app.coordinator.toggleAlarm(alarm, enabled)
+                                        if (enabled) maybePromptGentleNotificationPermission(saved)
                                     },
-                                    showBottomNav = false,
                                 )
                             }
                             else -> {
@@ -319,7 +368,8 @@ fun PaneAppRoot(
                                         app.coordinator.saveAlarm(app.coordinator.createWakeUpTemplate())
                                     },
                                     onQuickCreateWater = {
-                                        app.coordinator.saveAlarm(app.coordinator.createHabitTemplate(HabitType.WATER))
+                                        val saved = app.coordinator.saveAlarm(app.coordinator.createHabitTemplate(HabitType.WATER))
+                                        maybePromptGentleNotificationPermission(saved)
                                     },
                                     onScheduleQuickNap = { minutes ->
                                         app.coordinator.scheduleQuickNap(minutes)
@@ -330,8 +380,17 @@ fun PaneAppRoot(
                                     onSwitchBackHome = {
                                         app.changeZone { switchBackHome() }
                                     },
+                                    systemZoneMismatch = systemZoneMismatch,
+                                    onUseSystemZoneTemporarily = { id ->
+                                        app.changeZone { switchTo(id) }
+                                    },
+                                    onUpdateHomeToSystemZone = { id ->
+                                        app.changeZone { setHome(id) }
+                                    },
+                                    onDismissSystemZoneMismatch = { id ->
+                                        app.settings.dismissSystemZoneMismatch(id)
+                                    },
                                     onOpenSettings = { backStack.push(PaneRoute.Settings) },
-                                    onOpenWorldClock = { switchMainTab(1) },
                                     showLockScreenTestBanner = guidesSeeded &&
                                         FeatureGuide.LOCK_SCREEN_TEST !in seenFeatureGuides &&
                                         testResult?.outcome != TestRingOutcome.PASSED_LOCKED,
@@ -343,18 +402,18 @@ fun PaneAppRoot(
                                         backStack.push(PaneRoute.LockScreenTest)
                                     },
                                     onAdd = { backStack.push(PaneRoute.CreateAlarm()) },
-                                    onOpenHabits = { switchMainTab(2) },
-                                    onOpenTimer = { switchMainTab(3) },
                                     onEdit = { alarm -> backStack.push(PaneRoute.EditAlarm(alarm.id)) },
                                     onQuickUpdate = { updated -> app.coordinator.saveAlarm(updated) },
-                                    onToggle = { alarm, enabled -> app.coordinator.toggleAlarm(alarm, enabled) },
+                                    onToggle = { alarm, enabled ->
+                                        val saved = app.coordinator.toggleAlarm(alarm, enabled)
+                                        if (enabled) maybePromptGentleNotificationPermission(saved)
+                                    },
                                     onSkipNext = { alarm, date -> app.coordinator.skipDate(alarm, date) },
                                     onClearSkips = { alarm -> app.coordinator.clearSkips(alarm) },
                                     onCancelSnooze = { alarm -> app.coordinator.cancelSnooze(alarm) },
                                     onDelete = { alarm -> app.coordinator.deleteAlarm(alarm, pruneImmediately = false) },
                                     onRestore = { alarm -> app.coordinator.restoreAlarm(alarm) },
                                     onUndoExpired = { app.coordinator.pruneUnusedRingtones() },
-                                    showBottomNav = false,
                                 )
                             }
                         }
@@ -369,7 +428,6 @@ fun PaneAppRoot(
                     ) {
                         PaneLiquidGlassNavBar(
                             selectedIndex = activeMainTab,
-                            pageBackdrop = sharedPageLayer,
                             isCompact = isCompactWidth,
                             onSelectTab = switchMainTab,
                         )
@@ -421,7 +479,11 @@ fun PaneAppRoot(
                             PermissionCoordinator.fixIssue(activity, PermissionIssue.FULL_SCREEN, permissionSnapshot.batteryIgnoring)
                         },
                         onOpenBackgroundRun = { oem.openBackgroundRun(activity, permissionSnapshot.batteryIgnoring) },
-                        onOpenAutostart = { oem.openAutostart(activity) },
+                        onOpenAutostart = {
+                            app.scheduler.acknowledgeAutostartFixedForCurrentBoot()
+                            oem.openAutostart(activity)
+                        },
+                        onOpenLockScreenNotification = { oem.openLockScreenNotification(activity) },
                         onOpenBackgroundPopup = { oem.openBackgroundPopup(activity) },
                     )
                 }
@@ -449,7 +511,10 @@ fun PaneAppRoot(
                         },
                         onOpenBackgroundRun = { oem.openBackgroundRun(activity, permissionSnapshot.batteryIgnoring) },
                         onOpenAntiFreeze = { oem.openAntiFreeze(activity) },
-                        onOpenAutostart = { oem.openAutostart(activity) },
+                        onOpenAutostart = {
+                            app.scheduler.acknowledgeAutostartFixedForCurrentBoot()
+                            oem.openAutostart(activity)
+                        },
                         onOpenLockScreenNotification = { oem.openLockScreenNotification(activity) },
                         onOpenBackgroundPopup = { oem.openBackgroundPopup(activity) },
                     )
@@ -480,9 +545,13 @@ fun PaneAppRoot(
                             onDismissGentleStyleGuide = {
                                 app.settings.markFeatureGuideSeen(FeatureGuide.EDIT_GENTLE_STYLE)
                             },
+                            onImportRingtone = { uri -> app.coordinator.importRingtone(uri) },
+                            onProtectDraftRingtone = { uri -> app.coordinator.protectDraftRingtone(uri) },
+                            onReleaseDraftRingtones = { uris -> app.coordinator.releaseDraftRingtones(uris) },
                             onSave = { draft ->
-                                app.coordinator.saveAlarm(draft)
+                                val saved = app.coordinator.saveAlarm(draft)
                                 backStack.pop()
+                                maybePromptGentleNotificationPermission(saved)
                             },
                             onDelete = { target ->
                                 app.coordinator.deleteAlarm(target, pruneImmediately = true)
@@ -504,7 +573,7 @@ fun PaneAppRoot(
                         availableUpdateVersion = availableUpdateVersion,
                         isCheckingUpdate = isCheckingUpdate,
                         onCheckUpdate = if (storeUpdateManager.isSupported) {
-                            { storeUpdateManager.checkManually(activity, scope) }
+                            { storeUpdateManager.checkManually(scope) }
                         } else {
                             null
                         },
@@ -684,6 +753,37 @@ fun PaneAppRoot(
         )
     }
 
+    if (showGentleNotificationPrompt) {
+        AlertDialog(
+            onDismissRequest = { showGentleNotificationPrompt = false },
+            title = {
+                Text(
+                    stringResource(R.string.gentle_notif_prompt_title),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.gentle_notif_prompt_desc),
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showGentleNotificationPrompt = false
+                    onRequestNotificationPermission()
+                }) { Text(stringResource(R.string.gentle_notif_prompt_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGentleNotificationPrompt = false }) {
+                    Text(stringResource(R.string.perm_rationale_cancel))
+                }
+            },
+        )
+    }
+
     FeatureGuideSheet(
         guide = activeFeatureGuide,
         isPreview = isGuidePreview,
@@ -707,12 +807,13 @@ fun PaneAppRoot(
                 FeatureGuide.LOCK_SCREEN_TEST -> backStack.push(PaneRoute.LockScreenTest)
                 FeatureGuide.HABIT_GENTLE -> {
                     if (!wasPreview) {
-                        app.coordinator.saveAlarm(app.coordinator.createHabitTemplate(HabitType.WATER))
+                        val saved = app.coordinator.saveAlarm(app.coordinator.createHabitTemplate(HabitType.WATER))
                         Toast.makeText(
                             activity,
                             activity.getString(R.string.feature_guide_habit_created_toast),
                             Toast.LENGTH_SHORT,
                         ).show()
+                        maybePromptGentleNotificationPermission(saved)
                     }
                 }
                 FeatureGuide.HOME_LAYOUT -> {
@@ -747,7 +848,7 @@ fun PaneAppRoot(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { storeUpdateManager.confirmUpdatePrompt(activity) }) {
+                TextButton(onClick = { storeUpdateManager.confirmUpdatePrompt() }) {
                     Text(stringResource(R.string.about_update_dialog_confirm))
                 }
             },

@@ -8,6 +8,8 @@ import java.time.LocalDate
  */
 interface WorkdayCalendar {
     val supportedYears: IntRange
+    val maxSupportedYear: Int? get() = if (supportedYears.isEmpty()) null else supportedYears.last
+    fun isSupportedYear(year: Int): Boolean = supportedYears.isEmpty() || year in supportedYears
     fun isOfficialHoliday(date: LocalDate): Boolean = false
     fun isMakeupWorkday(date: LocalDate): Boolean = false
     fun isWorkday(date: LocalDate): Boolean =

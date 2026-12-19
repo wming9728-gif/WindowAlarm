@@ -37,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,14 +48,9 @@ import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ring.TestRingResult
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
-
-private val GuideTopBarHeight = 60.dp
 
 data class ReliabilityPermissionState(
     val notificationGranted: Boolean,
@@ -110,7 +103,9 @@ fun ReliabilityGuideCards(
             granted = permissions.exactAlarmGranted,
             onRequest = onRequestExactAlarm,
         )
-        if (Build.VERSION.SDK_INT >= 34) {
+        val showFullScreenRow = Build.VERSION.SDK_INT >= 34 &&
+            (!RegionConfig.showBatteryOptimizationGuide || !permissions.fullScreenGranted)
+        if (showFullScreenRow) {
             GlassDivider()
             SystemPermissionRow(
                 title = stringResource(R.string.onboarding_perm_fullscreen_title),
@@ -257,18 +252,15 @@ fun ReliabilityGuideScreen(
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(topInsets),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                 PaneSubTopBar(
                     title = stringResource(R.string.reliability_title),
                     onBack = onBack,
@@ -319,7 +311,6 @@ fun ReliabilityGuideScreen(
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
-        }
     }
 }
 

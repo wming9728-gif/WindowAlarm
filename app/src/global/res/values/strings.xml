@@ -23,9 +23,6 @@
     <string name="alarm_default_label">Alarm</string>
     <string name="alarm_delete">Delete alarm</string>
     <string name="alarm_action_end_window">End round</string>
-    <string name="alarm_mode_fixed">Exact</string>
-    <string name="alarm_mode_repeat">Repeat</string>
-    <string name="alarm_mode_random">Random</string>
     <string name="alarm_style_full">Full-screen alarm</string>
     <string name="alarm_style_gentle">Gentle reminder</string>
 
@@ -37,6 +34,8 @@
     <string name="missed_alarm_title_format">Missed alarm: %1$s</string>
     <string name="missed_alarm_body_format">Missed at %1$s while device was powered off</string>
     <string name="missed_alarm_delayed_body_format">Skipped expired alert at %1$s due to system delay or window end</string>
+    <string name="missed_alarm_timeout_body_format">Alarm at %1$s timed out with no response and stopped automatically</string>
+    <string name="missed_alarm_replaced_body_format">Alarm at %1$s was superseded by another alarm</string>
 
     <string name="gentle_title_water">💧 Time to hydrate</string>
     <string name="gentle_title_stand">🧍 Time to stand &amp; stretch</string>
@@ -72,6 +71,7 @@
     <string name="issue_ring_channel">Alarm Ringing channel priority was lowered; restore urgent/banner alerts</string>
     <string name="issue_lock_screen_popup">Ring screen failed to pop up while locked; check lock screen &amp; pop-up permissions</string>
     <string name="issue_autostart">Boot restore was blocked; allow app startup in system settings</string>
+    <string name="issue_unused_app_restrictions">Unused app restrictions are active; alarms or notifications may be paused if unopened</string>
 
     <string name="oem_tip_bg_run_fallback">Select "Unrestricted" under App info → Battery</string>
     <string name="oem_tip_anti_freeze_direct">Turn off "Pause app activity if unused" and set battery usage to Unrestricted</string>
@@ -101,45 +101,27 @@
     <string name="list_quick_water_title">Hydration gentle nudge</string>
     <string name="list_quick_water_desc">09:00–18:00 · Every 60 min · +1 check-in</string>
     <string name="list_quick_add_action">Add</string>
-    <string name="list_reliability_compact_issues_format">%1$d checks pending · Also verify lock-screen &amp; pop-up</string>
-    <string name="list_reliability_compact_notif">Notifications off — alarms may not show · Enable</string>
-    <string name="list_reliability_compact_guide">Verify lock-screen alerts &amp; background pop-up · Set up</string>
     <string name="list_reliability_dismiss_a11y">Dismiss notice</string>
     <string name="list_lock_test_banner_title">Quick 10s lock-screen test</string>
     <string name="list_lock_test_banner_desc">Make sure tomorrow\'s alarm wakes your screen</string>
     <string name="list_lock_test_banner_action">Try</string>
-    <string name="list_habit_hint_bubble">Try +1 water check-in in notifications</string>
     <string name="list_deleted_undo_format">Deleted "%1$s"</string>
     <string name="list_undo">Undo</string>
-    <string name="list_new_alarm">New alarm</string>
-    <string name="list_away_title_format">Alarms using %1$s time (local %2$s)</string>
-    <string name="list_away_home_format">Home: %1$s (local %2$s) · Switch back when you return</string>
-    <string name="list_next_alarm_label">Next alarm</string>
-    <string name="list_next_alarm_none">No upcoming alarms</string>
-    <string name="list_alarm_zone_paren_format"> (%1$s)</string>
     <string name="list_snoozing_prefix">Snoozed · </string>
     <string name="list_cancel_snooze">Cancel snooze</string>
-    <string name="list_disable_once">Turn off</string>
     <string name="list_alarm_off">Off</string>
     <string name="list_fixed_zone_equiv_format">%1$s (= %2$s %3$s)</string>
     <string name="list_dates_more_format">%1$s +%2$d</string>
     <string name="list_skipped_dates_format">Skipped: %1$s</string>
     <string name="list_extra_dates_format">Extra: %1$s</string>
     <string name="list_card_snoozing_format">Snoozed · rings at %1$s</string>
-    <string name="list_more_actions_a11y_format">%1$s options</string>
     <string name="list_switch_a11y_format">%1$s switch</string>
     <string name="list_restore_skips">Restore skipped dates</string>
     <string name="list_menu_edit">Edit alarm</string>
     <string name="list_next_alarm_none_short">No upcoming alarms</string>
     <string name="list_nav_layout">Edit layout</string>
-    <string name="list_nav_world_clock">World clock</string>
-    <string name="list_nav_ring_test">Ring test</string>
     <string name="list_nav_new_alarm">New alarm</string>
-    <string name="list_nav_habits">Habits</string>
-    <string name="list_nav_timer">Timer</string>
-    <string name="list_coming_soon_format">%1$s is coming soon</string>
     <string name="list_reliability_widget_title">Ring reliability</string>
-    <string name="list_reliability_widget_desc">Check alarm permission status</string>
     <string name="list_reliability_status_ok">Permissions ready</string>
     <string name="list_reliability_status_issues_format">%1$d permissions pending</string>
     <string name="list_reliability_status_notif">Notifications off</string>
@@ -218,7 +200,6 @@
     <string name="edit_time_start">Start</string>
     <string name="edit_time_end">End</string>
     <string name="edit_time_end_next_day">End (+1d)</string>
-    <string name="edit_interval_label">Interval</string>
     <string name="edit_interval_value_format">Every %1$d min</string>
     <string name="edit_interval_chip_format">%1$dm</string>
     <string name="edit_random_hint">Picks one random minute within this window each day (stays consistent for that day)</string>
@@ -326,11 +307,8 @@
     <string name="settings_crescendo_off">Off</string>
     <string name="settings_crescendo_sec_format">%1$ds</string>
     <string name="settings_crescendo_desc">Applies to full-screen alarms: smoothly ramps volume up from soft to full</string>
-    <string name="settings_section_alarms_zone">Alarms &amp; Time Zone</string>
-    <string name="settings_zone_title">Time zone settings</string>
     <string name="settings_clear_oneshots">Clear disabled one-time alarms</string>
     <string name="settings_clear_oneshots_done">Cleared disabled one-time alarms</string>
-    <string name="settings_section_help_about">Help &amp; About</string>
     <string name="settings_diagnostics">Diagnostics</string>
 
     <string name="diag_title">Diagnostics</string>
@@ -355,14 +333,10 @@
     <string name="privacy_disagree_button">Decline &amp; Exit</string>
 
     <string name="onboarding_skip">Skip</string>
-    <string name="onboarding_next">Next</string>
-    <string name="onboarding_start">Get Started</string>
     <string name="onboarding_done">Done</string>
     <string name="onboarding_step_back">Back</string>
     <string name="onboarding_wakeup_default_label">Wake up</string>
     <string name="onboarding_step1_title">Set your first reminder</string>
-    <string name="onboarding_step1_scene_wakeup">Wake-up window</string>
-    <string name="onboarding_step1_scene_water">Hydration nudge</string>
     <string name="onboarding_step1_replay_hint">You already have alarms — previewing without creating duplicates</string>
     <string name="onboarding_step1_time_label">Time</string>
     <string name="onboarding_step1_mode_label">Mode</string>
@@ -375,10 +349,7 @@
     <string name="onboarding_step1_cycle_mon_fri">Mon–Fri</string>
     <string name="onboarding_step1_cycle_everyday">Every day</string>
     <string name="onboarding_step1_cycle_weekend">Weekends</string>
-    <string name="onboarding_step1_water_range_label">Window</string>
-    <string name="onboarding_step1_water_badge">Gentle banner · +1 check-in right in notification</string>
     <string name="onboarding_step1_save_wakeup">Save wake-up alarm</string>
-    <string name="onboarding_step1_save_water">Save water reminder</string>
     <string name="onboarding_step1_next_preview">Next: Ring reliability</string>
     <string name="onboarding_step1_saved_format">All set — rings %1$s</string>
     <string name="onboarding_step1_saved_fallback">All set and scheduled</string>
@@ -400,43 +371,9 @@
     <string name="onboarding_perm_simple_popup_desc">Allow lock-screen display and background pop-ups so the full-screen alarm opens automatically</string>
     <string name="onboarding_perm_advanced_title">Advanced reliability settings (optional)</string>
     <string name="onboarding_perm_advanced_desc">Lock-screen display &amp; auto-start — also available in Settings</string>
-    <string name="onboarding_perm_card1_title">Notifications &amp; lock alerts</string>
-    <string name="onboarding_perm_card1_desc">Allow notifications and keep lock-screen &amp; banner alerts enabled for Alarm Ringing.</string>
-    <string name="onboarding_perm_card1_btn">Allow notifications</string>
-    <string name="onboarding_perm_card1_btn_lock_notif">Enable lock-screen alerts</string>
-    <string name="onboarding_perm_card2_title">Exact alarms &amp; lock screen</string>
-    <string name="onboarding_perm_card2_desc">Allow exact alarms plus lock-screen &amp; background pop-up so the dismiss screen always appears.</string>
-    <string name="onboarding_perm_card2_btn_exact">Allow exact alarms</string>
-    <string name="onboarding_perm_card2_btn_fullscreen">Allow full-screen alerts</string>
-    <string name="onboarding_perm_card2_btn_bg_popup">Allow lock-screen &amp; pop-up</string>
-    <string name="onboarding_perm_card2_exact_chip">Exact alarm</string>
-    <string name="onboarding_perm_card2_fullscreen_chip">Lock screen</string>
-    <string name="onboarding_perm_card3_title">Prevent background kills</string>
-    <string name="onboarding_perm_card3_desc">Keep battery unrestricted and allow startup so overnight alarms never get paused.</string>
-    <string name="onboarding_perm_card3_brand_format">For %1$s</string>
-    <string name="onboarding_perm_card3_btn_bg">Unrestricted battery</string>
-    <string name="onboarding_perm_card3_btn_autostart">Allow startup</string>
-    <string name="onboarding_step2_cta">Test 10s lock-screen ring</string>
     <string name="onboarding_step2_skip">Skip to home</string>
-    <string name="onboarding_anim_notif_banner">07:00 Wake up</string>
-    <string name="onboarding_anim_lock_slide">Slide to dismiss</string>
-    <string name="onboarding_anim_bg_toggle">Unrestricted</string>
-    <string name="onboarding_step3_title">10-second lock-screen test</string>
-    <string name="onboarding_step3_subtitle">Verify real lock-screen ringing now for peace of mind</string>
-    <string name="onboarding_step3_perm_guard">Enable notifications and exact alarms before testing</string>
-    <string name="onboarding_step3_start_btn">Start 10s lock-screen test</string>
-    <string name="onboarding_step3_lock_now">Press power key to lock now — rings in 10s</string>
     <string name="onboarding_step3_lock_sub">Keep screen off and check if the ring screen pops up</string>
-    <string name="onboarding_step3_pass_title">Lock-screen ringing works! Sleep easy</string>
-    <string name="onboarding_step3_pass_desc_format">Woke right on time (%1$ss delay). You\'re all set.</string>
-    <string name="onboarding_step3_fail_title">Lock-screen pop-up was blocked</string>
-    <string name="onboarding_step3_no_popup_title">Ring screen didn\'t pop up?</string>
-    <string name="onboarding_step3_fail_desc">If you had to dismiss from the notification shade, enable both lock-screen pop-up and lock-screen alerts, then test again</string>
-    <string name="onboarding_step3_fix_popup">Enable background pop-up</string>
-    <string name="onboarding_step3_retest">Test again</string>
     <string name="onboarding_step3_enter_pane">Start using Pane</string>
-    <string name="onboarding_step3_later">Test later, enter home</string>
-    <string name="onboarding_step3_later_replay">Back without testing</string>
     <string name="onboarding_step3_hint_power">Lock with power key</string>
     <string name="onboarding_perm_granted">Enabled</string>
     <string name="onboarding_perm_action">Enable</string>
@@ -514,17 +451,12 @@
     <string name="lock_test_result_unlocked_desc">Displayed on time, but the screen was unlocked when triggered. Re-test and lock your phone immediately.</string>
     <string name="lock_test_countdown_seconds_label">s until ring</string>
     <string name="lock_test_restart">Run 10s Test Again</string>
-    <string name="lock_test_action_fix_fullscreen">Enable Full-Screen Alerts</string>
-    <string name="lock_test_action_fix_bg">Check Battery Settings</string>
-    <string name="lock_test_action_fix_autostart">Check Startup Settings</string>
-    <string name="lock_test_action_fix_popup">Check Lock-Screen Permissions</string>
     <string name="reliability_action_setup">Set up</string>
     <string name="reliability_action_check">Check</string>
     <string name="reliability_done_button">Done</string>
 
     <string name="about_menu_item">About &amp; Privacy</string>
     <string name="about_title">About &amp; Privacy</string>
-    <string name="about_back">Back</string>
     <string name="about_tagline">100% Offline · No Ads · Zero Data Collection</string>
     <string name="about_version_format">Version %1$s (%2$d)</string>
     <string name="about_section_legal">Privacy &amp; Legal</string>
@@ -532,8 +464,6 @@
     <string name="about_item_agreement">Terms of Use</string>
     <string name="about_item_permissions">Permissions Explained</string>
     <string name="about_section_help">Help &amp; Licenses</string>
-    <string name="about_item_reliability">Alarm Reliability &amp; Permissions</string>
-    <string name="about_item_guide">View Onboarding Guide</string>
     <string name="about_item_check_update">Check for updates</string>
     <string name="about_update_checking">Checking…</string>
     <string name="about_update_badge_new">Update</string>
@@ -565,11 +495,11 @@
     <string name="license_collapse">Collapse</string>
     <string name="license_load_failed_format">Unable to load license text (%1$s)</string>
 
-    <string name="privacy_policy_content"><![CDATA[Last Updated: December 2, 2026\nEffective Date: December 2, 2026\nApplication: Pane Alarm (Package: cn.xmeverylucky.pane)\nDeveloper: xmeverylucky (Independent Developer)\nContact Email: support@xmeverylucky.cn\n\nThank you for using Pane Alarm. **This application is built around a strict "offline-first, zero-collection" principle. Please read this Privacy Policy carefully before use.**\n\n1. Information We Collect\n**Pane Alarm operates 100% offline. It does not request the INTERNET permission, uses no user accounts or remote servers, and includes zero third-party analytics, advertising, crash-reporting, or tracking SDKs. We do not collect, transmit, sell, or share any personal data, device identifiers, location data, contacts, or media.**\nTo show accurate battery and lock-screen setup instructions for your device, Pane Alarm reads `Build.BRAND` and `Build.MANUFACTURER` purely in memory on your device. This information is never stored or transmitted.\nPane Alarm also listens locally to system time/time-zone broadcasts to keep countdowns and schedules accurate, and responds to screen on/off broadcasts and hardware volume keys exclusively while an alarm is actively ringing (to dismiss, snooze, or enforce final-ring protection). **Routine screen usage or keystrokes are never logged or stored.**\n\n2. Local Data Storage &amp; Retention\nYour alarm rules, time zone preferences, theme and ringing preferences, habit check-in counts, and audio files you explicitly import via the system file picker are stored **exclusively in local app storage** on your device (including Device Encrypted Storage so scheduled alarms survive a reboot before unlock). **Deleting an alarm, clearing app data, or uninstalling the app permanently removes all local data.**\n\n3. System Permissions Used\nPane Alarm requests only the permissions strictly required to deliver alarms:\n• **Notifications (`POST_NOTIFICATIONS`)**: Display ringing controls, gentle habit banners, and missed-alarm notices (including alarms skipped due to power-off or OS delivery delays).\n• **Exact Alarms (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)**: Schedule alarms via Android AlarmClock APIs on exact clock marks (including the 10s lock-screen test).\n• **Full-Screen Alerts (`USE_FULL_SCREEN_INTENT`)**: Display the slide-to-dismiss screen over the lock screen when an alarm fires.\n• **Foreground Service / Wake Lock / Vibrate (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`)**: Keep ringtone playback and vibration reliable while an alarm is actively ringing.\n• **Boot Completed &amp; Schedule Sync (`RECEIVE_BOOT_COMPLETED`)**: Re-register enabled alarms and check missed alarms after a device reboot, and re-sync local schedules after system time, time-zone, or app update events.\n• **System Document Picker (SAF)**: Read only the single local audio file you explicitly select for a custom ringtone without requesting broad storage or media library permissions.\n\n4. Children\'s Privacy\nPane Alarm does not knowingly collect personal information from anyone, including children under 13 (or the applicable age in your jurisdiction). If a parent or guardian has questions, please contact us at support@xmeverylucky.cn.\n\n5. Your Rights &amp; Withdrawing Consent\nYou can review this policy or withdraw consent anytime in **Settings → About &amp; Privacy**. **Withdrawing consent immediately cancels all scheduled alarms, gentle reminders, and test alarms, stops any active ring, and exits the app.** Local configurations remain on your device until you clear storage or uninstall the app.\n\n6. Policy Updates &amp; Contact\nIf any future update introduces network capabilities or material changes, we will prompt you for renewed consent before taking effect. For questions or feedback, email **support@xmeverylucky.cn** (we aim to respond within 15 business days).]]></string>
+    <string name="privacy_policy_content"><![CDATA[Last Updated: December 18, 2026\nEffective Date: December 18, 2026\nApplication: Pane Alarm (Package: cn.xmeverylucky.pane)\nDeveloper: xmeverylucky (Independent Developer)\nContact Email: support@xmeverylucky.cn\n\nThank you for using Pane Alarm. **This application is built around a strict "offline-first, zero-collection" principle. Please read this Privacy Policy carefully before use.**\n\n1. Information We Collect\n**Pane Alarm operates 100% offline. It does not request the INTERNET permission, uses no user accounts or remote servers, and includes zero third-party analytics, advertising, crash-reporting, or tracking SDKs. We do not collect, transmit, sell, or share any personal data, device identifiers, location data, contacts, or media.**\nTo show accurate battery and lock-screen setup instructions for your device, Pane Alarm reads `Build.BRAND` and `Build.MANUFACTURER` purely in memory on your device. This information is never stored or transmitted.\nPane Alarm also listens locally to system time/time-zone broadcasts to keep countdowns and schedules accurate, and responds to screen on/off broadcasts and hardware volume keys exclusively while an alarm is actively ringing (to dismiss, snooze, or enforce final-ring protection). **Routine screen usage or keystrokes are never logged or stored.**\n\n2. Local Data Storage &amp; Retention\nYour alarm rules, time zone preferences, theme and ringing preferences, habit check-in counts, and audio files you explicitly import via the system file picker are stored **exclusively in local app storage** on your device (including Device Encrypted Storage so scheduled alarms survive a reboot before unlock). **Deleting an alarm, clearing app data, or uninstalling the app permanently removes all local data.**\n\n3. System Permissions Used\nPane Alarm requests only the permissions strictly required to deliver alarms:\n• **Notifications (`POST_NOTIFICATIONS`)**: Display ringing controls, gentle habit banners, and missed-alarm notices (including alarms skipped due to power-off, OS delivery delays, unanswered timeouts, or replacement by another alarm).\n• **Exact Alarms (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)**: Schedule alarms via Android AlarmClock APIs on exact clock marks (including the 10s lock-screen test).\n• **Full-Screen Alerts (`USE_FULL_SCREEN_INTENT`)**: Display the slide-to-dismiss screen over the lock screen when an alarm fires.\n• **Foreground Service / Wake Lock / Vibrate (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `WAKE_LOCK`, `VIBRATE`)**: Keep ringtone playback and vibration reliable exclusively while an alarm or timer alert is actively ringing (`FOREGROUND_SERVICE_SYSTEM_EXEMPTED` is used on Android 14+ specifically for silent vibrate-only alarms so the system does not terminate the alert when no audio stream is playing).\n• **Boot Completed &amp; Schedule Sync (`RECEIVE_BOOT_COMPLETED`)**: Re-register enabled alarms and check missed alarms after a device reboot, and re-sync local schedules after system time, time-zone, or app update events.\n• **System Document Picker (SAF)**: Read only the single local audio file you explicitly select for a custom ringtone without requesting broad storage or media library permissions.\n\n4. Children\'s Privacy\nPane Alarm does not knowingly collect personal information from anyone, including children under 13 (or the applicable age in your jurisdiction). If a parent or guardian has questions, please contact us at support@xmeverylucky.cn.\n\n5. Your Rights &amp; Withdrawing Consent\nYou can review this policy or withdraw consent anytime in **Settings → About &amp; Privacy**. **Withdrawing consent immediately cancels all scheduled alarms, gentle reminders, and test alarms, stops any active ring, and exits the app.** Local configurations remain on your device until you clear storage or uninstall the app.\n\n6. Policy Updates &amp; Contact\nIf any future update introduces network capabilities or material changes, we will prompt you for renewed consent before taking effect. For questions or feedback, email **support@xmeverylucky.cn** (we aim to respond within 15 business days).]]></string>
 
     <string name="user_agreement_content"><![CDATA[Last Updated: December 2, 2026\nEffective Date: December 2, 2026\nDeveloper: xmeverylucky (Independent Developer)\nContact Email: support@xmeverylucky.cn\n\nWelcome to Pane Alarm. **By tapping "Agree &amp; Continue" and using the app, you agree to these Terms of Use.**\n\n1. Scope of Service\nPane Alarm provides offline exact-time alarms, clock-aligned repeating and random time-window alarms, independent alarm time zone management, gentle habit reminders and check-in tracking, a 10-second lock-screen ring test, dark/light themes, and gradual crescendo ringing.\n\n2. Important Reliability &amp; Liability Disclaimers\n• **OS &amp; OEM Background Restrictions**: Timely alarm delivery depends on Android notification, exact-alarm, full-screen intent permissions, and device battery management policies. Please complete the Reliability Guide and verify with the 10s Lock-Screen Test. Passing a test reflects current device state and does not guarantee immunity to future OS updates or aggressive battery savers.\n• **Power-Off, Late Delivery Guard &amp; Final-Ring Safeguard**: Third-party Android apps cannot power on a device that is completely shut down or out of battery. In addition, to prevent unexpected alerts caused by OS battery freezes or missing exact-alarm permission, any alert delayed beyond the 2-minute on-time tolerance or past its configured window end is automatically skipped and converted into a missed-alarm notification, while scheduling the next valid time mark. On the final safeguard ring of a standard full-screen repeating window alarm (excluding habit tracking and gentle reminders), hardware key dismissal is temporarily disabled so you must slide on screen to dismiss.\n• **High-Stakes Backup Notice**: Pane Alarm is a daily productivity tool. **For critical events such as flights, trains, exams, medical schedules, or financial deadlines, always maintain a backup alarm using your device\'s built-in clock or a dedicated alarm clock.**\n• **Limitation of Liability**: To the maximum extent permitted by applicable law, the developer is not liable for direct or indirect damages arising from missed or delayed alarms caused by battery depletion, device mute/Do Not Disturb settings, revoked permissions, OS updates, or force majeure.\n• **Non-Medical Disclaimer**: Hydration and movement reminders are for personal habit tracking only and do not constitute medical advice.\n• **Time Zones &amp; DST**: Time zone and Daylight Saving Time conversions rely on your device\'s built-in IANA `tzdata` database.\n\n3. Intellectual Property &amp; Custom Ringtones\n• App UI, icons, and source code belong to the developer; open-source libraries and fonts remain governed by their respective licenses (see "Open-Source &amp; Asset Licenses").\n• **No copyrighted audio is bundled with the app.** You are responsible for ensuring you hold lawful rights to any local audio file you import via the system file picker.\n\n4. Termination &amp; Contact\nYou may stop using the app at any time by withdrawing privacy consent in **Settings → About &amp; Privacy** or uninstalling the app. For inquiries, contact **support@xmeverylucky.cn**.]]></string>
 
-    <string name="permissions_detail_content"><![CDATA[**Pane Alarm follows strict least-privilege principles. It does NOT request INTERNET, QUERY_ALL_PACKAGES, location, contacts, camera, microphone, or broad storage/media permissions.**\n\n• **Notifications (`POST_NOTIFICATIONS`)**\n  Purpose: Show ringing alerts, gentle habit banners, and missed-alarm notices (due to power-off or OS delivery delays).\n\n• **Alarms &amp; Reminders (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)**\n  Purpose: Schedule exact-minute alarms via system AlarmClock APIs (including the 10s test).\n\n• **Full-Screen Lock Alerts (`USE_FULL_SCREEN_INTENT`)**\n  Purpose: Present the full-screen slide-to-dismiss UI over the lock screen.\n\n• **Boot Completed &amp; Schedule Sync (`RECEIVE_BOOT_COMPLETED`)**\n  Purpose: Automatically reschedule active alarms, detect missed alarms after reboot, and re-sync schedules when system time or time zone changes.\n\n• **Media Playback Foreground Service / Wake Lock / Vibrate (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`)**\n  Purpose: Sustain ringtone playback and vibration exclusively while an alarm is ringing.\n\n• **System File Picker (SAF)**\n  Purpose: Import a single user-selected local audio file without scanning device storage.]]></string>
+    <string name="permissions_detail_content"><![CDATA[**Pane Alarm follows strict least-privilege principles. It does NOT request INTERNET, QUERY_ALL_PACKAGES, location, contacts, camera, microphone, or broad storage/media permissions.**\n\n• **Notifications (`POST_NOTIFICATIONS`)**\n  Purpose: Show ringing alerts, gentle habit banners, and missed-alarm notices (due to power-off, OS delivery delays, unanswered timeouts, or replacement by another alarm).\n\n• **Alarms &amp; Reminders (`USE_EXACT_ALARM` / `SCHEDULE_EXACT_ALARM`)**\n  Purpose: Schedule exact-minute alarms via system AlarmClock APIs (including the 10s test).\n\n• **Full-Screen Lock Alerts (`USE_FULL_SCREEN_INTENT`)**\n  Purpose: Present the full-screen slide-to-dismiss UI over the lock screen.\n\n• **Boot Completed &amp; Schedule Sync (`RECEIVE_BOOT_COMPLETED`)**\n  Purpose: Automatically reschedule active alarms, detect missed alarms after reboot, and re-sync schedules when system time or time zone changes.\n\n• **Foreground Service (Media Playback / Silent Alarm System Exempted) / Wake Lock / Vibrate (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`, `WAKE_LOCK`, `VIBRATE`)**\n  Purpose: Sustain ringtone playback and vibration exclusively while an alarm or timer alert is actively ringing (`FOREGROUND_SERVICE_SYSTEM_EXEMPTED` is used on Android 14+ specifically for silent vibrate-only alarms).\n\n• **System File Picker (SAF)**\n  Purpose: Import a single user-selected local audio file without scanning device storage.]]></string>
 
     <string name="licenses_content"><![CDATA[Pane Alarm complies with all open-source licenses for included fonts, icons, and libraries (all permissive for distribution and commercial use; expand full license texts below):\n\n1. **Outfit Font** (`outfit.ttf`)\n   Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   License: SIL Open Font License 1.1 (OFL-1.1)\n   Use: Default geometric clock numerals and typography.\n\n2. **Tabler Icons** (Outline v3.55.0)\n   Copyright (c) 2020-2026 Paweł Kuna (https://tabler.io/icons)\n   License: MIT License\n   Use: Navigation, layout editor, calendar, and sleep linear vector icons.\n\n3. **AndroidLiquidGlass (Backdrop)** (`io.github.kyant0:backdrop`)\n   Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   License: Apache License 2.0\n   Use: Real-time liquid glass blur and refraction effects.\n\n4. **Shapes** (`io.github.kyant0:shapes`)\n   Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   License: Apache License 2.0\n   Use: Continuous rounded corners and capsule shapes.\n\n5. **AndroidX &amp; Jetpack Compose / Material 3**\n   Copyright The Android Open Source Project\n   License: Apache License 2.0\n\n6. **Kotlin Standard Library &amp; Kotlinx Coroutines**\n   Copyright JetBrains s.r.o. and Kotlin contributors\n   License: Apache License 2.0\n\n7. **Original Icons &amp; Audio Assets**\n   • The app icon and remaining basic linear icons are original works; no restricted stock assets are used.\n   • **No third-party music or ringtone files are bundled**; alarms use system default tones or user-imported local files.]]></string>
 
@@ -577,8 +507,17 @@
     <string name="perm_rationale_notif_desc">Allow notifications so Pane Alarm can display full-screen ringing controls, gentle habit banners, and missed-alarm notices caused by power-off or system delays. The app is 100% offline and never sends promotional notifications.</string>
     <string name="perm_rationale_confirm">Enable</string>
     <string name="perm_rationale_cancel">Not now</string>
+    <string name="gentle_notif_prompt_title">Enable notifications</string>
+    <string name="gentle_notif_prompt_desc">Gentle and habit reminders appear only as notifications. Notifications are currently off, so alerts will not be visible when triggered.</string>
+    <string name="gentle_notif_prompt_confirm">Enable now</string>
+    <string name="zone_mismatch_title_format">System time zone changed to %1$s</string>
+    <string name="zone_mismatch_desc_format">Alarms still ring in %1$s (%2$s). Switch to your local time zone?</string>
+    <string name="zone_mismatch_action_temp">Use temporarily</string>
+    <string name="zone_mismatch_action_home">Update home</string>
+    <string name="zone_mismatch_action_keep">Keep current</string>
+    <string name="holiday_calendar_outdated_format">Built-in holiday calendar covers up to %1$d. Dates beyond that fall back to Mon–Fri; please update the app.</string>
+    <string name="holiday_calendar_outdated_short_format">Holiday calendar covers up to %1$d; please update</string>
 
-    <!-- Home custom widgets -->
     <string name="layout_editor_widget_quick_nap">Quick Nap</string>
     <string name="layout_editor_widget_quick_nap_desc">One-tap 15 / 20 / 30 min exact nap alarm, auto-deleted after dismiss</string>
     <string name="layout_editor_widget_sleep_duration">Sleep Estimate</string>
@@ -622,7 +561,6 @@
     <string name="widget_travel_switch_back">Back to Home</string>
     <string name="widget_travel_diff_same">Same offset</string>
 
-    <!-- Material 3 Expressive color theme -->
     <string name="settings_color_seed_label">Color theme</string>
     <string name="settings_color_dynamic">Wallpaper</string>
     <string name="settings_color_indigo">Indigo</string>
@@ -630,7 +568,6 @@
     <string name="settings_color_sage">Sage</string>
     <string name="settings_color_graphite">Graphite</string>
 
-    <!-- Settings overview & third-level screens -->
     <string name="settings_section_personalization">Personalization</string>
     <string name="settings_section_alarms_ringing">Alarms &amp; Ringing</string>
     <string name="settings_section_reliability_guides">Reliability &amp; Guides</string>
@@ -653,7 +590,6 @@
     <string name="settings_summary_reliability_pending_format">%1$d pending</string>
     <string name="settings_zone_updated_toast_format">Switched to %1$s</string>
 
-    <!-- Feature guides screen -->
     <string name="guides_section_core">Core Onboarding</string>
     <string name="guides_section_features">On-Demand Guides</string>
     <string name="guides_section_reset">Reset</string>
@@ -673,7 +609,6 @@
     <string name="guides_reset_all_desc">Show contextual tips again the next time you visit or trigger each feature</string>
     <string name="guides_reset_done_toast">All on-demand guides have been reset</string>
 
-    <!-- On-demand contextual guide sheet & inline cards -->
     <string name="feature_guide_later">Maybe later</string>
     <string name="feature_guide_got_it">Got it</string>
     <string name="feature_guide_browse_first">Explore first</string>

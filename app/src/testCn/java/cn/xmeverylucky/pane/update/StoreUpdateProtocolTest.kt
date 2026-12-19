@@ -84,8 +84,10 @@ class StoreUpdateProtocolTest {
         assertTrue(StoreUpdateProtocol.isRemoteVersionNewer("2", 1L))
         assertFalse(StoreUpdateProtocol.isRemoteVersionNewer("1", 1L))
         assertFalse(StoreUpdateProtocol.isRemoteVersionNewer("1", 2L))
-        assertTrue(StoreUpdateProtocol.isRemoteVersionNewer(null, 1L))
-        assertTrue(StoreUpdateProtocol.isRemoteVersionNewer("not_a_number", 1L))
+        assertFalse(StoreUpdateProtocol.isRemoteVersionNewer(null, 1L))
+        assertFalse(StoreUpdateProtocol.isRemoteVersionNewer("", 1L))
+        assertFalse(StoreUpdateProtocol.isRemoteVersionNewer("0", 1L))
+        assertFalse(StoreUpdateProtocol.isRemoteVersionNewer("not_a_number", 1L))
         assertEquals(12L, StoreUpdateProtocol.parseVersionCode(" 12 "))
         assertNull(StoreUpdateProtocol.parseVersionCode("0"))
     }

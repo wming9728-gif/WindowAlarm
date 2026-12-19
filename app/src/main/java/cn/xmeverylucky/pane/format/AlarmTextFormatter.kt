@@ -80,12 +80,6 @@ fun describeWindow(alarm: Alarm, ruleSeparator: String = " "): String {
     return "${alarm.windowStart.hm()}–${end.hm()}${crossMidnight(alarm)}$ruleSeparator${windowRule(alarm)}"
 }
 
-fun describeWindowTail(alarm: Alarm): String {
-    val end = alarm.windowEnd
-    if (alarm.mode == AlarmMode.FIXED || end == null) return spec.exactLabel
-    return "– ${end.hm()}${crossMidnight(alarm)} · ${windowRule(alarm)}"
-}
-
 /** 首页卡片主时间显示：定点为 HH:mm，时段为 HH:mm–HH:mm（跨日附带次日后缀）。 */
 fun describeMainTime(alarm: Alarm): String {
     val end = alarm.windowEnd
@@ -173,17 +167,41 @@ fun shortUtcOffset(zone: ZoneId, at: Instant = Instant.now()): String = utcOffse
 
 fun formatInstant(instant: Instant, zone: ZoneId): String = instant.atZone(zone).format(MD_HM)
 
-fun formatRemaining(from: Instant, to: Instant): String {
-    val d = Duration.between(from, to)
-    val days = d.toDays()
-    val hours = d.toHours() % 24
-    val minutes = (d.toMinutes() % 60).let { if (d.seconds % 60 > 0) it + 1 else it }
-    return when {
-        days > 0 -> spec.remainingDays(days, hours)
-        hours > 0 -> spec.remainingHours(hours, minutes)
-        minutes > 0 -> spec.remainingMinutes(minutes)
+/** 距离下一次触发的结构化展示结果：用显式布尔字段区分「即将响铃」，杜绝 UI 层通过本地化文案反推业务逻辑。 */
+data class RemainingSummary(
+    val text: String,
+    val isSoon: Boolean,
+)
+
+fun formatRemainingSummary(from: Instant, to: Instant): RemainingSummary {
+    val totalSeconds = Duration.between(from, to).seconds
+    if (totalSeconds <= 0L) {
+        return RemainingSummary(text = spec.remainingSoon, isSoon = true)
+    }
+    // 先按秒向上取整为总分钟再分解天/时/分，避免 59m 01s..59m 59s 进位缺失输出 "60分钟后" / "1小时60分钟后"
+    val totalMinutes = (totalSeconds + 59L) / 60L
+    val days = totalMinutes / (24L * 60L)
+    val hours = (totalMinutes % (24L * 60L)) / 60L
+    val minutes = totalMinutes % 60L
+    val text = when {
+        days > 0L -> spec.remainingDays(days, hours)
+        hours > 0L -> spec.remainingHours(hours, minutes)
+        minutes > 0L -> spec.remainingMinutes(minutes)
         else -> spec.remainingSoon
     }
+    return RemainingSummary(text = text, isSoon = false)
+}
+
+fun formatRemaining(from: Instant, to: Instant): String =
+    formatRemainingSummary(from, to).text
+
+fun formatZoneOffsetDiff(diffSeconds: Int): String {
+    if (diffSeconds == 0) return "±0h"
+    val sign = if (diffSeconds > 0) "+" else "−"
+    val absMinutes = kotlin.math.abs(diffSeconds) / 60
+    val hours = absMinutes / 60
+    val minutes = absMinutes % 60
+    return if (minutes == 0) "$sign${hours}h" else "$sign${hours}h${minutes}m"
 }
 
 fun formatRelativeDay(date: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.between(today, date)) {

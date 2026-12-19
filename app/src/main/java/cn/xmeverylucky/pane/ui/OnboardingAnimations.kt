@@ -62,15 +62,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
 import cn.xmeverylucky.pane.domain.AlarmMode
+import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.format.hm
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalTime
 import kotlin.math.abs
 
-/**
- * Step 1 · 时段起床微动画：根据当前 AlarmMode（时段重复 / 随机一次 / 定点）实时同步演示。
- */
 @Composable
 internal fun WakeUpPreviewAnimation(
     mode: AlarmMode,
@@ -94,6 +92,7 @@ internal fun WakeUpPreviewAnimation(
             when (targetMode) {
                 AlarmMode.REPEAT_IN_WINDOW -> RepeatWindowNodesDemo(
                     startTime = startTime,
+                    endTime = endTime,
                     intervalMinutes = intervalMinutes,
                 )
                 AlarmMode.RANDOM_IN_WINDOW -> RandomWindowDemo(
@@ -109,11 +108,12 @@ internal fun WakeUpPreviewAnimation(
 @Composable
 private fun RepeatWindowNodesDemo(
     startTime: LocalTime,
+    endTime: LocalTime,
     intervalMinutes: Int,
 ) {
     // 0: 节点1点亮 -> 1: 节点2点亮 -> 2: 节点3点亮前点击提前醒来 -> 3: 剩余节点柔和变暗收起
-    var phase by remember(startTime, intervalMinutes) { mutableIntStateOf(0) }
-    LaunchedEffect(startTime, intervalMinutes) {
+    var phase by remember(startTime, endTime, intervalMinutes) { mutableIntStateOf(0) }
+    LaunchedEffect(startTime, endTime, intervalMinutes) {
         while (true) {
             phase = 0
             delay(900)
@@ -126,13 +126,16 @@ private fun RepeatWindowNodesDemo(
         }
     }
 
-    val safeStep = intervalMinutes.coerceAtLeast(1).toLong()
-    val nodes = remember(startTime, safeStep) {
-        listOf(
-            startTime.hm(),
-            startTime.plusMinutes(safeStep).hm(),
-            startTime.plusMinutes(safeStep * 2).hm(),
+    val sampledTimes = remember(startTime, endTime, intervalMinutes) {
+        NextTriggerCalculator.sampleRepeatWindowTimes(
+            windowStart = startTime,
+            windowEnd = endTime,
+            intervalMinutes = intervalMinutes,
+            limit = 3,
         )
+    }
+    val nodes = remember(sampledTimes) {
+        if (sampledTimes.isEmpty()) listOf("--:--") else sampledTimes.map { it.hm() }
     }
 
     val pulse = rememberInfiniteTransition(label = "repeatPulse")
@@ -285,7 +288,6 @@ private fun RepeatWindowNodesDemo(
             }
         }
 
-        // 模拟「提前醒来 · 结束本轮」轻按反馈胶囊
         val buttonPressed = phase == 2
         val ended = phase == 3
         val pillScale by animateFloatAsState(
@@ -347,7 +349,6 @@ private fun RandomWindowDemo(
     startTime: LocalTime,
     endTime: LocalTime,
 ) {
-    // 随机扫描后在某个时间点定格点亮
     val targets = remember { listOf(0.24f, 0.72f, 0.48f) }
     var step by remember(startTime, endTime) { mutableIntStateOf(0) }
     LaunchedEffect(startTime, endTime) {
@@ -509,9 +510,6 @@ private fun FixedAlarmDemo(startTime: LocalTime) {
     }
 }
 
-/**
- * Step 1 · 喝水轻提醒微动画：顶部横幅滑入 -> 右侧 +1 高亮轻按 -> 今日打卡数字弹跳 +1 & 柱条升高一格。
- */
 @Composable
 internal fun WaterHabitPreviewAnimation(
     modifier: Modifier = Modifier,
@@ -571,7 +569,6 @@ internal fun WaterHabitPreviewAnimation(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // 顶部模拟轻提醒横幅
             Box(
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 contentAlignment = Alignment.Center,
@@ -638,7 +635,6 @@ internal fun WaterHabitPreviewAnimation(
                 }
             }
 
-            // 下方今日打卡计数与迷你柱状条
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -689,7 +685,6 @@ internal fun WaterHabitPreviewAnimation(
                     }
                 }
 
-                // 迷你 5 柱状条，最右侧代表今日，打卡后平滑升高一格
                 val barHeights = listOf(0.45f, 0.72f, 0.52f, 0.68f, todayBarFraction)
                 Row(
                     modifier = Modifier.height(38.dp),
@@ -712,356 +707,6 @@ internal fun WaterHabitPreviewAnimation(
     }
 }
 
-/**
- * Step 2 · 卡片 1 通知权限微动画：顶部通知横幅滑入 + 铃声波纹。
- */
-@Composable
-internal fun NotificationPermissionAnimation(
-    granted: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val transition = rememberInfiniteTransition(label = "notifAnim")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
-        label = "notifPhase",
-    )
-    // 0..0.22 滑入, 0.22..0.78 停留并波动铃声, 0.78..1.0 上滑复位
-    val slideFraction = when {
-        granted -> 1f
-        phase < 0.2f -> (phase / 0.2f)
-        phase < 0.8f -> 1f
-        else -> (1f - phase) / 0.2f
-    }.coerceIn(0f, 1f)
-    val wavePhase = ((phase - 0.2f) / 0.6f).coerceIn(0f, 1f)
-    val accent = if (granted) Glass.SwitchOn else Glass.Accent
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(126.dp)
-            .clip(cardShape(20.dp))
-            .background(Glass.FillSubtle)
-            .border(0.7.dp, Glass.Rim, cardShape(20.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // 顶部虚拟状态栏指示条
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .width(42.dp)
-                .height(4.dp)
-                .clip(PillShape)
-                .background(Glass.Track),
-        )
-
-        // 顶部滑入横幅
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 20.dp, start = 18.dp, end = 18.dp)
-                .offset(y = (-26).dp * (1f - slideFraction))
-                .alpha(slideFraction)
-                .fillMaxWidth()
-                .clip(cardShape(16.dp))
-                .background(Glass.Fill)
-                .border(0.8.dp, Glass.CardBorder, cardShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    if (!granted && slideFraction > 0.8f) {
-                        val r = 10.dp.toPx() + 8.dp.toPx() * wavePhase
-                        drawCircle(
-                            color = accent.copy(alpha = (1f - wavePhase) * 0.35f),
-                            radius = r,
-                            style = Stroke(width = 1.6.dp.toPx()),
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(if (granted) Glass.SuccessFill else Glass.Chip),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (granted) GlassIcons.CheckCircle else GlassIcons.Bell,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = if (granted) Glass.SuccessInk else Glass.Ink,
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.onboarding_anim_notif_banner),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Glass.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.68f)
-                        .height(6.dp)
-                        .clip(PillShape)
-                        .background(Glass.Track),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Step 2 · 卡片 2 准时响铃 & 锁屏弹出微动画：模拟锁屏屏幕亮起并弹出全屏闹钟卡片。
- */
-@Composable
-internal fun ExactLockScreenAnimation(
-    granted: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val transition = rememberInfiniteTransition(label = "lockAnim")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "lockGlow",
-    )
-    val glowAlpha = if (granted) 0.92f else (0.35f + 0.65f * t)
-    val slideX = if (granted) 0.55f else t
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(126.dp)
-            .clip(cardShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (Glass.IsDark) Color(0xFF10192B) else Color(0xFF1C2434),
-                        if (Glass.IsDark) Color(0xFF192742) else Color(0xFF28344B),
-                    ),
-                ),
-            )
-            .border(0.8.dp, Color.White.copy(alpha = 0.16f), cardShape(20.dp))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().alpha(glowAlpha),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = if (granted) GlassIcons.CheckCircle else GlassIcons.Bell,
-                    contentDescription = null,
-                    modifier = Modifier.size(13.dp),
-                    tint = if (granted) Glass.SwitchOn else Color.White.copy(alpha = 0.78f),
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_wakeup_default_label),
-                    fontSize = 11.5.sp,
-                    color = Color.White.copy(alpha = 0.78f),
-                )
-            }
-            Text(
-                text = "07:00",
-                style = clockStyle(36.sp, FontWeight.ExtraLight),
-                color = Color.White,
-            )
-            // 底部锁屏滑动关闭轨道微动画
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.76f)
-                    .height(26.dp)
-                    .clip(PillShape)
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(0.6.dp, Color.White.copy(alpha = 0.20f), PillShape)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = stringResource(R.string.onboarding_anim_lock_slide),
-                    fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.65f),
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                Box(
-                    modifier = Modifier
-                        .offset(x = (92 * slideX).dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Step 2 · 卡片 3 防止手机杀后台微动画：开关拨动变绿 + 盾牌打勾。
- */
-@Composable
-internal fun BackgroundShieldAnimation(
-    active: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val transition = rememberInfiniteTransition(label = "bgShieldAnim")
-    val animT by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bgToggleT",
-    )
-    val toggleProgress = if (active) 1f else ((animT - 0.15f) / 0.55f).coerceIn(0f, 1f)
-    val switchOn = Glass.SwitchOn
-    val switchOff = Glass.SwitchOff
-    val trackColor = lerpColor(switchOff, switchOn, toggleProgress)
-    val shieldBg = lerpColor(Glass.Chip, Glass.SuccessFill, toggleProgress)
-    val shieldTint = lerpColor(Glass.InkSoft, Glass.SuccessInk, toggleProgress)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(126.dp)
-            .clip(cardShape(20.dp))
-            .background(Glass.FillSubtle)
-            .border(0.7.dp, Glass.Rim, cardShape(20.dp))
-            .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 开关拨动示意
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Canvas(Modifier.size(width = 56.dp, height = 32.dp)) {
-                    drawRoundRect(
-                        color = trackColor,
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                    )
-                    val knobR = (size.height - 6.dp.toPx()) / 2f
-                    val minX = 3.dp.toPx() + knobR
-                    val maxX = size.width - 3.dp.toPx() - knobR
-                    drawCircle(
-                        color = Color.White,
-                        radius = knobR,
-                        center = Offset(minX + (maxX - minX) * toggleProgress, size.height / 2f),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.onboarding_anim_bg_toggle),
-                    fontSize = 11.5.sp,
-                    color = Glass.InkSoft,
-                )
-            }
-
-            Icon(
-                imageVector = GlassIcons.ChevronRight,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp).alpha(0.45f + 0.45f * toggleProgress),
-                tint = Glass.InkSoft,
-            )
-
-            // 盾牌打勾光环
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .scale(0.94f + 0.08f * toggleProgress)
-                    .clip(CircleShape)
-                    .background(shieldBg)
-                    .border(1.dp, shieldTint.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = GlassIcons.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tint = shieldTint,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Step 3 · 10 秒倒计时圆环微动画。
- */
-@Composable
-internal fun LockScreenCountdownRing(
-    remainingSeconds: Int,
-    totalSeconds: Int = 10,
-    modifier: Modifier = Modifier,
-) {
-    val targetFraction = (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
-    val animatedFraction by animateFloatAsState(
-        targetValue = targetFraction,
-        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-        label = "countdownSweep",
-    )
-    val trackColor = Glass.Track
-    val accentColor = Glass.Accent
-
-    Box(
-        modifier = modifier.size(136.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 6.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = trackColor,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = accentColor,
-                startAngle = -90f,
-                sweepAngle = 360f * animatedFraction,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$remainingSeconds",
-                style = clockStyle(52.sp, FontWeight.ExtraLight),
-                color = Glass.Ink,
-            )
-            Text(
-                text = stringResource(R.string.lock_test_countdown_seconds_label),
-                fontSize = 11.5.sp,
-                color = Glass.InkSoft,
-            )
-        }
-    }
-}
-
-/**
- * Step 3 · 电源键锁屏示意微动画（未开始测试时展示）。
- */
 @Composable
 internal fun PowerLockDemoAnimation(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "powerLockAnim")
@@ -1085,7 +730,6 @@ internal fun PowerLockDemoAnimation(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // 迷你手机 + 右侧电源键轻按脉冲
         Box(modifier = Modifier.size(width = 58.dp, height = 84.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val bodyWidth = size.width - 8.dp.toPx()
@@ -1101,7 +745,6 @@ internal fun PowerLockDemoAnimation(modifier: Modifier = Modifier) {
                     cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
                     style = Stroke(width = 1.2.dp.toPx()),
                 )
-                // 右侧电源键
                 val keyX = bodyWidth + 1.5.dp.toPx() - keyPress * 1.5.dp.toPx()
                 drawRoundRect(
                     color = if (keyPress > 0f) accent else Color(0xFF94A3B8),

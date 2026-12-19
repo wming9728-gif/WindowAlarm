@@ -12,7 +12,6 @@ internal object AlarmReconcilePolicy {
     const val BOOT_RECOVERY_DELAY_SECONDS = 2L
 
     sealed interface ActiveDecision {
-        /** 闹钟已关闭：若存在残留排程则取消。 */
         data class CancelDisabled(val hasExistingSchedule: Boolean) : ActiveDecision
 
         /** 正在响铃中或刚到点且仍在 2 分钟准点容差内：严禁取消，保留排程等待响铃流程消费。 */
@@ -27,10 +26,8 @@ internal object AlarmReconcilePolicy {
             val disableOneShot: Boolean,
         ) : ActiveDecision
 
-        /** 写入或刷新系统排程。 */
         data class ScheduleNext(val triggerAt: Instant) : ActiveDecision
 
-        /** 既有排程与计算结果完全一致且无需强制刷新。 */
         data object KeepExisting : ActiveDecision
     }
 

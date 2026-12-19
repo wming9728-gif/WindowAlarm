@@ -4,7 +4,10 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.ReminderStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -62,53 +65,6 @@ class CnFormatTest {
     }
 
     @Test
-    fun describeWindowTail_allModesAndCrossMidnight() {
-        val fixed = Alarm(
-            mode = AlarmMode.FIXED,
-            windowStart = LocalTime.of(7, 30),
-            windowEnd = LocalTime.of(8, 0),
-        )
-        assertEquals("准时响", describeWindowTail(fixed))
-
-        val nullEnd = Alarm(
-            mode = AlarmMode.RANDOM_IN_WINDOW,
-            windowStart = LocalTime.of(7, 30),
-            windowEnd = null,
-        )
-        assertEquals("准时响", describeWindowTail(nullEnd))
-
-        val repeatNormal = Alarm(
-            mode = AlarmMode.REPEAT_IN_WINDOW,
-            windowStart = LocalTime.of(7, 30),
-            windowEnd = LocalTime.of(8, 0),
-            intervalMinutes = 10,
-        )
-        assertEquals("– 08:00 · 每 10 分钟", describeWindowTail(repeatNormal))
-
-        val repeatCrossMidnight = Alarm(
-            mode = AlarmMode.REPEAT_IN_WINDOW,
-            windowStart = LocalTime.of(23, 30),
-            windowEnd = LocalTime.of(1, 0),
-            intervalMinutes = 15,
-        )
-        assertEquals("– 01:00（次日） · 每 15 分钟", describeWindowTail(repeatCrossMidnight))
-
-        val randomNormal = Alarm(
-            mode = AlarmMode.RANDOM_IN_WINDOW,
-            windowStart = LocalTime.of(21, 0),
-            windowEnd = LocalTime.of(22, 0),
-        )
-        assertEquals("– 22:00 · 随机一次", describeWindowTail(randomNormal))
-
-        val randomCrossMidnight = Alarm(
-            mode = AlarmMode.RANDOM_IN_WINDOW,
-            windowStart = LocalTime.of(23, 0),
-            windowEnd = LocalTime.of(0, 30),
-        )
-        assertEquals("– 00:30（次日） · 随机一次", describeWindowTail(randomCrossMidnight))
-    }
-
-    @Test
     fun describeHabitReminderMeta_crossMidnightAndTails() {
         val repeatNormal = Alarm(
             enabled = true,
@@ -157,5 +113,21 @@ class CnFormatTest {
         assertEquals("今天", formatHistoryAxisDay(today, today))
         assertEquals("周四", formatHistoryAxisDay(today.minusDays(1), today))
         assertEquals("周六", formatHistoryAxisDay(today.minusDays(6), today))
+    }
+
+    @Test
+    fun formatRemainingSummary_handlesSoonAndMinuteCarryOver() {
+        val t0 = Instant.parse("2026-10-07T07:00:00Z")
+        val soon = formatRemainingSummary(t0, t0)
+        assertTrue(soon.isSoon)
+        assertEquals("即将响铃", soon.text)
+
+        val carryToOneHour = formatRemainingSummary(t0, t0.plusSeconds(59 * 60 + 30))
+        assertFalse(carryToOneHour.isSoon)
+        assertEquals("1小时0分钟后", carryToOneHour.text)
+
+        val carryToTwoHours = formatRemainingSummary(t0, t0.plusSeconds(119 * 60 + 10))
+        assertFalse(carryToTwoHours.isSoon)
+        assertEquals("2小时0分钟后", carryToTwoHours.text)
     }
 }

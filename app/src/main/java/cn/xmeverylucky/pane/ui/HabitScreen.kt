@@ -79,9 +79,6 @@ import cn.xmeverylucky.pane.format.describeHabitReminderMeta
 import cn.xmeverylucky.pane.format.formatHistoryAxisDay
 import cn.xmeverylucky.pane.format.formatRelativeDay
 import cn.xmeverylucky.pane.format.mdE
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -94,18 +91,12 @@ fun HabitScreen(
     todayCounts: HabitStore.DailyCounts,
     habitRecords: Map<LocalDate, HabitStore.DailyCounts>,
     alarms: List<Alarm>,
-    onOpenAlarms: () -> Unit,
-    onOpenWorldClock: () -> Unit,
-    onOpenTimer: () -> Unit,
     onOpenSettings: () -> Unit,
     onHabitDelta: (HabitType, Int) -> Unit,
     onQuickAddHabit: (HabitType) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
-    showBottomNav: Boolean = true,
 ) {
-    val backgroundLayer = rememberLayerBackdrop()
-    val pageLayer = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val isCompactWidth = screenWidthDp < 360
@@ -119,15 +110,12 @@ fun HabitScreen(
     val hasStandReminder = habitAlarms.any { it.habitType == HabitType.STAND }
     val settingsA11y = stringResource(R.string.settings_title)
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(pageLayer)) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(ListGlows))
-            CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(topInsets),
-                ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(topInsets),
+        ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -193,33 +181,6 @@ fun HabitScreen(
                             onToggleAlarm = onToggleAlarm,
                         )
                     }
-                }
-            }
-        }
-
-        // 与首页共用的 4 项透明液态水珠导航栏（选中 index = 2「习惯」）
-        if (showBottomNav) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = horizontalPadding)
-                    .padding(bottom = 12.dp),
-            ) {
-                PaneLiquidGlassNavBar(
-                    selectedIndex = 2,
-                    pageBackdrop = pageLayer,
-                    isCompact = isCompactWidth,
-                    onSelectTab = { index ->
-                        when (index) {
-                            0 -> onOpenAlarms()
-                            1 -> onOpenWorldClock()
-                            3 -> onOpenTimer()
-                        }
-                    },
-                )
-            }
         }
     }
 }
@@ -618,7 +579,6 @@ private fun HabitReminderCard(
     onQuickAdd: (HabitType) -> Unit,
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
-    showBottomNav: Boolean = true,
 ) {
     val waterLegacyLabel = stringResource(R.string.habit_template_water_label)
     val standLegacyLabel = stringResource(R.string.habit_template_stand_label)

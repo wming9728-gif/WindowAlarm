@@ -1,18 +1,12 @@
 package cn.xmeverylucky.pane.region
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import android.widget.Toast
-import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
 
 /**
  * 海外地区标准 Android / 国际 ROM（Pixel、Samsung One UI、Xiaomi Global、OnePlus OxygenOS）权限引导。
  */
-object GlobalOemPermissionSupport : OemPermissionSupport {
+object GlobalOemPermissionSupport : BaseOemPermissionSupport() {
 
     override fun brandGuide(context: Context): BrandGuide {
         return when (DeviceVendor.current()) {
@@ -71,57 +65,11 @@ object GlobalOemPermissionSupport : OemPermissionSupport {
         openAppDetails(context, context.getString(R.string.oem_tip_bg_run_fallback))
     }
 
-    override fun openAntiFreeze(context: Context) {
-        val pkgUri = Uri.parse("package:${context.packageName}")
-        val tip = context.getString(R.string.oem_tip_anti_freeze_direct)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val autoRevokeIntent = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, pkgUri)
-            if (tryStartAny(context, listOf(autoRevokeIntent))) {
-                showTip(context, tip)
-                return
-            }
-        }
-        openAppDetails(context, tip)
-    }
-
     override fun openAutostart(context: Context) {
         openAppDetails(context, context.getString(R.string.oem_tip_autostart_fallback))
     }
 
-    override fun openLockScreenNotification(context: Context) {
-        val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            .putExtra(Settings.EXTRA_CHANNEL_ID, App.CHANNEL_RING)
-        val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        if (tryStartAny(context, listOf(channelIntent, appNotifIntent))) {
-            showTip(context, context.getString(R.string.oem_tip_lock_notif_direct))
-        } else {
-            openAppDetails(context, context.getString(R.string.oem_tip_lock_notif_fallback))
-        }
-    }
-
     override fun openBackgroundPopup(context: Context) {
         openAppDetails(context, context.getString(R.string.oem_tip_bg_popup_fallback))
-    }
-
-    override fun openAppDetails(context: Context, toastMessage: String?) {
-        runCatching {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
-            )
-        }
-        if (!toastMessage.isNullOrBlank()) showTip(context, toastMessage)
-    }
-
-    private fun tryStartAny(context: Context, intents: List<Intent>): Boolean {
-        for (intent in intents) {
-            if (runCatching { context.startActivity(intent) }.isSuccess) return true
-        }
-        return false
-    }
-
-    private fun showTip(context: Context, message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 }

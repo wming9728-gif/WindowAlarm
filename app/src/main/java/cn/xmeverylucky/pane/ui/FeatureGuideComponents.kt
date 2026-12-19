@@ -49,7 +49,7 @@ import cn.xmeverylucky.pane.data.FeatureGuide
 import com.kyant.shapes.RoundedRectangle
 
 /**
- * 按需功能引导半屏液态玻璃底部卡片（用于首页响铃测试、习惯打卡、首页布局、以及设置页预览）。
+ * 按需功能引导半屏底部卡片（用于首页响铃测试、习惯打卡、首页布局、以及设置页预览）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -241,7 +241,6 @@ fun FeatureGuideSheet(
                             }
 
                             FeatureGuide.EDIT_RANDOM_MODE, FeatureGuide.EDIT_GENTLE_STYLE -> {
-                                // 设置页「使用引导」中预览闹钟编辑页高级项
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),

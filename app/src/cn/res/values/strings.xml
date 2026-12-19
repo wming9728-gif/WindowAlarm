@@ -23,9 +23,6 @@
     <string name="alarm_default_label">闹钟</string>
     <string name="alarm_delete">删除闹钟</string>
     <string name="alarm_action_end_window">结束本轮</string>
-    <string name="alarm_mode_fixed">固定时刻</string>
-    <string name="alarm_mode_repeat">时段内重复</string>
-    <string name="alarm_mode_random">时段内随机</string>
     <string name="alarm_style_full">全屏闹铃</string>
     <string name="alarm_style_gentle">轻提醒</string>
 
@@ -37,6 +34,8 @@
     <string name="missed_alarm_title_format">错过的闹钟：%1$s</string>
     <string name="missed_alarm_body_format">手机关机期间错过了 %1$s 的响铃</string>
     <string name="missed_alarm_delayed_body_format">因系统延迟或超出设定时段，已跳过 %1$s 的过期响铃</string>
+    <string name="missed_alarm_timeout_body_format">%1$s 的响铃超时无人操作，已自动停止</string>
+    <string name="missed_alarm_replaced_body_format">%1$s 的响铃被新闹钟接管，请确认未遗漏</string>
 
     <string name="gentle_title_water">💧 该喝水了</string>
     <string name="gentle_title_stand">🧍 该站起来活动了</string>
@@ -72,6 +71,7 @@
     <string name="issue_ring_channel">「闹钟响铃」提醒级别偏低，锁屏时可能不弹界面，请调回「强提醒/横幅」</string>
     <string name="issue_lock_screen_popup">上次锁屏响铃时没有弹出关闭界面：请在应用设置的权限里允许「锁屏显示」和「后台弹出界面」</string>
     <string name="issue_autostart">这次开机后系统没让闹钟自动恢复，请在应用设置里允许「自启动」，否则重启后要先打开一次 App 闹钟才会响</string>
+    <string name="issue_unused_app_restrictions">系统开启了「闲置应用防冻」，长期不打开 App 可能被冻结并回收通知权限</string>
 
     <string name="oem_tip_bg_run_fallback">请在「耗电管理 / 电池」中选择「允许后台高耗电 / 无限制」</string>
     <string name="oem_tip_anti_freeze_direct">请关闭「暂停闲置应用的活动」，并在「耗电管理 / 电池」中开启「允许后台高耗电 / 无限制」</string>
@@ -103,45 +103,27 @@
     <string name="list_quick_water_title">喝水轻提醒</string>
     <string name="list_quick_water_desc">09:00–18:00 · 每 60 分钟 · 通知栏 +1</string>
     <string name="list_quick_add_action">一键创建</string>
-    <string name="list_reliability_compact_issues_format">还有 %1$d 项未开启 · 请同时确认锁屏通知与后台弹出</string>
-    <string name="list_reliability_compact_notif">通知权限未开启，可能看不到响铃 · 去开启</string>
-    <string name="list_reliability_compact_guide">请确认已开启「锁屏通知」与「后台弹出界面」· 去设置</string>
     <string name="list_reliability_dismiss_a11y">关闭提示</string>
     <string name="list_lock_test_banner_title">10 秒试响，明早更安心</string>
     <string name="list_lock_test_banner_desc">锁屏测一次，确认闹钟能准时亮屏</string>
     <string name="list_lock_test_banner_action">去试试</string>
-    <string name="list_habit_hint_bubble">试试通知栏 +1 喝水打卡</string>
     <string name="list_deleted_undo_format">已删除「%1$s」</string>
     <string name="list_undo">撤销</string>
-    <string name="list_new_alarm">新建闹钟</string>
-    <string name="list_away_title_format">闹钟正按「%1$s」时间响（当地 %2$s）</string>
-    <string name="list_away_home_format">常驻时区：%1$s（当地 %2$s）· 回去后记得切回</string>
-    <string name="list_next_alarm_label">下一次响铃</string>
-    <string name="list_next_alarm_none">没有要响的闹钟</string>
-    <string name="list_alarm_zone_paren_format">（%1$s时间）</string>
     <string name="list_snoozing_prefix">贪睡中 · </string>
     <string name="list_cancel_snooze">取消贪睡</string>
-    <string name="list_disable_once">关闭这次闹钟</string>
     <string name="list_alarm_off">已关闭</string>
     <string name="list_fixed_zone_equiv_format">%1$s时间（= %2$s %3$s）</string>
     <string name="list_dates_more_format">%1$s 等 %2$d 天</string>
     <string name="list_skipped_dates_format">已跳过 %1$s</string>
     <string name="list_extra_dates_format">额外响铃 %1$s</string>
     <string name="list_card_snoozing_format">贪睡中 · %1$s 响</string>
-    <string name="list_more_actions_a11y_format">%1$s 更多操作</string>
     <string name="list_switch_a11y_format">%1$s 闹钟开关</string>
     <string name="list_restore_skips">恢复已跳过的日期</string>
     <string name="list_menu_edit">编辑闹钟</string>
     <string name="list_next_alarm_none_short">暂无待响闹钟</string>
     <string name="list_nav_layout">编辑布局</string>
-    <string name="list_nav_world_clock">世界时钟</string>
-    <string name="list_nav_ring_test">响铃测试</string>
     <string name="list_nav_new_alarm">新建闹钟</string>
-    <string name="list_nav_habits">习惯打卡</string>
-    <string name="list_nav_timer">倒计时</string>
-    <string name="list_coming_soon_format">%1$s功能即将上线</string>
     <string name="list_reliability_widget_title">响铃保障</string>
-    <string name="list_reliability_widget_desc">查看响铃权限状态</string>
     <string name="list_reliability_status_ok">权限已就绪</string>
     <string name="list_reliability_status_issues_format">还有 %1$d 项权限待开启</string>
     <string name="list_reliability_status_notif">通知权限未开启</string>
@@ -220,7 +202,6 @@
     <string name="edit_time_start">开始</string>
     <string name="edit_time_end">结束</string>
     <string name="edit_time_end_next_day">结束（次日）</string>
-    <string name="edit_interval_label">间隔</string>
     <string name="edit_interval_value_format">每 %1$d 分钟</string>
     <string name="edit_interval_chip_format">%1$d分</string>
     <string name="edit_random_hint">每天在这个时段内随机选一个时刻响，同一天内保持不变</string>
@@ -328,11 +309,8 @@
     <string name="settings_crescendo_off">关闭</string>
     <string name="settings_crescendo_sec_format">%1$d秒</string>
     <string name="settings_crescendo_desc">仅对全屏闹铃生效：响铃起播时由小到大平滑递增音量，避免突然惊醒</string>
-    <string name="settings_section_alarms_zone">闹钟与时区</string>
-    <string name="settings_zone_title">时区设置</string>
     <string name="settings_clear_oneshots">清理已关闭的单次闹钟</string>
     <string name="settings_clear_oneshots_done">已清理关闭的单次闹钟</string>
-    <string name="settings_section_help_about">帮助与关于</string>
     <string name="settings_diagnostics">诊断</string>
 
     <string name="diag_title">诊断记录</string>
@@ -357,14 +335,10 @@
     <string name="privacy_disagree_button">不同意并退出</string>
 
     <string name="onboarding_skip">跳过</string>
-    <string name="onboarding_next">下一步</string>
-    <string name="onboarding_start">开始使用</string>
     <string name="onboarding_done">完成</string>
     <string name="onboarding_step_back">上一步</string>
     <string name="onboarding_wakeup_default_label">起床</string>
     <string name="onboarding_step1_title">先设一个明天用的提醒</string>
-    <string name="onboarding_step1_scene_wakeup">时段起床</string>
-    <string name="onboarding_step1_scene_water">喝水轻提醒</string>
     <string name="onboarding_step1_replay_hint">你已有闹钟，当前仅作演示体验，不会重复创建</string>
     <string name="onboarding_step1_time_label">时间</string>
     <string name="onboarding_step1_mode_label">模式</string>
@@ -377,10 +351,7 @@
     <string name="onboarding_step1_cycle_mon_fri">周一至五</string>
     <string name="onboarding_step1_cycle_everyday">每天</string>
     <string name="onboarding_step1_cycle_weekend">周末</string>
-    <string name="onboarding_step1_water_range_label">提醒时段</string>
-    <string name="onboarding_step1_water_badge">顶部横幅轻提醒 · 通知栏一键 +1 打卡</string>
     <string name="onboarding_step1_save_wakeup">设好起床闹钟，继续</string>
-    <string name="onboarding_step1_save_water">设好喝水提醒，继续</string>
     <string name="onboarding_step1_next_preview">下一步：响铃保障</string>
     <string name="onboarding_step1_saved_format">已设好，将在 %1$s提醒</string>
     <string name="onboarding_step1_saved_fallback">已设好，立即生效</string>
@@ -402,43 +373,9 @@
     <string name="onboarding_perm_simple_popup_desc">开启「锁屏显示」和「后台弹出界面」，响铃时自动亮屏弹出关闭页</string>
     <string name="onboarding_perm_advanced_title">更多防漏响设置（可选）</string>
     <string name="onboarding_perm_advanced_desc">开机自启动、锁屏通知设置等，也可稍后在设置页配置</string>
-    <string name="onboarding_perm_card1_title">通知与锁屏通知</string>
-    <string name="onboarding_perm_card1_desc">请开启通知权限，并在「闹钟响铃」通知设置中打开锁屏通知和横幅提醒，避免锁屏时看不到提醒。</string>
-    <string name="onboarding_perm_card1_btn">开启通知权限</string>
-    <string name="onboarding_perm_card1_btn_lock_notif">开启锁屏通知与横幅</string>
-    <string name="onboarding_perm_card2_title">准时响铃 &amp; 锁屏弹出</string>
-    <string name="onboarding_perm_card2_desc">按精确分钟唤醒，并开启「锁屏显示 / 后台弹出界面」，防止到点只响铃不弹关闭页。</string>
-    <string name="onboarding_perm_card2_btn_exact">开启精确闹钟</string>
-    <string name="onboarding_perm_card2_btn_fullscreen">开启锁屏全屏弹出</string>
-    <string name="onboarding_perm_card2_btn_bg_popup">开启锁屏显示 / 后台弹出界面</string>
-    <string name="onboarding_perm_card2_exact_chip">精确闹钟</string>
-    <string name="onboarding_perm_card2_fullscreen_chip">锁屏全屏</string>
-    <string name="onboarding_perm_card3_title">防止手机杀后台</string>
-    <string name="onboarding_perm_card3_desc">允许后台运行与自启动，锁屏整夜或重启后也能准时叫醒。</string>
-    <string name="onboarding_perm_card3_brand_format">本机适配 · %1$s</string>
-    <string name="onboarding_perm_card3_btn_bg">后台运行 / 电池无限制</string>
-    <string name="onboarding_perm_card3_btn_autostart">开启自启动</string>
-    <string name="onboarding_step2_cta">去测 10 秒锁屏响铃</string>
     <string name="onboarding_step2_skip">跳过，直接进入主页</string>
-    <string name="onboarding_anim_notif_banner">07:00 起床闹钟</string>
-    <string name="onboarding_anim_lock_slide">向右滑动关闭</string>
-    <string name="onboarding_anim_bg_toggle">后台无限制</string>
-    <string name="onboarding_step3_title">10 秒锁屏实测</string>
-    <string name="onboarding_step3_subtitle">现在真实测一次，明早才敢放心睡</string>
-    <string name="onboarding_step3_perm_guard">开始测试前，请先开启通知和精确闹钟权限</string>
-    <string name="onboarding_step3_start_btn">开始 10 秒锁屏测试</string>
-    <string name="onboarding_step3_lock_now">现在按电源键锁屏，10 秒后听响</string>
     <string name="onboarding_step3_lock_sub">保持息屏等待，观察屏幕是否自动亮起弹出关闭页</string>
-    <string name="onboarding_step3_pass_title">锁屏响铃正常，明早放心睡</string>
-    <string name="onboarding_step3_pass_desc_format">锁屏唤醒准时（延迟 %1$s 秒），已自动收起首页提醒</string>
-    <string name="onboarding_step3_fail_title">锁屏弹窗被系统拦截</string>
-    <string name="onboarding_step3_no_popup_title">未自动弹出全屏界面？</string>
-    <string name="onboarding_step3_fail_desc">若刚才只能在通知栏关闭，请同时开启「后台弹出界面 / 锁屏显示」与「锁屏通知」，再重测一次</string>
-    <string name="onboarding_step3_fix_popup">开启后台弹出界面</string>
-    <string name="onboarding_step3_retest">重新测试</string>
     <string name="onboarding_step3_enter_pane">开始使用 Pane</string>
-    <string name="onboarding_step3_later">稍后再测，直接进入</string>
-    <string name="onboarding_step3_later_replay">暂不测试，返回</string>
     <string name="onboarding_step3_hint_power">按电源键锁屏</string>
     <string name="onboarding_perm_granted">已开启</string>
     <string name="onboarding_perm_action">去开启</string>
@@ -516,17 +453,12 @@
     <string name="lock_test_result_unlocked_desc">闹钟已准时弹出，但测试时屏幕未锁屏，无法确认息屏状态下的效果；建议重测并立即按电源键锁屏。</string>
     <string name="lock_test_countdown_seconds_label">秒后响铃</string>
     <string name="lock_test_restart">重新进行 10 秒测试</string>
-    <string name="lock_test_action_fix_fullscreen">去开启锁屏全屏提醒</string>
-    <string name="lock_test_action_fix_bg">检查后台运行</string>
-    <string name="lock_test_action_fix_autostart">检查自启动</string>
-    <string name="lock_test_action_fix_popup">检查锁屏显示/后台弹出</string>
     <string name="reliability_action_setup">去设置</string>
     <string name="reliability_action_check">去检查</string>
     <string name="reliability_done_button">我已完成配置</string>
 
     <string name="about_menu_item">关于与隐私</string>
     <string name="about_title">关于与隐私</string>
-    <string name="about_back">返回</string>
     <string name="about_tagline">纯离线本地运行 · 无广告 · 无数据收集</string>
     <string name="about_version_format">版本 %1$s (%2$d)</string>
     <string name="about_section_legal">隐私与合规</string>
@@ -534,8 +466,6 @@
     <string name="about_item_agreement">用户协议</string>
     <string name="about_item_permissions">权限使用说明</string>
     <string name="about_section_help">帮助与许可</string>
-    <string name="about_item_reliability">响铃保障与权限设置</string>
-    <string name="about_item_guide">查看使用引导</string>
     <string name="about_item_check_update">检查更新</string>
     <string name="about_update_checking">正在检查…</string>
     <string name="about_update_badge_new">有新版本</string>
@@ -567,11 +497,11 @@
     <string name="license_collapse">收起</string>
     <string name="license_load_failed_format">无法加载许可全文（%1$s）</string>
 
-    <string name="privacy_policy_content"><![CDATA[更新日期：2026 年 12 月 2 日\n生效日期：2026 年 12 月 2 日\n应用名称：Pane 闹钟（包名：cn.xmeverylucky.pane）\n开发者 / 运营者：xmeverylucky（个人开发者）\n联系地址：中国湖北省武汉市\n联系邮箱：support@xmeverylucky.cn\n\n感谢你使用「Pane 闹钟」（以下简称「本应用」）。我们深知个人信息对你的重要性，并严格遵守《中华人民共和国个人信息保护法》《中华人民共和国网络安全法》等相关法律法规。**本应用遵循「最小必要、本地优先、不收集不上传」的原则设计。请你在开始使用前仔细阅读并充分理解本政策，尤其是以加粗字体标识的重要条款。**\n\n一、我们如何收集与使用个人信息\n**本应用为纯离线本地工具，不申请互联网访问权限（INTERNET），不设立服务器与用户账号，不接入任何第三方广告、统计、崩溃上报或推送 SDK。我们不会收集、上传、共享、转让、交易或公开披露你的任何个人身份信息、设备标识符（IMEI / OAID / IDFA / MAC / Android ID 等）、位置信息、通讯录、短信或通话记录。**\n为适配不同手机厂商的防拦截设置路径以及匹配对应品牌的应用商店更新入口，本应用仅在设备本地读取设备品牌与制造商信息（Build.BRAND / Build.MANUFACTURER），**该信息仅在内存中即时判断，不持久存储、不上传，也不用于用户画像或追踪**。\n此外，本应用仅在本地即时响应系统时间与时区跳变广播以刷新页面倒计时并校准本地排程，且仅在闹钟实际响铃期间响应屏幕亮灭广播与音量实体按键操作以执行停铃、贪睡或末次防误触保护，**不记录、不存储你的日常屏幕使用习惯或按键行为**。\n\n二、本地存储的数据及保存期限\n你在本应用中创建的闹钟规则、常驻与临时时区偏好、外观与响铃偏好（夜间模式、全局震动、铃声渐强）、习惯打卡统计、通过系统文件选择器主动导入的本地铃声副本，以及中国大陆渠道在本地保存的商店更新检查时间与可更新版本缓存，**均仅保存在你的设备本地存储空间**（含设备加密存储区域，仅用于支持手机重启未解锁前的正常响铃）。**你可随时在应用内删除单条闹钟或清除数据；卸载本应用将由系统彻底删除全部本地数据，我们不在任何外部服务器留存副本。**\n\n三、系统权限与防拦截设置说明\n本应用仅在实现核心闹钟与提醒功能所必需的范围内调用以下系统能力，本应用自身不申请联网权限，也不会借此上传任何个人数据：\n1. **通知与锁屏通知权限（POST_NOTIFICATIONS）**：用于展示闹钟响铃、锁屏通知提醒、轻提醒横幅，以及设备关机或因系统省电延迟导致的错过闹钟提醒。\n2. **精确闹钟权限（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）**：用于调用系统 AlarmClock 接口，确保闹钟按设定整点刻度准确触发（含「10 秒锁屏模拟响铃测试」）。\n3. **锁屏全屏与后台弹出界面（USE_FULL_SCREEN_INTENT 及厂商「锁屏显示 / 后台弹出界面」设置）**：用于在锁屏或后台状态下自动弹出闹钟响铃与关闭界面，防止出现仅响铃不弹窗或无法唤醒屏幕的问题。\n4. **前台服务与唤醒 / 振动权限（FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / WAKE_LOCK / VIBRATE）**：仅在闹钟实际响铃期间运行，用于持续播放铃声与振动，防止系统休眠中断。\n5. **开机自启动与系统排程广播（RECEIVE_BOOT_COMPLETED 及厂商「自启动」设置）**：用于设备重启后自动重新挂载已开启的闹钟并检测关机期间错过的提醒，同时在系统时间、时区变更或应用覆盖更新后自动重新同步本地排程。\n6. **允许后台运行 / 忽略电池优化（可选）**：仅在中国大陆渠道发行版本中按需声明 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 权限（Google Play / 国际渠道版本不申请该权限），且**仅在你主动点击引导项时协助跳转系统设置，非强制授权**，用于降低厂商省电策略拦截闹钟的概率。\n7. **本地音频选择（系统文档选择器 SAF）**：仅当你主动选择自定义铃声时，通过系统文件选择器读取你选中的单个音频文件并复制到应用私有目录，**不申请读取整机存储或相册/媒体库权限**。\n8. **应用商店版本更新查询与外部跳转（仅中国大陆渠道）**：仅在中国大陆渠道版本中，本应用通过应用清单 <queries> 声明主流厂商应用商店包名、跳转协议及 vivo 应用商店自更新接口，**不申请 QUERY_ALL_PACKAGES 权限，不读取整机已安装应用列表**。在 vivo / iQOO 设备上，**仅在你同意本政策并完成初始引导后**，本应用会按不高于每 24 小时一次的频率或在你在「设置 → 关于与隐私 → 检查更新」手动触发时，检测本机是否安装 vivo 应用商店（com.bbk.appstore）并通过本地系统接口向其查询本应用（cn.xmeverylucky.pane）是否存在新版本。**本应用自身仍不申请 INTERNET 权限；后续版本查询联网、安装包下载与安装行为均由对应系统应用商店独立完成，并受该应用商店的隐私政策与用户协议约束。**此外，当你主动点击「在浏览器打开网页版」查看在线协议时，将跳转至设备系统浏览器打开，该行为受对应浏览器的隐私政策约束。\n\n四、未成年人保护\n本应用不设账号系统，不向任何服务器收集、存储或分析个人信息。**若你为未满 18 周岁的未成年人（特别是未满 14 周岁的儿童），请在监护人的陪同、指导和同意下阅读本政策并使用本应用。**如监护人对本应用的隐私保护有任何疑问，可通过下方联系邮箱与我们联系，我们将在核实后及时协助处理。\n\n五、你的权利与撤回同意后果\n1. 你可以在应用内「设置 → 关于与隐私」页面随时查阅本隐私政策，也可以在手机系统设置中随时管理或关闭上述系统权限。\n2. **撤回隐私政策同意：你可以随时在「设置 → 关于与隐私」中撤回同意。撤回后，本应用将立即向系统注销已注册的全部闹钟、轻提醒及待触发的锁屏模拟测试排程（到点不再响铃或弹窗），清除当前轻提醒通知与本地更新缓存，停止正在进行的响铃，同时退出应用。**本地保存的闹钟配置、时区偏好与打卡记录不会被自动删除，后续重新打开应用并再次同意后可自动恢复排程；如希望彻底清除全部本地数据，可在系统应用信息中清除存储空间或直接卸载本应用。\n\n六、隐私政策更新\n**如本应用未来新增需要联网的功能或对本隐私政策作出实质性变更，我们将在新版本生效前通过应用内弹窗重新向你清晰提示并再次征得你的明示同意。**\n\n七、投诉、举报与联系我们\n如你对本隐私政策有任何疑问、意见、建议或投诉举报，请发送邮件至 **support@xmeverylucky.cn**，或邮寄信函至 **中国湖北省武汉市（收件人：Pane 闹钟开发者 xmeverylucky）**。**我们将在收到后的 15 个工作日内受理并给予明确回复。**如你对我们的回复不满意，或认为我们的个人信息处理行为损害了你的合法权益，你还可以向网信、电信、公安或市场监管等有关监管部门投诉或举报。]]></string>
+    <string name="privacy_policy_content"><![CDATA[更新日期：2026 年 12 月 18 日\n生效日期：2026 年 12 月 18 日\n应用名称：Pane 闹钟（包名：cn.xmeverylucky.pane）\n开发者 / 运营者：xmeverylucky（个人开发者）\n联系地址：中国湖北省武汉市\n联系邮箱：support@xmeverylucky.cn\n\n感谢你使用「Pane 闹钟」（以下简称「本应用」）。我们深知个人信息对你的重要性，并严格遵守《中华人民共和国个人信息保护法》《中华人民共和国网络安全法》等相关法律法规。**本应用遵循「最小必要、本地优先、不收集不上传」的原则设计。请你在开始使用前仔细阅读并充分理解本政策，尤其是以加粗字体标识的重要条款。**\n\n一、我们如何收集与使用个人信息\n**本应用为纯离线本地工具，不申请互联网访问权限（INTERNET），不设立服务器与用户账号，不接入任何第三方广告、统计、崩溃上报或推送 SDK。我们不会收集、上传、共享、转让、交易或公开披露你的任何个人身份信息、设备标识符（IMEI / OAID / IDFA / MAC / Android ID 等）、位置信息、通讯录、短信或通话记录。**\n为适配不同手机厂商的防拦截设置路径以及匹配对应品牌的应用商店更新入口，本应用仅在设备本地读取设备品牌与制造商信息（Build.BRAND / Build.MANUFACTURER），**该信息仅在内存中即时判断，不持久存储、不上传，也不用于用户画像或追踪**。\n此外，本应用仅在本地即时响应系统时间与时区跳变广播以刷新页面倒计时并校准本地排程，且仅在闹钟实际响铃期间响应屏幕亮灭广播与音量实体按键操作以执行停铃、贪睡或末次防误触保护，**不记录、不存储你的日常屏幕使用习惯或按键行为**。\n\n二、本地存储的数据及保存期限\n你在本应用中创建的闹钟规则、常驻与临时时区偏好、外观与响铃偏好（夜间模式、全局震动、铃声渐强）、习惯打卡统计、通过系统文件选择器主动导入的本地铃声副本，以及中国大陆渠道在本地保存的商店更新检查时间与可更新版本缓存，**均仅保存在你的设备本地存储空间**（含设备加密存储区域，仅用于支持手机重启未解锁前的正常响铃）。**你可随时在应用内删除单条闹钟或清除数据；卸载本应用将由系统彻底删除全部本地数据，我们不在任何外部服务器留存副本。**\n\n三、系统权限与防拦截设置说明\n本应用仅在实现核心闹钟与提醒功能所必需的范围内调用以下系统能力，本应用自身不申请联网权限，也不会借此上传任何个人数据：\n1. **通知与锁屏通知权限（POST_NOTIFICATIONS）**：用于展示闹钟响铃、锁屏通知提醒、轻提醒横幅，以及设备关机、系统省电延迟、响铃超时无人操作或被新闹钟接管导致的错过/未接提醒。\n2. **精确闹钟权限（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）**：用于调用系统 AlarmClock 接口，确保闹钟按设定整点刻度准确触发（含「10 秒锁屏模拟响铃测试」）。\n3. **锁屏全屏与后台弹出界面（USE_FULL_SCREEN_INTENT 及厂商「锁屏显示 / 后台弹出界面」设置）**：用于在锁屏或后台状态下自动弹出闹钟响铃与关闭界面，防止出现仅响铃不弹窗或无法唤醒屏幕的问题。\n4. **前台服务与唤醒 / 振动权限（FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / FOREGROUND_SERVICE_SYSTEM_EXEMPTED / WAKE_LOCK / VIBRATE）**：仅在闹钟或倒计时实际响铃期间运行，用于持续播放铃声与振动（其中 `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` 专用于 Android 14+ 静音/仅振动闹钟响铃期间的系统豁免前台服务），防止系统休眠或省电策略提前中断。\n5. **开机自启动与系统排程广播（RECEIVE_BOOT_COMPLETED 及厂商「自启动」设置）**：用于设备重启后自动重新挂载已开启的闹钟并检测关机期间错过的提醒，同时在系统时间、时区变更或应用覆盖更新后自动重新同步本地排程。\n6. **允许后台运行 / 忽略电池优化（可选）**：仅在中国大陆渠道发行版本中按需声明 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 权限（Google Play / 国际渠道版本不申请该权限），且**仅在你主动点击引导项时协助跳转系统设置，非强制授权**，用于降低厂商省电策略拦截闹钟的概率。\n7. **本地音频选择（系统文档选择器 SAF）**：仅当你主动选择自定义铃声时，通过系统文件选择器读取你选中的单个音频文件并复制到应用私有目录，**不申请读取整机存储或相册/媒体库权限**。\n8. **应用商店版本更新查询与外部跳转（仅中国大陆渠道）**：仅在中国大陆渠道版本中，本应用通过应用清单 <queries> 声明主流厂商应用商店包名、跳转协议及 vivo 应用商店自更新接口，**不申请 QUERY_ALL_PACKAGES 权限，不读取整机已安装应用列表**。在 vivo / iQOO 设备上，**仅在你同意本政策并完成初始引导后**，本应用会按不高于每 24 小时一次的频率或在你在「设置 → 关于与隐私 → 检查更新」手动触发时，检测本机是否安装 vivo 应用商店（com.bbk.appstore）并通过本地系统接口向其查询本应用（cn.xmeverylucky.pane）是否存在新版本。**本应用自身仍不申请 INTERNET 权限；后续版本查询联网、安装包下载与安装行为均由对应系统应用商店独立完成，并受该应用商店的隐私政策与用户协议约束。**此外，当你主动点击「在浏览器打开网页版」查看在线协议时，将跳转至设备系统浏览器打开，该行为受对应浏览器的隐私政策约束。\n\n四、未成年人保护\n本应用不设账号系统，不向任何服务器收集、存储或分析个人信息。**若你为未满 18 周岁的未成年人（特别是未满 14 周岁的儿童），请在监护人的陪同、指导和同意下阅读本政策并使用本应用。**如监护人对本应用的隐私保护有任何疑问，可通过下方联系邮箱与我们联系，我们将在核实后及时协助处理。\n\n五、你的权利与撤回同意后果\n1. 你可以在应用内「设置 → 关于与隐私」页面随时查阅本隐私政策，也可以在手机系统设置中随时管理或关闭上述系统权限。\n2. **撤回隐私政策同意：你可以随时在「设置 → 关于与隐私」中撤回同意。撤回后，本应用将立即向系统注销已注册的全部闹钟、轻提醒及待触发的锁屏模拟测试排程（到点不再响铃或弹窗），清除当前轻提醒通知与本地更新缓存，停止正在进行的响铃，同时退出应用。**本地保存的闹钟配置、时区偏好与打卡记录不会被自动删除，后续重新打开应用并再次同意后可自动恢复排程；如希望彻底清除全部本地数据，可在系统应用信息中清除存储空间或直接卸载本应用。\n\n六、隐私政策更新\n**如本应用未来新增需要联网的功能或对本隐私政策作出实质性变更，我们将在新版本生效前通过应用内弹窗重新向你清晰提示并再次征得你的明示同意。**\n\n七、投诉、举报与联系我们\n如你对本隐私政策有任何疑问、意见、建议或投诉举报，请发送邮件至 **support@xmeverylucky.cn**，或邮寄信函至 **中国湖北省武汉市（收件人：Pane 闹钟开发者 xmeverylucky）**。**我们将在收到后的 15 个工作日内受理并给予明确回复。**如你对我们的回复不满意，或认为我们的个人信息处理行为损害了你的合法权益，你还可以向网信、电信、公安或市场监管等有关监管部门投诉或举报。]]></string>
 
     <string name="user_agreement_content"><![CDATA[更新日期：2026 年 12 月 2 日\n生效日期：2026 年 12 月 2 日\n开发者 / 运营者：xmeverylucky（个人开发者）\n联系邮箱：support@xmeverylucky.cn\n\n欢迎使用「Pane 闹钟」（以下简称「本应用」）。**请在使用本应用前仔细阅读并充分理解本协议的全部内容，特别是以加粗字体标识的免责条款与责任限制条款。**点击「同意并继续」即表示你接受本协议约束。\n\n一、服务内容\n本应用为你提供纯离线本地运行的固定闹钟、时段内整点刻度重复/随机闹钟、中国大陆法定节假日与调休排程、独立闹钟时区管理、轻提醒、喝水/起身活动习惯打卡记录、10 秒锁屏模拟响铃测试以及夜间模式与铃声渐强等个性化设置；在中国大陆渠道发行版本中，另提供跳转手机厂商应用商店检查与获取更新的辅助入口。\n\n二、重要使用须知与免责声明\n1. **系统权限与厂商后台限制免责：闹钟能否准时触发并正常弹窗，高度依赖 Android 系统的通知与锁屏通知权限、精确闹钟权限、锁屏全屏与后台弹出界面权限，以及各手机厂商的电池优化、后台运行限制与开机自启动策略。请你务必根据应用内「响铃防拦截与权限指引」完成必要设置，并在重要日程前通过「10 秒锁屏模拟响铃测试」提前验证实际响铃效果；需注意，模拟测试通过仅反映当前系统状态，不构成对系统升级或省电策略变更后持续不漏响的保证。**\n2. **关机、延迟拦截与末次兜底规则说明：受限于 Android 操作系统对第三方应用的权限边界，设备完全关机、电量耗尽或系统异常重启未完成自启动期间，本应用无法实现关机自动开机响铃。此外，为避免因系统省电冻结或未开启精确闹钟权限导致闹钟在非预期时间点或超出设定时段后突然响铃造成干扰，当触发延迟超过准点容差（2 分钟）或已超出设定时段上限时，本应用将自动拦截本次过期响铃并转为发送「错过的闹钟」提醒通知，同时自动排程下一个正常时刻。对于普通全屏时段重复闹钟（不含习惯打卡与轻提醒），在当日该时段最后一次兜底响铃期间将临时停用实体按键关闭操作，需通过向右滑动屏幕完成关闭。**\n3. **高风险与重要日程备用提示：本应用仅作为日常辅助提醒工具。对于航班、火车、考试、重要会议、医疗服药、金融交易等一旦错过可能造成重大人身安全或财产损失的关键日程，请你务必同时使用手机系统自带闹钟或其他独立闹钟设备作为备用，切勿仅依赖单一第三方应用。**\n4. **间接损失免责：因设备电量耗尽、硬件故障、操作系统升级变更、系统或安全管理软件强制清理后台、静音/勿扰/闹钟音量调至最低、相关权限未开启或被系统回收、或不可抗力等非本应用可控原因导致的提醒延迟、漏响、未弹窗或本地数据丢失，在法律法规允许的最大范围内，开发者不承担由此产生的任何直接或间接损失责任（包括但不限于误机、误考、误工、违约或预期利益损失）。**\n5. **非医疗与健康建议声明：本应用提供的喝水、起身活动等轻提醒及打卡统计功能仅用于日常自我管理参考，不构成任何医疗诊断、治疗方案或专业健康建议。**\n6. **跨时区与夏令时说明：独立闹钟时区及夏令时换算完全依赖你设备操作系统内置的 IANA 时区数据库（tzdata）。如遇国家或地区临时调整时区或夏令时政策且你的设备尚未更新系统时区数据，可能产生时间偏差，请以当地官方时间为准。**\n7. **法定节假日与调休排程说明：本应用的法定节假日与调休工作日排程基于内置离线日历计算（当前版本覆盖 2025—2027 年，依据国务院办公厅发布的年度放假安排整理），不自动联网拉取数据。如遇国家临时调整放假或调休安排、超出当前内置年份范围（超出后将自动按常规周一至周五工作日与周末处理），或你所在地区/单位实行特殊作息（如大小周、地方性假期、非中国大陆节假日），可能导致排程与实际作息不一致，请你以官方及单位通知为准，及时更新应用或手动核对闹钟设置。**\n8. **应用商店更新与外部跳转说明：中国大陆渠道中的「检查更新」与版本下载安装由对应手机厂商应用商店独立提供，网页版协议由你设备中的浏览器打开。上述第三方应用的服务可用性、网络通信与数据处理均由对应服务提供方独立承担责任。**\n\n三、知识产权与自选铃声\n1. 本应用的界面设计、原创图标及程序源代码受中华人民共和国著作权法及相关知识产权法律法规保护；本应用使用的开源字体与开源软件组件的版权归属于各自权利人（详见「开源与素材许可」）。\n2. **自选铃声版权责任：本应用不内置任何第三方音乐或铃声文件，默认使用你设备系统自带的闹铃或通知提示音。你通过系统文件选择器主动导入的本地音频文件仅保存在个人设备私有目录中供本地播放，请你确保对所选音频享有合法使用权且不侵犯任何第三方著作权、邻接权或其他合法权益；因自选音频引发的知识产权纠纷或法律责任由使用者自行承担。**\n\n四、协议生效、撤回与终止\n1. 点击同意并使用本应用即视为接受本协议。**你可以随时通过应用内「设置 → 关于与隐私」撤回隐私政策同意（撤回后系统将立即注销全部闹钟排程并退出应用），或通过卸载本应用终止使用。**\n2. 如对本协议有任何疑问、意见或建议，请通过邮箱 **support@xmeverylucky.cn** 与我们联系，**我们将在 15 个工作日内受理并回复**。\n3. **适用法律与争议解决**：本协议的订立、执行与解释均适用中华人民共和国法律（不含冲突法规则）。因使用本应用产生的争议，双方应先友好协商解决；协商不成的，任何一方可依法向有管辖权的人民法院提起诉讼。]]></string>
 
-    <string name="permissions_detail_content"><![CDATA[**本应用严格遵循按需申请原则，且完全不申请联网（INTERNET）、读取全部已安装应用列表（QUERY_ALL_PACKAGES）、定位、通讯录、相机、麦克风或整机相册/存储权限。**\n\n• **通知与锁屏通知（POST_NOTIFICATIONS）**\n  用途：弹出闹钟响铃、锁屏通知提醒、轻提醒横幅，以及设备关机或系统省电延迟导致的错过闹钟提醒。\n\n• **闹钟和提醒（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）**\n  用途：调用系统 AlarmClock 接口，确保闹钟准时触发（含 10 秒锁屏模拟响铃测试）。\n\n• **锁屏全屏提醒与后台弹出界面（USE_FULL_SCREEN_INTENT / 厂商权限）**\n  用途：在锁屏或后台状态下自动弹出全屏滑动关闭与贪睡界面，避免无法弹出响铃页。\n\n• **允许后台运行 / 忽略电池优化（仅大陆渠道可选）**\n  用途：仅在中国大陆渠道版本中按需声明，且仅在你主动点击指引时协助开启后台运行或忽略电池优化，降低厂商省电策略拦截闹钟的概率；国际/Google Play 渠道版本不申请该权限。\n\n• **开机自启动与开机广播（RECEIVE_BOOT_COMPLETED / 厂商权限）**\n  用途：手机重启后自动恢复闹钟排程、提示关机期间错过的闹钟，并在系统时间/时区变更后自动校准排程。\n\n• **前台服务（媒体播放）/ 振动 / 保持唤醒（FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / VIBRATE / WAKE_LOCK）**\n  用途：仅在闹钟实际响铃期间运行，保障铃声完整播放与振动。\n\n• **本地音频选择（系统文件选择器 SAF）**\n  用途：仅由你主动选择单个本地音频文件导入，不读取整机其他文件。\n\n• **应用商店更新查询与跳转（仅大陆渠道清单 <queries> 声明）**\n  用途：仅用于定向检测/跳转主流厂商应用商店更新本应用（vivo/iQOO 设备上经同意隐私政策后通过本地接口向 vivo 应用商店查询新版本），不读取整机已安装应用列表；本应用自身不申请联网权限，版本查询与下载安装由对应应用商店独立完成。]]></string>
+    <string name="permissions_detail_content"><![CDATA[**本应用严格遵循按需申请原则，且完全不申请联网（INTERNET）、读取全部已安装应用列表（QUERY_ALL_PACKAGES）、定位、通讯录、相机、麦克风或整机相册/存储权限。**\n\n• **通知与锁屏通知（POST_NOTIFICATIONS）**\n  用途：弹出闹钟响铃、锁屏通知提醒、轻提醒横幅，以及设备关机、系统省电延迟、响铃超时或被新闹钟接管导致的错过/未接提醒。\n\n• **闹钟和提醒（USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM）**\n  用途：调用系统 AlarmClock 接口，确保闹钟准时触发（含 10 秒锁屏模拟响铃测试）。\n\n• **锁屏全屏提醒与后台弹出界面（USE_FULL_SCREEN_INTENT / 厂商权限）**\n  用途：在锁屏或后台状态下自动弹出全屏滑动关闭与贪睡界面，避免无法弹出响铃页。\n\n• **允许后台运行 / 忽略电池优化（仅大陆渠道可选）**\n  用途：仅在中国大陆渠道版本中按需声明，且仅在你主动点击指引时协助开启后台运行或忽略电池优化，降低厂商省电策略拦截闹钟的概率；国际/Google Play 渠道版本不申请该权限。\n\n• **开机自启动与开机广播（RECEIVE_BOOT_COMPLETED / 厂商权限）**\n  用途：手机重启后自动恢复闹钟排程、提示关机期间错过的闹钟，并在系统时间/时区变更后自动校准排程。\n\n• **前台服务（媒体播放 / 静音闹钟系统豁免）/ 振动 / 保持唤醒（FOREGROUND_SERVICE / FOREGROUND_SERVICE_MEDIA_PLAYBACK / FOREGROUND_SERVICE_SYSTEM_EXEMPTED / VIBRATE / WAKE_LOCK）**\n  用途：仅在闹钟或倒计时实际响铃期间运行，保障铃声完整播放与振动；其中 `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` 专用于 Android 14+ 静音（仅振动）闹钟响铃场景，避免无音频流时被系统提前终止。\n\n• **本地音频选择（系统文件选择器 SAF）**\n  用途：仅由你主动选择单个本地音频文件导入，不读取整机其他文件。\n\n• **应用商店更新查询与跳转（仅大陆渠道清单 <queries> 声明）**\n  用途：仅用于定向检测/跳转主流厂商应用商店更新本应用（vivo/iQOO 设备上经同意隐私政策后通过本地接口向 vivo 应用商店查询新版本），不读取整机已安装应用列表；本应用自身不申请联网权限，版本查询与下载安装由对应应用商店独立完成。]]></string>
 
     <string name="licenses_content"><![CDATA[本应用严格遵守所使用开源项目、字体与图标素材的授权协议（均支持合法分发与商业化使用），以下为完整版权归属与许可声明（**下方可展开查阅完整许可全文**）：\n\n1. **Outfit 字体**（outfit.ttf）\n   版权归属：Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)\n   授权协议：SIL Open Font License 1.1 (OFL-1.1)\n   用途：默认几何时钟数字与界面排版。\n\n2. **Tabler Icons**（Outline v3.55.0）\n   版权归属：Copyright (c) 2020-2026 Paweł Kuna (https://tabler.io/icons)\n   授权协议：MIT License\n   用途：导航栏、布局编辑、日历与睡眠等界面线性矢量图标。\n\n3. **AndroidLiquidGlass（Backdrop）**（io.github.kyant0:backdrop）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/AndroidLiquidGlass)\n   授权协议：Apache License 2.0\n   用途：液态玻璃实时模糊与色散折射视觉效果。\n\n4. **Shapes**（io.github.kyant0:shapes）\n   版权归属：Copyright Kyant0 (https://github.com/Kyant0/Shapes)\n   授权协议：Apache License 2.0\n   用途：连续曲率圆角与胶囊形状绘制。\n\n5. **AndroidX & Jetpack Compose / Material 3**\n   版权归属：Copyright The Android Open Source Project\n   授权协议：Apache License 2.0\n   用途：Android 基础组件与声明式界面框架。\n\n6. **Kotlin Standard Library & Kotlinx Coroutines**\n   版权归属：Copyright JetBrains s.r.o. and Kotlin Programming Language contributors\n   授权协议：Apache License 2.0\n   用途：编程语言运行时与异步并发支持。\n\n7. **原创图标与铃声素材声明**\n   • 应用图标与其余基础线性图标均为本应用原创绘制，未引用任何受限商业图库。\n   • **本应用不内置任何第三方音乐或铃声音频文件**，默认调用设备系统自带闹铃/提示音或用户自行导入的本地音频。]]></string>
 
@@ -579,8 +509,17 @@
     <string name="perm_rationale_notif_desc">开启通知权限后，Pane 闹钟才能在到点时弹出响铃界面、轻提醒横幅，以及设备关机或系统延迟导致的错过提醒。本应用完全离线，不会推送任何广告通知。</string>
     <string name="perm_rationale_confirm">去开启</string>
     <string name="perm_rationale_cancel">暂不</string>
+    <string name="gentle_notif_prompt_title">需要开启通知权限</string>
+    <string name="gentle_notif_prompt_desc">轻提醒与习惯打卡仅通过系统通知横幅提示。当前尚未开启通知权限，到点后将无法看到提醒卡片，建议立即开启。</string>
+    <string name="gentle_notif_prompt_confirm">立即开启</string>
+    <string name="zone_mismatch_title_format">系统时区已变为 %1$s</string>
+    <string name="zone_mismatch_desc_format">当前闹钟仍按 %1$s（%2$s）响铃。是否切换为当地时区？</string>
+    <string name="zone_mismatch_action_temp">临时用当地</string>
+    <string name="zone_mismatch_action_home">更新常驻</string>
+    <string name="zone_mismatch_action_keep">保持当前</string>
+    <string name="holiday_calendar_outdated_format">内置法定节假日日历仅覆盖至 %1$d 年，超期后将按普通周一至周五响铃，请及时更新版本。</string>
+    <string name="holiday_calendar_outdated_short_format">节假日日历仅覆盖至 %1$d 年，请更新版本</string>
 
-    <!-- 首页扩展自定义组件 -->
     <string name="layout_editor_widget_quick_nap">快捷小睡</string>
     <string name="layout_editor_widget_quick_nap_desc">一键设定 15 / 20 / 30 分钟午睡闹钟，锁屏稳响，关闭后自动清理</string>
     <string name="layout_editor_widget_sleep_duration">睡眠时长测算</string>
@@ -624,7 +563,6 @@
     <string name="widget_travel_switch_back">切回家时区</string>
     <string name="widget_travel_diff_same">无时差</string>
 
-    <!-- Material 3 Expressive 主题配色 -->
     <string name="settings_color_seed_label">主题配色</string>
     <string name="settings_color_dynamic">壁纸取色</string>
     <string name="settings_color_indigo">暮山蓝</string>
@@ -632,7 +570,6 @@
     <string name="settings_color_sage">鼠尾草</string>
     <string name="settings_color_graphite">极简石墨</string>
 
-    <!-- 二级设置总览页与三级专属页面 -->
     <string name="settings_section_personalization">个性化</string>
     <string name="settings_section_alarms_ringing">闹钟与响铃</string>
     <string name="settings_section_reliability_guides">保障与引导</string>
@@ -655,7 +592,6 @@
     <string name="settings_summary_reliability_pending_format">待处理 %1$d 项</string>
     <string name="settings_zone_updated_toast_format">已切换到 %1$s</string>
 
-    <!-- 使用引导三级页 -->
     <string name="guides_section_core">核心引导</string>
     <string name="guides_section_features">按需功能引导</string>
     <string name="guides_section_reset">引导重置</string>
@@ -675,7 +611,6 @@
     <string name="guides_reset_all_desc">清空已看过记录，下次进入或触发对应功能时将重新提示</string>
     <string name="guides_reset_done_toast">已重置全部按需功能引导</string>
 
-    <!-- 按需功能引导半屏与内联提示 -->
     <string name="feature_guide_later">稍后再说</string>
     <string name="feature_guide_got_it">知道了</string>
     <string name="feature_guide_browse_first">先逛逛</string>

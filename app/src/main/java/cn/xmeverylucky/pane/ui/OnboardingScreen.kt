@@ -84,11 +84,9 @@ import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.domain.ScheduleMode
-import cn.xmeverylucky.pane.format.formatRemaining
+import cn.xmeverylucky.pane.format.formatRemainingSummary
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.region.RegionConfig
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,32 +119,35 @@ fun OnboardingScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val backgroundLayer = rememberLayerBackdrop()
 
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     var savedAlarmId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    var wakeUpDraft by remember { mutableStateOf(createWakeUpTemplate()) }
+    val initialTemplate = remember { createWakeUpTemplate() }
+    var wakeUpDraft by rememberSaveable(stateSaver = alarmDraftSaver(initialTemplate)) {
+        mutableStateOf(initialTemplate)
+    }
     var editingTimeTarget by remember { mutableStateOf<OnboardingTimeTarget?>(null) }
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var savingInFlight by remember { mutableStateOf(false) }
 
+    val hasValidGrid = remember(wakeUpDraft.mode, wakeUpDraft.windowStart, wakeUpDraft.windowEnd, wakeUpDraft.intervalMinutes) {
+        NextTriggerCalculator.hasValidWindowPoints(wakeUpDraft)
+    }
     val previewOnlyReplay = isReplay && existingAlarmCount > 0
 
     BackHandler(enabled = currentStep > 0) {
         currentStep = (currentStep - 1).coerceAtLeast(0)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backgroundLayer).glassBackground(EditGlows))
-        CompositionLocalProvider(LocalGlassBackdrop provides backgroundLayer) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) {
+    Box(Modifier.fillMaxSize().glassBackground()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
                 OnboardingTopBar(
                     currentStep = currentStep,
                     isReplay = isReplay,
@@ -173,6 +174,7 @@ fun OnboardingScreen(
                     when (step) {
                         0 -> OnboardingStep1CreateAlarm(
                             wakeUpDraft = wakeUpDraft,
+                            hasValidGrid = hasValidGrid,
                             previewOnlyReplay = previewOnlyReplay,
                             saveFeedback = saveFeedback,
                             savingInFlight = savingInFlight,
@@ -185,20 +187,23 @@ fun OnboardingScreen(
                                     currentStep = 1
                                     return@OnboardingStep1CreateAlarm
                                 }
-                                savingInFlight = true
                                 val toSave = savedAlarmId?.let { wakeUpDraft.copy(id = it) } ?: wakeUpDraft
+                                if (!NextTriggerCalculator.hasValidWindowPoints(toSave)) {
+                                    return@OnboardingStep1CreateAlarm
+                                }
+                                savingInFlight = true
                                 val saved = onSaveAlarm(toSave)
                                 savedAlarmId = saved.id
                                 val now = Instant.now()
                                 val next = NextTriggerCalculator.nextIncludingSnooze(saved, now, alarmZone)
                                 saveFeedback = if (next != null) {
-                                    val remaining = formatRemaining(now, next)
-                                    if (remaining.contains("响铃") || remaining.contains("Ringing", ignoreCase = true)) {
+                                    val remaining = formatRemainingSummary(now, next)
+                                    if (remaining.isSoon) {
                                         context.getString(R.string.onboarding_step1_saved_fallback)
                                     } else {
                                         context.getString(
                                             R.string.onboarding_step1_saved_format,
-                                            remaining,
+                                            remaining.text,
                                         )
                                     }
                                 } else {
@@ -227,7 +232,6 @@ fun OnboardingScreen(
                     }
                 }
             }
-        }
     }
 
     editingTimeTarget?.let { target ->
@@ -341,6 +345,7 @@ private fun OnboardingTopBar(
 @Composable
 private fun OnboardingStep1CreateAlarm(
     wakeUpDraft: Alarm,
+    hasValidGrid: Boolean,
     previewOnlyReplay: Boolean,
     saveFeedback: String?,
     savingInFlight: Boolean,
@@ -392,6 +397,20 @@ private fun OnboardingStep1CreateAlarm(
                 onPickStart = onOpenStartTimePicker,
                 onPickEnd = onOpenEndTimePicker,
             )
+
+            if (!hasValidGrid) {
+                Text(
+                    text = stringResource(R.string.edit_invalid_grid_window_hint),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    color = Glass.WarningInk,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape(14.dp))
+                        .background(Glass.WarningFill)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -430,8 +449,10 @@ private fun OnboardingStep1CreateAlarm(
                     )
                 }
             } else {
+                val canProceed = previewOnlyReplay || hasValidGrid
                 LiquidButton(
-                    onClick = { if (!savingInFlight) onPrimaryAction() },
+                    onClick = { if (!savingInFlight && canProceed) onPrimaryAction() },
+                    enabled = canProceed && !savingInFlight,
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     tint = Glass.Accent,
                 ) {
@@ -474,7 +495,6 @@ private fun WakeUpQuickConfigCard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 时间行：开始与结束时间均可分别点击微调 + 快捷时间胶囊
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -595,7 +615,6 @@ private fun WakeUpQuickConfigCard(
 
         GlassDivider()
 
-        // 周期切换（cn 支持法定工作日含调休，global 为周一至周五/每天/周末）
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.onboarding_step1_cycle_label),
@@ -788,7 +807,6 @@ private fun OnboardingStep2Permissions(
                 )
             }
 
-            // 核心权限单页清单：通知 + 允许后台运行均可应用内直弹，0 跳转
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = cardShape(26.dp),
