@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +62,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
+import cn.xmeverylucky.pane.core.designsystem.theme.paneShadowColor
 import cn.xmeverylucky.pane.domain.PinnedZone
 import cn.xmeverylucky.pane.format.formatRelativeDay
 import cn.xmeverylucky.pane.format.hm
@@ -124,7 +135,8 @@ fun WorldClockScreen(
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val settingsA11y = stringResource(R.string.settings_title)
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -144,7 +156,7 @@ fun WorldClockScreen(
                             fontSize = 26.sp,
                             lineHeight = 32.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                         Box(
                             modifier = Modifier
@@ -155,10 +167,10 @@ fun WorldClockScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = GlassIcons.Settings,
+                                painter = painterResource(PaneIcons.Settings),
                                 contentDescription = null,
                                 modifier = Modifier.size(23.dp),
-                                tint = Glass.HomeIconTint,
+                                tint = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -174,14 +186,14 @@ fun WorldClockScreen(
                         Text(
                             text = localZdt.toLocalTime().format(HMS),
                             style = clockStyle(48.sp, FontWeight.SemiBold).copy(lineHeight = 54.sp),
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                             maxLines = 1,
                         )
                         Text(
                             text = "${placeName(localZone)} · ${localDate.mdE()} · ${shortUtcOffset(localZone, now)}",
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -201,10 +213,10 @@ fun WorldClockScreen(
                     ) {
                         if (resolvedZones.isEmpty()) {
                             item(key = "world-empty") {
-                                GlassLightCard(
+                                PaneTonalCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = cardShape(22.dp),
-                                    fill = Glass.HomeCardOnFill,
+                                    fill = scheme.paneCardFill,
                                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
@@ -217,14 +229,14 @@ fun WorldClockScreen(
                                             text = stringResource(R.string.world_clock_empty_title),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Glass.Ink,
+                                            color = scheme.onSurface,
                                             textAlign = TextAlign.Center,
                                         )
                                         Text(
                                             text = stringResource(R.string.world_clock_empty_subtitle),
                                             fontSize = 13.sp,
                                             lineHeight = 19.sp,
-                                            color = Glass.InkSoft,
+                                            color = scheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
                                     }
@@ -233,7 +245,7 @@ fun WorldClockScreen(
                                             text = stringResource(R.string.world_clock_quick_add_label),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = Glass.InkSoft,
+                                            color = scheme.onSurfaceVariant,
                                         )
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -243,23 +255,23 @@ fun WorldClockScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .clip(PillShape)
-                                                        .background(Glass.Chip)
-                                                        .border(0.6.dp, Glass.Rim, PillShape)
+                                                        .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                                                        .border(0.6.dp, scheme.paneOutlineHairline, PillShape)
                                                         .clickable(role = Role.Button) { onAddZone(zone.id) }
                                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 ) {
                                                     Icon(
-                                                        GlassIcons.Plus,
+                                                        painter = painterResource(PaneIcons.Plus),
                                                         contentDescription = null,
                                                         modifier = Modifier.size(12.dp),
-                                                        tint = Glass.InkSoft,
+                                                        tint = scheme.onSurfaceVariant,
                                                     )
                                                     Text(
                                                         text = placeName(zone),
                                                         fontSize = 13.sp,
-                                                        color = Glass.Ink,
+                                                        color = scheme.onSurface,
                                                     )
                                                 }
                                             }
@@ -277,10 +289,10 @@ fun WorldClockScreen(
                                 val cityName = placeName(zone)
                                 val removeA11y = stringResource(R.string.world_clock_remove_a11y_format, cityName)
 
-                                GlassLightCard(
+                                PaneTonalCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = cardShape(22.dp),
-                                    fill = Glass.HomeCardOnFill,
+                                    fill = scheme.paneCardFill,
                                     contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
                                 ) {
                                     Row(
@@ -296,7 +308,7 @@ fun WorldClockScreen(
                                                 fontSize = 16.sp,
                                                 lineHeight = 22.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Glass.Ink,
+                                                color = scheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -304,7 +316,7 @@ fun WorldClockScreen(
                                                 text = "$dayLabel · $diffLabel",
                                                 fontSize = 13.sp,
                                                 lineHeight = 18.sp,
-                                                color = Glass.InkSoft,
+                                                color = scheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -313,7 +325,7 @@ fun WorldClockScreen(
                                         Text(
                                             text = targetZdt.toLocalTime().hm(),
                                             style = clockStyle(32.sp, FontWeight.SemiBold).copy(lineHeight = 38.sp),
-                                            color = Glass.Ink,
+                                            color = scheme.onSurface,
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Box(
@@ -329,10 +341,10 @@ fun WorldClockScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                imageVector = GlassIcons.Close,
+                                                painter = painterResource(PaneIcons.Close),
                                                 contentDescription = null,
                                                 modifier = Modifier.size(16.dp),
-                                                tint = Glass.InkMuted,
+                                                tint = scheme.onSurfaceVariant.copy(alpha = 0.70f),
                                             )
                                         }
                                     }
@@ -382,7 +394,8 @@ private fun WorldClockAddFab(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val palette = LocalGlassPalette.current
+    val isDark = PaneTheme.extendedColors.isDark
+    val shadowColor = scheme.paneShadowColor
     val addA11y = stringResource(R.string.world_clock_add_a11y)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -401,10 +414,10 @@ private fun WorldClockAddFab(
                 scaleY = scale
             }
             .shadow(
-                elevation = if (palette.isDark) 6.dp else 8.dp,
+                elevation = if (isDark) 6.dp else 8.dp,
                 shape = fabShape,
-                ambientColor = palette.shadow,
-                spotColor = palette.shadow,
+                ambientColor = shadowColor,
+                spotColor = shadowColor,
             )
             .clip(fabShape)
             .background(scheme.primaryContainer, fabShape)
@@ -419,7 +432,7 @@ private fun WorldClockAddFab(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = GlassIcons.Plus,
+            painter = painterResource(PaneIcons.Plus),
             contentDescription = null,
             modifier = Modifier.size(26.dp),
             tint = scheme.onPrimaryContainer,

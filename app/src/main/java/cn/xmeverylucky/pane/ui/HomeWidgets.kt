@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +38,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
 import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
@@ -66,11 +75,12 @@ fun QuickNapWidgetCard(
     onScheduleNap: (Int) -> Unit,
     onCancelNap: (Alarm) -> Unit,
 ) {
-    val palette = LocalGlassPalette.current
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    val isDark = PaneTheme.extendedColors.isDark
+    PaneTonalCard(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
     ) {
         Column(
@@ -78,7 +88,7 @@ fun QuickNapWidgetCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             WidgetCardHeader(
-                icon = GlassIcons.Clock,
+                iconRes = PaneIcons.Clock,
                 title = stringResource(R.string.widget_quick_nap_title),
                 badgeText = if (activeNap != null) {
                     stringResource(R.string.widget_quick_nap_active_badge)
@@ -86,11 +96,11 @@ fun QuickNapWidgetCard(
                     stringResource(R.string.widget_quick_nap_idle_badge)
                 },
                 badgeFill = if (activeNap != null) {
-                    Glass.Accent.copy(alpha = if (palette.isDark) 0.24f else 0.12f)
+                    scheme.primary.copy(alpha = if (isDark) 0.24f else 0.12f)
                 } else {
-                    Glass.SegmentTrack
+                    scheme.surfaceContainerHigh
                 },
-                badgeTextColor = if (activeNap != null) Glass.Accent else Glass.InkSoft,
+                badgeTextColor = if (activeNap != null) scheme.primary else scheme.onSurfaceVariant,
             )
 
             if (activeNap != null) {
@@ -109,7 +119,7 @@ fun QuickNapWidgetCard(
                         Text(
                             text = targetTime.hm(),
                             style = clockStyle(30.sp, FontWeight.SemiBold),
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                             maxLines = 1,
                         )
                         Text(
@@ -120,7 +130,7 @@ fun QuickNapWidgetCard(
                             },
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -157,10 +167,11 @@ fun SleepDurationWidgetCard(
     appZone: ZoneId,
     horizontalPadding: Dp,
 ) {
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneTonalCard(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
     ) {
         Column(
@@ -171,11 +182,11 @@ fun SleepDurationWidgetCard(
                 formatCompactNextAlarm(instant, now, appZone)
             }
             WidgetCardHeader(
-                icon = GlassIcons.Moon,
+                iconRes = PaneIcons.Moon,
                 title = stringResource(R.string.widget_sleep_duration_title),
                 badgeText = targetLabel,
-                badgeFill = Glass.SegmentTrack,
-                badgeTextColor = Glass.InkSoft,
+                badgeFill = scheme.surfaceContainerHigh,
+                badgeTextColor = scheme.onSurfaceVariant,
             )
 
             if (nextFullAlarm == null) {
@@ -183,7 +194,7 @@ fun SleepDurationWidgetCard(
                     text = stringResource(R.string.widget_sleep_duration_empty),
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                 )
             } else {
                 val (_, nextInstant) = nextFullAlarm
@@ -194,7 +205,7 @@ fun SleepDurationWidgetCard(
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Glass.Ink,
+                        color = scheme.onSurface,
                     )
                     Text(
                         text = stringResource(
@@ -203,7 +214,7 @@ fun SleepDurationWidgetCard(
                         ),
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
-                        color = Glass.InkSoft,
+                        color = scheme.onSurfaceVariant,
                     )
                 } else {
                     val hours = (totalMinutes / 60L).toInt()
@@ -231,7 +242,7 @@ fun SleepDurationWidgetCard(
                             Text(
                                 text = durationText,
                                 style = clockStyle(26.sp, FontWeight.SemiBold),
-                                color = Glass.Ink,
+                                color = scheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -239,7 +250,7 @@ fun SleepDurationWidgetCard(
                                 text = cycleHint,
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
-                                color = Glass.InkSoft,
+                                color = scheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -258,7 +269,9 @@ fun TomorrowHolidayWidgetCard(
     appZone: ZoneId,
     horizontalPadding: Dp,
 ) {
-    val palette = LocalGlassPalette.current
+    val scheme = MaterialTheme.colorScheme
+    val extended = PaneTheme.extendedColors
+    val isDark = extended.isDark
     val tomorrow = remember(now, appZone) {
         now.atZone(appZone).toLocalDate().plusDays(1)
     }
@@ -279,16 +292,16 @@ fun TomorrowHolidayWidgetCard(
         isWorkday -> stringResource(R.string.widget_tomorrow_badge_workday)
         else -> stringResource(R.string.widget_tomorrow_badge_weekend)
     }
-    val restGreen = if (palette.isDark) Color(0xFF34D399) else Color(0xFF15803D)
+    val restGreen = if (isDark) Color(0xFF34D399) else Color(0xFF15803D)
     val badgeColor = when {
         isMakeup -> Color(0xFFD97706)
         isHoliday || !isWorkday -> restGreen
-        else -> Glass.InkSoft
+        else -> scheme.onSurfaceVariant
     }
     val badgeFill = when {
-        isMakeup -> Color(0xFFD97706).copy(alpha = if (palette.isDark) 0.24f else 0.14f)
-        isHoliday || !isWorkday -> restGreen.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
-        else -> Glass.SegmentTrack
+        isMakeup -> Color(0xFFD97706).copy(alpha = if (isDark) 0.24f else 0.14f)
+        isHoliday || !isWorkday -> restGreen.copy(alpha = if (isDark) 0.22f else 0.14f)
+        else -> scheme.surfaceContainerHigh
     }
     val dateLine = tomorrow.mdE()
     val countLine = if (tomorrowAlarmCount > 0) {
@@ -297,10 +310,10 @@ fun TomorrowHolidayWidgetCard(
         stringResource(R.string.widget_tomorrow_alarm_count_zero)
     }
 
-    GlassLightCard(
+    PaneTonalCard(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
     ) {
         Column(
@@ -308,7 +321,7 @@ fun TomorrowHolidayWidgetCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             WidgetCardHeader(
-                icon = GlassIcons.Calendar,
+                iconRes = PaneIcons.Calendar,
                 title = stringResource(R.string.widget_tomorrow_holiday_title),
                 badgeText = badgeLabel,
                 badgeFill = badgeFill,
@@ -324,13 +337,13 @@ fun TomorrowHolidayWidgetCard(
                     fontSize = 18.sp,
                     lineHeight = 24.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
                 Text(
                     text = countLine,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -348,7 +361,7 @@ fun TomorrowHolidayWidgetCard(
                     text = stringResource(R.string.holiday_calendar_outdated_format, maxSupportedYear),
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
-                    color = Glass.WarningInk,
+                    color = extended.warning,
                 )
             }
         }
@@ -363,6 +376,7 @@ fun TravelTimezoneWidgetCard(
     horizontalPadding: Dp,
     onSwitchBackHome: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val homeZoneId = zoneState.home ?: return
     val homeZone = remember(homeZoneId) { runCatching { ZoneId.of(homeZoneId) }.getOrNull() } ?: return
     val awayZdt = ZonedDateTime.ofInstant(now, alarmZone)
@@ -384,10 +398,10 @@ fun TravelTimezoneWidgetCard(
         formatZoneOffsetDiff(offsetDiffSeconds)
     }
 
-    GlassLightCard(
+    PaneTonalCard(
         modifier = Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
     ) {
         Column(
@@ -395,11 +409,11 @@ fun TravelTimezoneWidgetCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             WidgetCardHeader(
-                icon = GlassIcons.WorldClock,
+                iconRes = PaneIcons.WorldClock,
                 title = stringResource(R.string.widget_travel_timezone_title),
                 badgeText = diffText,
-                badgeFill = Glass.SegmentTrack,
-                badgeTextColor = Glass.InkSoft,
+                badgeFill = scheme.surfaceContainerHigh,
+                badgeTextColor = scheme.onSurfaceVariant,
             )
 
             Row(
@@ -417,14 +431,14 @@ fun TravelTimezoneWidgetCard(
                             text = stringResource(R.string.widget_travel_current_label, awayName),
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = awayTime.hm(),
                             style = clockStyle(22.sp, FontWeight.SemiBold),
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                             maxLines = 1,
                         )
                     }
@@ -433,14 +447,14 @@ fun TravelTimezoneWidgetCard(
                             text = stringResource(R.string.widget_travel_home_label, homeName) + homeDaySuffix,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = homeTime.hm(),
                             style = clockStyle(22.sp, FontWeight.Normal),
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 1,
                         )
                     }
@@ -458,12 +472,13 @@ fun TravelTimezoneWidgetCard(
 
 @Composable
 private fun WidgetCardHeader(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     title: String,
     badgeText: String? = null,
-    badgeFill: Color = Glass.SegmentTrack,
-    badgeTextColor: Color = Glass.InkSoft,
+    badgeFill: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    badgeTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -474,17 +489,17 @@ private fun WidgetCardHeader(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 modifier = Modifier.size(17.dp),
-                tint = Glass.HomeIconTint,
+                tint = scheme.onSurfaceVariant,
             )
             Text(
                 text = title,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Glass.Ink,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -515,7 +530,8 @@ private fun NapPresetPill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val palette = LocalGlassPalette.current
+    val scheme = MaterialTheme.colorScheme
+    val isDark = PaneTheme.extendedColors.isDark
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedRectangle(14.dp)
@@ -524,10 +540,10 @@ private fun NapPresetPill(
             .heightIn(min = 40.dp)
             .clip(shape)
             .alpha(if (pressed) 0.72f else 1f)
-            .background(Glass.SegmentTrack)
+            .background(scheme.surfaceContainerHigh)
             .border(
                 width = 0.6.dp,
-                color = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f),
+                color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f),
                 shape = shape,
             )
             .clickable(
@@ -545,7 +561,7 @@ private fun NapPresetPill(
             fontSize = 13.5.sp,
             lineHeight = 18.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.Ink,
+            color = scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -558,10 +574,11 @@ private fun WidgetActionPill(
     emphasized: Boolean,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val fill = if (emphasized) Glass.HomeSwitchOn else Glass.SegmentTrack
-    val textColor = if (emphasized) Color.White else Glass.Ink
+    val fill = if (emphasized) scheme.primary else scheme.surfaceContainerHigh
+    val textColor = if (emphasized) scheme.onPrimary else scheme.onSurface
     Box(
         modifier = Modifier
             .heightIn(min = 36.dp)

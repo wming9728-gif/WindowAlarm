@@ -7,8 +7,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
-import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,23 +29,31 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.LocalPaneSnackbarHost
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.showPaneSnackbar
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.di.paneEntryPoint
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.ring.RingService
 
 @Composable
 fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val snackbarHost = LocalPaneSnackbarHost.current
+    val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf(buildReport(context)) }
+    var copied by remember { mutableStateOf(false) }
     val clipLabel = stringResource(R.string.diag_title)
     val copiedMsg = stringResource(R.string.diag_copied)
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = cardShape(24.dp),
-        containerColor = Glass.SurfaceBase,
-        titleContentColor = Glass.Ink,
-        textContentColor = Glass.Ink,
+        containerColor = scheme.paneCardFill,
+        titleContentColor = scheme.onSurface,
+        textContentColor = scheme.onSurface,
         title = { Text(stringResource(R.string.diag_title), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
         text = {
             SelectionContainer {
@@ -59,8 +66,9 @@ fun DiagnosticsDialog(onDismiss: () -> Unit) {
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText(clipLabel, report))
-                Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
-            }) { Text(stringResource(R.string.diag_copy)) }
+                copied = true
+                showPaneSnackbar(snackbarHost, scope, copiedMsg)
+            }) { Text(if (copied) copiedMsg else stringResource(R.string.diag_copy)) }
         },
         dismissButton = {
             Row {
@@ -75,7 +83,7 @@ fun DiagnosticsDialog(onDismiss: () -> Unit) {
 }
 
 private fun buildReport(context: Context): String {
-    val scheduler = App.of(context).scheduler
+    val scheduler = context.paneEntryPoint().alarmScheduler()
     val nm = context.getSystemService(NotificationManager::class.java)
     val status = listOf(
         "Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",

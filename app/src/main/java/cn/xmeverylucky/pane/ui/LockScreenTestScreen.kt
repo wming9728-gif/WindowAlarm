@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +43,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.LiquidButton
+import cn.xmeverylucky.pane.core.designsystem.component.PaneCard
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSubTopBar
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ring.TestRingResult
@@ -87,7 +100,8 @@ fun LockScreenTestScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -110,7 +124,7 @@ fun LockScreenTestScreen(
                         stringResource(R.string.lock_test_screen_intro),
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
-                        color = Glass.InkSoft,
+                        color = scheme.onSurfaceVariant,
                     )
 
                     if (remainingSeconds > 0) {
@@ -149,7 +163,7 @@ fun LockScreenTestScreen(
                         LiquidButton(
                             onClick = onStartTest,
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp),
-                            tint = Glass.Accent,
+                            tint = scheme.primary,
                         ) {
                             Text(
                                 stringResource(
@@ -169,10 +183,11 @@ fun LockScreenTestScreen(
 
 @Composable
 private fun CountdownCard(remainingSeconds: Int, onCancel: () -> Unit) {
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -180,27 +195,27 @@ private fun CountdownCard(remainingSeconds: Int, onCancel: () -> Unit) {
             Text(
                 "$remainingSeconds",
                 style = clockStyle(64.sp, FontWeight.ExtraLight),
-                color = Glass.Ink,
+                color = scheme.onSurface,
             )
             Text(
                 stringResource(R.string.lock_test_countdown_seconds_label),
                 Modifier.padding(bottom = 10.dp),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
         }
         Text(
             stringResource(R.string.reliability_test_waiting_hint),
             fontSize = 12.5.sp,
             lineHeight = 19.sp,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         TextButton(
             onClick = onCancel,
             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
         ) {
-            Text(stringResource(R.string.reliability_test_cancel), fontSize = 14.sp, color = Glass.Danger)
+            Text(stringResource(R.string.reliability_test_cancel), fontSize = 14.sp, color = scheme.error)
         }
     }
 }
@@ -271,10 +286,11 @@ private fun TestResultCard(
         }
     }
 
-    GlassCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Glass.FillSoft,
+        fill = scheme.surfaceContainer,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -282,19 +298,19 @@ private fun TestResultCard(
             stringResource(R.string.lock_test_result_title),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         StatusBadge(text = badgeText, isWarning = isWarning)
-        Text(desc, fontSize = 12.5.sp, lineHeight = 19.sp, color = Glass.Ink)
+        Text(desc, fontSize = 12.5.sp, lineHeight = 19.sp, color = scheme.onSurface)
 
         if (missingItems.isNotEmpty()) {
-            GlassDivider()
+            PaneDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.lock_test_missing_section_title),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.Danger,
+                    color = scheme.error,
                 )
                 missingItems.forEach { (label, action) ->
                     Row(
@@ -307,7 +323,7 @@ private fun TestResultCard(
                             modifier = Modifier.weight(1f).padding(end = 8.dp),
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                         if (action != null) {
                             QuickFixButton(stringResource(R.string.onboarding_perm_action), action)
@@ -339,14 +355,15 @@ private fun PreTestChecklistCard(
     onRequestFullScreen: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val isCnOem = RegionConfig.showBatteryOptimizationGuide
     val oemPopupVerified = testResult?.outcome == TestRingOutcome.PASSED_LOCKED && !permissions.lockScreenPopupFailed
     val oemPopupFailed = permissions.lockScreenPopupFailed || testResult?.outcome == TestRingOutcome.FAILED_LOCKED
 
-    GlassCard(
+    PaneCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(26.dp),
-        fill = Glass.FillSoft,
+        fill = scheme.surfaceContainer,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -354,14 +371,14 @@ private fun PreTestChecklistCard(
             stringResource(R.string.lock_test_checklist_title),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         ChecklistRow(
             title = stringResource(R.string.onboarding_perm_notif_title),
             granted = permissions.notificationGranted,
             onRequest = onRequestNotification,
         )
-        GlassDivider()
+        PaneDivider()
         ChecklistRow(
             title = stringResource(R.string.onboarding_perm_exact_title),
             granted = permissions.exactAlarmGranted,
@@ -369,7 +386,7 @@ private fun PreTestChecklistCard(
         )
         // 国产 ROM 下原生 canUseFullScreenIntent 默认返回 true，容易造成假绿灯误导；仅未授予时提示
         if (Build.VERSION.SDK_INT >= 34 && (!isCnOem || !permissions.fullScreenGranted)) {
-            GlassDivider()
+            PaneDivider()
             ChecklistRow(
                 title = stringResource(R.string.onboarding_perm_fullscreen_title),
                 granted = permissions.fullScreenGranted,
@@ -380,12 +397,12 @@ private fun PreTestChecklistCard(
                     stringResource(R.string.lock_test_fullscreen_warning),
                     fontSize = 11.5.sp,
                     lineHeight = 17.sp,
-                    color = Glass.Danger,
+                    color = scheme.error,
                 )
             }
         }
         if (isCnOem) {
-            GlassDivider()
+            PaneDivider()
             ChecklistRow(
                 title = stringResource(R.string.lock_test_oem_popup_title),
                 granted = oemPopupVerified,
@@ -397,14 +414,14 @@ private fun PreTestChecklistCard(
                     stringResource(R.string.lock_test_oem_popup_failed_hint),
                     fontSize = 11.5.sp,
                     lineHeight = 17.sp,
-                    color = Glass.Danger,
+                    color = scheme.error,
                 )
             } else if (!oemPopupVerified) {
                 Text(
                     stringResource(R.string.lock_test_oem_popup_unverified_hint),
                     fontSize = 11.5.sp,
                     lineHeight = 17.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
@@ -418,6 +435,7 @@ private fun ChecklistRow(
     grantedLabel: String = stringResource(R.string.onboarding_perm_granted),
     onRequest: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -428,7 +446,7 @@ private fun ChecklistRow(
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.Ink,
+            color = scheme.onSurface,
         )
         if (granted) {
             StatusBadge(text = grantedLabel, isWarning = false)
@@ -446,15 +464,16 @@ private fun ChecklistRow(
 
 @Composable
 private fun TestStepsCard() {
+    val scheme = MaterialTheme.colorScheme
     val steps = listOf(
         stringResource(R.string.lock_test_step_1),
         stringResource(R.string.lock_test_step_2),
         stringResource(R.string.lock_test_step_3),
     )
-    GlassLightCard(
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -462,7 +481,7 @@ private fun TestStepsCard() {
             stringResource(R.string.lock_test_steps_title),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         steps.forEachIndexed { idx, step ->
             Row(
@@ -475,18 +494,18 @@ private fun TestStepsCard() {
                         .padding(top = 2.dp)
                         .size(18.dp)
                         .clip(PillShape)
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, PillShape),
+                        .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                        .border(0.6.dp, scheme.paneOutlineHairline, PillShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("${idx + 1}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+                    Text("${idx + 1}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
                 }
                 Text(
                     step,
                     modifier = Modifier.weight(1f),
                     fontSize = 12.5.sp,
                     lineHeight = 19.sp,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
             }
         }
@@ -497,15 +516,16 @@ private fun TestStepsCard() {
 internal fun HardwareKeyGuideCard(
     showTestFootnote: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val items = listOf(
         stringResource(R.string.hardware_key_power_label) to stringResource(R.string.hardware_key_power_action),
         stringResource(R.string.hardware_key_vol_up_label) to stringResource(R.string.hardware_key_vol_up_action),
         stringResource(R.string.hardware_key_vol_down_label) to stringResource(R.string.hardware_key_vol_down_action),
     )
-    GlassLightCard(
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -513,10 +533,10 @@ internal fun HardwareKeyGuideCard(
             stringResource(R.string.hardware_key_guide_title),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         items.forEachIndexed { idx, (keyLabel, actionLabel) ->
-            if (idx > 0) GlassDivider()
+            if (idx > 0) PaneDivider()
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -526,18 +546,18 @@ internal fun HardwareKeyGuideCard(
                     keyLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                     modifier = Modifier
                         .clip(PillShape)
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, PillShape)
+                        .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                        .border(0.6.dp, scheme.paneOutlineHairline, PillShape)
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 )
                 Text(
                     actionLabel,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
             }
         }
@@ -546,7 +566,7 @@ internal fun HardwareKeyGuideCard(
                 stringResource(R.string.hardware_key_guide_footnote),
                 fontSize = 11.5.sp,
                 lineHeight = 17.sp,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
         }
     }
@@ -555,7 +575,7 @@ internal fun HardwareKeyGuideCard(
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun LockScreenTestScreenPreview() {
-    GlassTheme {
+    PaneTheme {
         LockScreenTestScreen(
             permissions = ReliabilityPermissionState(
                 notificationGranted = true,

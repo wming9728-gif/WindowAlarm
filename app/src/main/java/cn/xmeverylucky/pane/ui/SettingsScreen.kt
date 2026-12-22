@@ -26,14 +26,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +42,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSubTopBar
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.data.HomeLayoutConfig
 import cn.xmeverylucky.pane.data.ThemeMode
@@ -65,7 +75,6 @@ fun SettingsScreen(
     onOpenZoneSettings: () -> Unit,
     onOpenReliabilityGuide: () -> Unit,
     onOpenLockScreenTest: () -> Unit,
-    onOpenGuides: () -> Unit,
     onShowDiagnostics: (() -> Unit)?,
     hasStoreUpdate: Boolean = false,
     onOpenAbout: () -> Unit,
@@ -117,7 +126,7 @@ fun SettingsScreen(
         null
     }
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,7 +151,7 @@ fun SettingsScreen(
                             value = appearanceSummary,
                             onClick = onOpenAppearance,
                         )
-                        GlassDivider()
+                        PaneDivider()
                         SettingsLinkRow(
                             label = stringResource(R.string.settings_item_home_layout),
                             value = layoutSummary,
@@ -156,7 +165,7 @@ fun SettingsScreen(
                             value = ringingSummary,
                             onClick = onOpenRinging,
                         )
-                        GlassDivider()
+                        PaneDivider()
                         SettingsLinkRow(
                             label = stringResource(R.string.settings_item_zone_cleanup),
                             value = zoneSummary,
@@ -174,15 +183,10 @@ fun SettingsScreen(
                             showDot = pendingPermissionIssuesCount > 0,
                             onClick = onOpenReliabilityGuide,
                         )
-                        GlassDivider()
+                        PaneDivider()
                         SettingsLinkRow(
                             label = stringResource(R.string.settings_item_lock_test),
                             onClick = onOpenLockScreenTest,
-                        )
-                        GlassDivider()
-                        SettingsLinkRow(
-                            label = stringResource(R.string.settings_item_guides),
-                            onClick = onOpenGuides,
                         )
                     }
 
@@ -192,7 +196,7 @@ fun SettingsScreen(
                                 label = stringResource(R.string.settings_diagnostics),
                                 onClick = onShowDiagnostics,
                             )
-                            GlassDivider()
+                            PaneDivider()
                         }
                         SettingsLinkRow(
                             label = stringResource(R.string.about_menu_item),
@@ -214,17 +218,18 @@ internal fun SettingsSectionCard(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             title,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         content()
@@ -240,6 +245,7 @@ internal fun SettingsLinkRow(
     showDot: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
@@ -251,13 +257,13 @@ internal fun SettingsLinkRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(label, fontSize = 15.sp, color = Glass.Ink)
+            Text(label, fontSize = 15.sp, color = scheme.onSurface)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
@@ -266,7 +272,7 @@ internal fun SettingsLinkRow(
                 Modifier
                     .padding(start = 8.dp, end = 6.dp)
                     .size(7.dp)
-                    .background(Glass.Accent, CircleShape),
+                    .background(scheme.primary, CircleShape),
             )
         }
         if (value != null) {
@@ -274,13 +280,18 @@ internal fun SettingsLinkRow(
                 value,
                 fontSize = 13.sp,
                 fontWeight = if (highlightValue) FontWeight.Medium else FontWeight.Normal,
-                color = if (highlightValue) Glass.Accent else Glass.InkSoft,
+                color = if (highlightValue) scheme.primary else scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = if (showDot) 0.dp else 8.dp, end = 6.dp),
             )
         }
-        Icon(GlassIcons.ChevronRight, contentDescription = null, Modifier.size(15.dp), tint = Glass.InkSoft)
+        Icon(
+            painter = painterResource(PaneIcons.ChevronRight),
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = scheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -289,9 +300,10 @@ internal fun ThemeSeedPickerRow(
     selected: ThemeSeed,
     onSelect: (ThemeSeed) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val options = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(Triple(ThemeSeed.DYNAMIC, stringResource(R.string.settings_color_dynamic), Glass.Accent))
+            add(Triple(ThemeSeed.DYNAMIC, stringResource(R.string.settings_color_dynamic), scheme.primary))
         }
         add(Triple(ThemeSeed.INDIGO, stringResource(R.string.settings_color_indigo), Color(0xFF3959A8)))
         add(Triple(ThemeSeed.TERRACOTTA, stringResource(R.string.settings_color_terracotta), Color(0xFF9A452A)))
@@ -308,7 +320,7 @@ internal fun ThemeSeedPickerRow(
                 modifier = Modifier
                     .weight(1f)
                     .clip(cardShape(14.dp))
-                    .background(if (isSelected) Glass.SegmentTrack else Color.Transparent)
+                    .background(if (isSelected) scheme.surfaceContainerHigh else Color.Transparent)
                     .clickable(role = Role.RadioButton, onClickLabel = label) { onSelect(seed) }
                     .padding(vertical = 8.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -337,16 +349,16 @@ internal fun ThemeSeedPickerRow(
                         )
                         .then(
                             if (isSelected) {
-                                Modifier.border(2.dp, Glass.Ink, CircleShape)
+                                Modifier.border(2.dp, scheme.onSurface, CircleShape)
                             } else {
-                                Modifier.border(0.75.dp, Glass.Rim, CircleShape)
+                                Modifier.border(0.75.dp, scheme.paneOutlineHairline, CircleShape)
                             },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isSelected) {
                         Icon(
-                            imageVector = GlassIcons.Check,
+                            painter = painterResource(PaneIcons.Check),
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = Color.White,
@@ -358,7 +370,7 @@ internal fun ThemeSeedPickerRow(
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) Glass.Ink else Glass.InkSoft,
+                    color = if (isSelected) scheme.onSurface else scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

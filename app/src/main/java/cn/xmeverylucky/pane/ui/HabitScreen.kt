@@ -41,7 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,8 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +73,20 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.LiquidButton
+import cn.xmeverylucky.pane.core.designsystem.component.PaneCard
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSwitch
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.HabitType
@@ -110,7 +126,8 @@ fun HabitScreen(
     val hasStandReminder = habitAlarms.any { it.habitType == HabitType.STAND }
     val settingsA11y = stringResource(R.string.settings_title)
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -130,7 +147,7 @@ fun HabitScreen(
                             fontSize = 26.sp,
                             lineHeight = 32.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                         Box(
                             modifier = Modifier
@@ -141,10 +158,10 @@ fun HabitScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = GlassIcons.Settings,
+                                painter = painterResource(PaneIcons.Settings),
                                 contentDescription = null,
                                 modifier = Modifier.size(23.dp),
-                                tint = Glass.HomeIconTint,
+                                tint = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -191,10 +208,12 @@ private fun HabitTodayCard(
     counts: HabitStore.DailyCounts,
     onDelta: (HabitType, Int) -> Unit,
 ) {
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    val extended = PaneTheme.extendedColors
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
@@ -202,8 +221,8 @@ private fun HabitTodayCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.habit_today_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
-            Text(today.mdE(), fontSize = 12.sp, color = Glass.InkSoft)
+            Text(stringResource(R.string.habit_today_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            Text(today.mdE(), fontSize = 12.sp, color = scheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(14.dp))
         Row(
@@ -212,8 +231,8 @@ private fun HabitTodayCard(
         ) {
             HabitCounterTile(
                 title = stringResource(R.string.habit_water_title),
-                icon = GlassIcons.WaterDrop,
-                iconTint = Glass.WaterBlue,
+                iconRes = PaneIcons.WaterDrop,
+                iconTint = extended.water,
                 count = counts.water,
                 unit = stringResource(R.string.habit_count_unit),
                 modifier = Modifier.weight(1f),
@@ -222,8 +241,8 @@ private fun HabitTodayCard(
             )
             HabitCounterTile(
                 title = stringResource(R.string.habit_stand_title),
-                icon = GlassIcons.Stand,
-                iconTint = Glass.StandOrange,
+                iconRes = PaneIcons.Stand,
+                iconTint = extended.stand,
                 count = counts.stand,
                 unit = stringResource(R.string.habit_count_unit),
                 modifier = Modifier.weight(1f),
@@ -237,7 +256,7 @@ private fun HabitTodayCard(
 @Composable
 private fun HabitCounterTile(
     title: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     iconTint: Color,
     count: Int,
     unit: String,
@@ -245,6 +264,7 @@ private fun HabitCounterTile(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     var prevCount by remember { mutableIntStateOf(count) }
     var burstSeq by remember { mutableIntStateOf(0) }
     val badgeAlpha = remember { Animatable(0f) }
@@ -277,8 +297,8 @@ private fun HabitCounterTile(
     Column(
         modifier
             .clip(tileShape)
-            .background(Glass.FillSoft)
-            .border(0.75.dp, Glass.CardBorder, tileShape)
+            .background(scheme.surfaceContainer)
+            .border(0.75.dp, scheme.paneOutlineHairline, tileShape)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -286,12 +306,12 @@ private fun HabitCounterTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = iconTint)
+            Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(14.dp), tint = iconTint)
             Text(
                 title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -314,7 +334,7 @@ private fun HabitCounterTile(
                 Text(
                     "$value",
                     style = clockStyle(42.sp, FontWeight.SemiBold),
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
             }
             if (unit.isNotEmpty()) {
@@ -323,7 +343,7 @@ private fun HabitCounterTile(
                     unit,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                     modifier = Modifier.alignByBaseline(),
                 )
             }
@@ -347,12 +367,12 @@ private fun HabitCounterTile(
                     onClick = onMinus,
                     modifier = Modifier.height(32.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp),
-                ) { Text("-1", fontSize = 12.sp, color = Glass.InkSoft) }
+                ) { Text("-1", fontSize = 12.sp, color = scheme.onSurfaceVariant) }
             }
             LiquidButton(
                 onClick = onPlus,
                 modifier = Modifier.height(32.dp),
-                tint = Glass.Accent,
+                tint = scheme.primary,
                 contentPadding = PaddingValues(horizontal = 14.dp),
             ) {
                 Text(
@@ -370,6 +390,8 @@ private fun HabitHistoryCard(
     today: LocalDate,
     records: Map<LocalDate, HabitStore.DailyCounts>,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = PaneTheme.extendedColors
     val days = remember(today) { (6L downTo 0L).map { today.minusDays(it) } }
     val totalWater = remember(days, records) { days.sumOf { records[it]?.water ?: 0 } }
     val totalStand = remember(days, records) { days.sumOf { records[it]?.stand ?: 0 } }
@@ -380,10 +402,10 @@ private fun HabitHistoryCard(
         }?.coerceAtLeast(6) ?: 6
     }
 
-    GlassLightCard(
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(22.dp),
-        fill = Glass.HomeCardOnFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(
@@ -391,35 +413,35 @@ private fun HabitHistoryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.habit_history_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(stringResource(R.string.habit_history_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    GlassIcons.WaterDrop,
+                    painter = painterResource(PaneIcons.WaterDrop),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = Glass.WaterBlue,
+                    tint = extended.water,
                 )
                 Text(
                     stringResource(R.string.habit_total_count_format, totalWater),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.WaterBlue,
+                    color = extended.water,
                 )
-                Text("·", fontSize = 12.sp, color = Glass.InkSoft)
+                Text("·", fontSize = 12.sp, color = scheme.onSurfaceVariant)
                 Icon(
-                    GlassIcons.Stand,
+                    painter = painterResource(PaneIcons.Stand),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = Glass.StandOrange,
+                    tint = extended.stand,
                 )
                 Text(
                     stringResource(R.string.habit_total_count_format, totalStand),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Glass.StandOrange,
+                    color = extended.stand,
                 )
             }
         }
@@ -475,8 +497,8 @@ private fun HabitHistoryCard(
                     label = "standBarHeight",
                 )
                 val barAlpha = if (isToday) 1f else 0.52f
-                val waterBarColor = Glass.WaterBlue.copy(alpha = barAlpha)
-                val standBarColor = Glass.StandOrange.copy(alpha = barAlpha)
+                val waterBarColor = extended.water.copy(alpha = barAlpha)
+                val standBarColor = extended.stand.copy(alpha = barAlpha)
                 val standShape = if (hasBoth) {
                     RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp, bottomStart = 3.dp, bottomEnd = 3.dp)
                 } else {
@@ -514,7 +536,7 @@ private fun HabitHistoryCard(
                                     .width(18.dp)
                                     .height(16.dp)
                                     .clip(PillShape)
-                                    .background(Glass.ChartEmpty),
+                                    .background(scheme.surfaceContainerHighest),
                             )
                         } else {
                             Column(
@@ -556,7 +578,7 @@ private fun HabitHistoryCard(
                             style = TextStyle(
                                 fontSize = 11.sp,
                                 fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isToday) Glass.Ink else Glass.InkSoft,
+                                color = if (isToday) scheme.onSurface else scheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             ),
                             maxLines = 1,
@@ -580,32 +602,35 @@ private fun HabitReminderCard(
     onEditAlarm: (Alarm) -> Unit,
     onToggleAlarm: (Alarm, Boolean) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = PaneTheme.extendedColors
+    val mutedColor = scheme.onSurfaceVariant.copy(alpha = 0.68f)
     val waterLegacyLabel = stringResource(R.string.habit_template_water_label)
     val standLegacyLabel = stringResource(R.string.habit_template_stand_label)
     val waterGentleLabel = stringResource(R.string.habit_gentle_water_title)
     val standGentleLabel = stringResource(R.string.habit_gentle_stand_title)
 
-    GlassCard(
+    PaneCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Glass.Fill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         if (habitAlarms.isEmpty()) {
-            Text(stringResource(R.string.habit_reminder_empty_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(stringResource(R.string.habit_reminder_empty_title), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.habit_reminder_empty_desc),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
         } else {
             habitAlarms.forEachIndexed { index, alarm ->
-                if (index > 0) GlassDivider(Modifier.padding(vertical = 10.dp))
+                if (index > 0) PaneDivider(Modifier.padding(vertical = 10.dp))
                 val isWater = alarm.habitType == HabitType.WATER
-                val main = if (alarm.enabled) Glass.Ink else Glass.InkMuted
-                val soft = if (alarm.enabled) Glass.InkSoft else Glass.InkMuted
+                val main = if (alarm.enabled) scheme.onSurface else mutedColor
+                val soft = if (alarm.enabled) scheme.onSurfaceVariant else mutedColor
                 val defaultTitle = if (isWater) waterGentleLabel else standGentleLabel
                 val title = when {
                     alarm.label.isBlank() -> defaultTitle
@@ -625,14 +650,14 @@ private fun HabitReminderCard(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(if (isWater) Glass.WaterTint else Glass.StandTint),
+                            .background(if (isWater) extended.waterContainer else extended.standContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isWater) GlassIcons.WaterDrop else GlassIcons.Stand,
+                            painter = painterResource(if (isWater) PaneIcons.WaterDrop else PaneIcons.Stand),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = if (isWater) Glass.WaterBlue else Glass.StandOrange,
+                            tint = if (isWater) extended.water else extended.stand,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -656,7 +681,7 @@ private fun HabitReminderCard(
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    GlassSwitch(
+                    PaneSwitch(
                         checked = alarm.enabled,
                         onCheckedChange = { onToggleAlarm(alarm, it) },
                         modifier = Modifier.semantics { contentDescription = switchA11y },
@@ -665,7 +690,7 @@ private fun HabitReminderCard(
             }
         }
         if (!hasWaterReminder || !hasStandReminder) {
-            GlassDivider(Modifier.padding(top = 12.dp, bottom = 10.dp))
+            PaneDivider(Modifier.padding(top = 12.dp, bottom = 10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!hasWaterReminder) {
                     LiquidButton(
@@ -674,16 +699,16 @@ private fun HabitReminderCard(
                         contentPadding = PaddingValues(horizontal = 14.dp),
                     ) {
                         Icon(
-                            GlassIcons.WaterDrop,
+                            painter = painterResource(PaneIcons.WaterDrop),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
-                            tint = Glass.WaterBlue,
+                            tint = extended.water,
                         )
                         Text(
                             stringResource(R.string.habit_quick_add_water),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                     }
                 }
@@ -694,16 +719,16 @@ private fun HabitReminderCard(
                         contentPadding = PaddingValues(horizontal = 14.dp),
                     ) {
                         Icon(
-                            GlassIcons.Stand,
+                            painter = painterResource(PaneIcons.Stand),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
-                            tint = Glass.StandOrange,
+                            tint = extended.stand,
                         )
                         Text(
                             stringResource(R.string.habit_quick_add_stand),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                     }
                 }

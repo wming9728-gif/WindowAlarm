@@ -1,22 +1,18 @@
 package cn.xmeverylucky.pane.ui.permission
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
-import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.di.paneEntryPoint
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.RingService
 import cn.xmeverylucky.pane.scheduler.AlarmScheduler
@@ -49,13 +45,10 @@ data class PermissionSnapshot(
     )
 }
 
-/**
- * 权限状态巡检与跳转修复协调器，隔离系统版本差异与地区防拦截策略。
- */
 object PermissionCoordinator {
 
     fun areNotificationsAvailable(context: Context): Boolean {
-        val nm = context.getSystemService(NotificationManager::class.java)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!nm.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return ContextCompat.checkSelfPermission(
@@ -71,8 +64,11 @@ object PermissionCoordinator {
         if (!areNotificationsAvailable(context)) {
             issues += PermissionIssue.NOTIFICATIONS
         }
-        if (!scheduler.canScheduleExact()) issues += PermissionIssue.EXACT_ALARM
-        if (Build.VERSION.SDK_INT >= 34 && !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
+        if (!scheduler.canScheduleExact()) {
+            issues += PermissionIssue.EXACT_ALARM
+        }
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && nm?.canUseFullScreenIntent() == false) {
             issues += PermissionIssue.FULL_SCREEN
         }
         if (RingService.ringChannelImportance(context) < NotificationManager.IMPORTANCE_HIGH) {
@@ -85,12 +81,12 @@ object PermissionCoordinator {
             issues += PermissionIssue.AUTOSTART
         }
         val ignoringBattery = context.getSystemService(PowerManager::class.java)
-            .isIgnoringBatteryOptimizations(context.packageName)
+            ?.isIgnoringBatteryOptimizations(context.packageName) == true
         if (RegionConfig.showBatteryOptimizationGuide && !ignoringBattery) {
             issues += PermissionIssue.BATTERY
         }
         val unusedRestrictionsEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            runCatching { !context.packageManager.isAutoRevokeWhitelisted }.getOrDefault(false)
+            isUnusedAppRestrictionActive(context)
         if (unusedRestrictionsEnabled) {
             issues += PermissionIssue.UNUSED_APP_RESTRICTIONS
         }
@@ -117,7 +113,7 @@ object PermissionCoordinator {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
             if (!runtimeGranted) {
-                val settings = App.of(activity).settings
+                val settings = activity.paneEntryPoint().appSettings()
                 val canPromptInApp = !settings.hasPromptedNotification() ||
                     ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
                 if (canPromptInApp) {
@@ -130,42 +126,30 @@ object PermissionCoordinator {
         fixIssue(activity, PermissionIssue.NOTIFICATIONS, batteryIgnoring)
     }
 
-    @SuppressLint("InlinedApi")
     fun fixIssue(context: Context, issue: PermissionIssue, batteryIgnoring: Boolean) {
-        val oem = RegionConfig.oemSupport
-        val pkg = Uri.parse("package:${context.packageName}")
+        val entryPoint = context.paneEntryPoint()
+        val oem = entryPoint.oemPermissionSupport()
         when (issue) {
-            PermissionIssue.BATTERY -> {
-                oem.openBackgroundRun(context, batteryIgnoring)
-                return
-            }
+            PermissionIssue.NOTIFICATIONS -> oem.openNotificationSettings(context)
+            PermissionIssue.EXACT_ALARM -> oem.openExactAlarmSettings(context)
+            PermissionIssue.FULL_SCREEN -> oem.openFullScreenIntentSettings(context)
+            PermissionIssue.BATTERY -> oem.openBackgroundRun(context, batteryIgnoring)
             PermissionIssue.AUTOSTART -> {
-                App.of(context).scheduler.acknowledgeAutostartFixedForCurrentBoot()
+                entryPoint.alarmScheduler().acknowledgeAutostartFixedForCurrentBoot()
                 oem.openAutostart(context)
-                return
             }
-            PermissionIssue.UNUSED_APP_RESTRICTIONS -> {
-                oem.openAntiFreeze(context)
-                return
-            }
-            PermissionIssue.RING_CHANNEL -> {
-                oem.openLockScreenNotification(context)
-                return
-            }
-            PermissionIssue.LOCK_SCREEN_POPUP -> {
-                oem.openBackgroundPopup(context)
-                return
-            }
-            else -> Unit
+            PermissionIssue.UNUSED_APP_RESTRICTIONS -> oem.openAntiFreeze(context)
+            PermissionIssue.RING_CHANNEL -> oem.openLockScreenNotification(context)
+            PermissionIssue.LOCK_SCREEN_POPUP -> oem.openBackgroundPopup(context)
         }
-        val intent = when (issue) {
-            PermissionIssue.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            PermissionIssue.EXACT_ALARM -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
-            PermissionIssue.FULL_SCREEN -> Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
-            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+    }
+
+    private fun isUnusedAppRestrictionActive(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        return try {
+            !context.packageManager.isAutoRevokeWhitelisted
+        } catch (_: SecurityException) {
+            false
         }
-        runCatching { context.startActivity(intent) }
-            .onFailure { oem.openAppDetails(context) }
     }
 }

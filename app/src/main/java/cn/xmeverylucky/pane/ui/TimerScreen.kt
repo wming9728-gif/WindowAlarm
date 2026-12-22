@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +54,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.timer.TimerEngine
 import cn.xmeverylucky.pane.timer.TimerSnapshot
@@ -107,7 +118,8 @@ fun TimerScreen(
     val seconds = (displaySec % 60L).toInt()
     val formattedClock = TimerEngine.formatClock(remainingMs)
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -127,7 +139,7 @@ fun TimerScreen(
                             fontSize = 26.sp,
                             lineHeight = 32.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                         Box(
                             modifier = Modifier
@@ -138,10 +150,10 @@ fun TimerScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = GlassIcons.Settings,
+                                painter = painterResource(PaneIcons.Settings),
                                 contentDescription = null,
                                 modifier = Modifier.size(23.dp),
-                                tint = Glass.HomeIconTint,
+                                tint = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -160,10 +172,10 @@ fun TimerScreen(
                             ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        GlassLightCard(
+                        PaneTonalCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(24.dp),
-                            fill = Glass.HomeCardOnFill,
+                            fill = scheme.paneCardFill,
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
@@ -173,8 +185,8 @@ fun TimerScreen(
                                     .height(216.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val trackColor = Glass.Track
-                                val activeColor = if (snapshot.isFinished) Glass.Danger else Glass.Ink
+                                val trackColor = scheme.surfaceContainerHighest
+                                val activeColor = if (snapshot.isFinished) scheme.error else scheme.onSurface
                                 Canvas(modifier = Modifier.size(204.dp)) {
                                     val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
                                     drawArc(
@@ -202,7 +214,7 @@ fun TimerScreen(
                                             size = if (hours > 0) 38.sp else 48.sp,
                                             weight = FontWeight.SemiBold,
                                         ),
-                                        color = if (snapshot.isFinished) Glass.Danger else Glass.Ink,
+                                        color = if (snapshot.isFinished) scheme.error else scheme.onSurface,
                                         maxLines = 1,
                                     )
                                     when {
@@ -210,7 +222,7 @@ fun TimerScreen(
                                             text = stringResource(R.string.timer_finished_title),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = Glass.Danger,
+                                            color = scheme.error,
                                         )
                                         snapshot.isRunning && snapshot.endAtEpochMs > 0L -> {
                                             val finishHm = Instant.ofEpochMilli(snapshot.endAtEpochMs)
@@ -220,7 +232,7 @@ fun TimerScreen(
                                             Text(
                                                 text = stringResource(R.string.timer_finish_at_format, finishHm),
                                                 fontSize = 13.sp,
-                                                color = Glass.InkSoft,
+                                                color = scheme.onSurfaceVariant,
                                             )
                                         }
                                     }
@@ -318,10 +330,10 @@ fun TimerScreen(
                             }
                         }
 
-                        GlassLightCard(
+                        PaneTonalCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = cardShape(20.dp),
-                            fill = Glass.LayoutRowFill,
+                            fill = scheme.paneCardFill,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -329,7 +341,7 @@ fun TimerScreen(
                                 text = stringResource(R.string.timer_presets_title),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Glass.InkSoft,
+                                color = scheme.onSurfaceVariant,
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -342,8 +354,8 @@ fun TimerScreen(
                                         modifier = Modifier
                                             .heightIn(min = 38.dp)
                                             .clip(PillShape)
-                                            .background(if (selected) Glass.HomeFabFill else Glass.Chip)
-                                            .then(if (selected) Modifier else Modifier.border(0.6.dp, Glass.Rim, PillShape))
+                                            .background(if (selected) scheme.primaryContainer else scheme.secondaryContainer.copy(alpha = 0.70f))
+                                            .then(if (selected) Modifier else Modifier.border(0.6.dp, scheme.paneOutlineHairline, PillShape))
                                             .clickable(role = Role.Button) { onSetDuration(presetMs) }
                                             .padding(horizontal = 14.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center,
@@ -352,7 +364,7 @@ fun TimerScreen(
                                             text = stringResource(R.string.timer_preset_min_format, mins),
                                             fontSize = 13.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (selected) Glass.HomeFabIcon else Glass.Ink,
+                                            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
                                         )
                                     }
                                 }
@@ -371,17 +383,18 @@ private fun TimerUnitStepper(
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val shape = RoundedRectangle(14.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Glass.FillSoft)
-            .border(0.5.dp, Glass.Rim, shape)
+            .background(scheme.surfaceContainer)
+            .border(0.5.dp, scheme.paneOutlineHairline, shape)
             .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(text = label, fontSize = 11.sp, color = Glass.InkSoft)
+        Text(text = label, fontSize = 11.sp, color = scheme.onSurfaceVariant)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -390,26 +403,26 @@ private fun TimerUnitStepper(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(Glass.Chip)
+                    .background(scheme.secondaryContainer.copy(alpha = 0.70f))
                     .clickable(role = Role.Button, onClick = onMinus),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("−", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                Text("−", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             }
             Text(
                 text = String.format(Locale.US, "%02d", value),
                 style = clockStyle(16.sp, FontWeight.SemiBold),
-                color = Glass.Ink,
+                color = scheme.onSurface,
             )
             Box(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(Glass.Chip)
+                    .background(scheme.secondaryContainer.copy(alpha = 0.70f))
                     .clickable(role = Role.Button, onClick = onPlus),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("+", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
+                Text("+", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             }
         }
     }
@@ -422,14 +435,15 @@ private fun TimerActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (primary) Glass.HomeFabFill else Glass.Chip
-    val fg = if (primary) Glass.HomeFabIcon else Glass.Ink
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (primary) scheme.primaryContainer else scheme.secondaryContainer.copy(alpha = 0.70f)
+    val fg = if (primary) scheme.onPrimaryContainer else scheme.onSurface
     Box(
         modifier = modifier
             .height(46.dp)
             .clip(PillShape)
             .background(bg)
-            .then(if (primary) Modifier else Modifier.border(0.6.dp, Glass.Rim, PillShape))
+            .then(if (primary) Modifier else Modifier.border(0.6.dp, scheme.paneOutlineHairline, PillShape))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,

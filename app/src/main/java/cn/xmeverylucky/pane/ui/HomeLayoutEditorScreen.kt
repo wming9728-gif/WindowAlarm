@@ -1,10 +1,8 @@
 package cn.xmeverylucky.pane.ui
 
-import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -24,33 +22,29 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -63,12 +57,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.LocalPaneSnackbarHost
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSubTopBar
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.component.showPaneSnackbar
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
 import cn.xmeverylucky.pane.data.HomeContentWidget
 import cn.xmeverylucky.pane.data.HomeLayoutConfig
-
-private val LayoutEditorTopBarHeight = 56.dp
+import sh.calvin.reorderable.ReorderableColumn
 
 @Composable
 fun HomeLayoutEditorScreen(
@@ -77,7 +79,8 @@ fun HomeLayoutEditorScreen(
     onCancel: () -> Unit,
     onSave: (HomeLayoutConfig) -> Boolean,
 ) {
-    val context = LocalContext.current
+    val snackbarHost = LocalPaneSnackbarHost.current
+    val scope = rememberCoroutineScope()
     val saveFailedMsg = stringResource(R.string.layout_editor_save_failed)
 
     var showNextAlarm by rememberSaveable { mutableStateOf(initialConfig.showNextAlarm) }
@@ -99,209 +102,187 @@ fun HomeLayoutEditorScreen(
 
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val scheme = MaterialTheme.colorScheme
 
-    var draggedWidget by remember { mutableStateOf<HomeContentWidget?>(null) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    var rowHeightPx by remember { mutableFloatStateOf(0f) }
-    val density = LocalDensity.current
-    val defaultRowStepPx = with(density) { 54.dp.toPx() }
-    val currentDraft by rememberUpdatedState(draft)
-
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(topInsets),
         ) {
-                LayoutEditorTopBar(
-                    onCancel = onCancel,
-                    onDone = {
-                        if (!onSave(draft)) {
-                            Toast.makeText(context, saveFailedMsg, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .fadeTopEdge(enabled = scrollState.canScrollBackward)
-                        .verticalScroll(scrollState)
-                        .padding(start = 12.dp, top = 16.dp, end = 12.dp, bottom = 24.dp),
-                ) {
-                    SectionHeading(stringResource(R.string.layout_editor_section_top))
-                    Spacer(Modifier.height(8.dp))
-                    if (draft.showNextAlarm) {
-                        val widgetTitle = stringResource(R.string.layout_editor_widget_next_alarm)
-                        val removeA11y = stringResource(R.string.layout_editor_remove_a11y_format, widgetTitle)
-                        GlassLightCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp),
-                            shape = cardShape(16.dp),
-                            fill = Glass.LayoutRowFill,
-                            contentPadding = PaddingValues(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RowIconButton(
-                                    icon = GlassIcons.CircleMinus,
-                                    contentDescription = removeA11y,
-                                    onClick = { updateDraft(draft.hideNextAlarm()) },
-                                )
-                                Text(
-                                    text = widgetTitle,
-                                    modifier = Modifier.weight(1f).padding(start = 4.dp, end = 12.dp),
-                                    fontSize = 16.sp,
-                                    lineHeight = 22.sp,
-                                    color = Glass.Ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = nextAlarmSummary,
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    color = Glass.InkSoft,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+            PaneSubTopBar(
+                title = stringResource(R.string.layout_editor_title),
+                onBack = onCancel,
+                trailing = {
+                    TextButton(
+                        onClick = {
+                            if (!onSave(draft)) {
+                                showPaneSnackbar(snackbarHost, scope, saveFailedMsg)
                             }
-                        }
-                    } else {
-                        SectionEmptyText(stringResource(R.string.layout_editor_empty_top))
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.layout_editor_done),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurface,
+                        )
                     }
+                },
+            )
 
-                    Spacer(Modifier.height(20.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .fadeTopEdge(enabled = scrollState.canScrollBackward)
+                    .verticalScroll(scrollState)
+                    .padding(start = 12.dp, top = 16.dp, end = 12.dp, bottom = 24.dp),
+            ) {
+                SectionHeading(stringResource(R.string.layout_editor_section_top))
+                Spacer(Modifier.height(8.dp))
+                if (draft.showNextAlarm) {
+                    val widgetTitle = stringResource(R.string.layout_editor_widget_next_alarm)
+                    val removeA11y = stringResource(R.string.layout_editor_remove_a11y_format, widgetTitle)
+                    PaneTonalCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
+                        shape = cardShape(16.dp),
+                        fill = scheme.paneCardFill,
+                        contentPadding = PaddingValues(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RowIconButton(
+                                iconRes = PaneIcons.CircleMinus,
+                                contentDescription = removeA11y,
+                                onClick = { updateDraft(draft.hideNextAlarm()) },
+                            )
+                            Text(
+                                text = widgetTitle,
+                                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 12.dp),
+                                fontSize = 16.sp,
+                                lineHeight = 22.sp,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = nextAlarmSummary,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else {
+                    SectionEmptyText(stringResource(R.string.layout_editor_empty_top))
+                }
 
-                    val visibleContent = draft.visibleContentWidgets()
-                    SectionHeading(stringResource(R.string.layout_editor_section_content))
-                    Spacer(Modifier.height(8.dp))
-                    if (visibleContent.isEmpty()) {
-                        SectionEmptyText(stringResource(R.string.layout_editor_empty_content))
-                    } else {
-                        val canReorder = visibleContent.size >= 2
-                        val moveUpLabel = stringResource(R.string.layout_editor_move_up)
-                        val moveDownLabel = stringResource(R.string.layout_editor_move_down)
+                Spacer(Modifier.height(20.dp))
 
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            visibleContent.forEachIndexed { index, widget ->
-                                key(widget.storageId) {
-                                    val widgetTitle = contentWidgetTitle(widget)
-                                    val removeA11y = stringResource(R.string.layout_editor_remove_a11y_format, widgetTitle)
-                                    val dragA11y = stringResource(R.string.layout_editor_drag_a11y_format, widgetTitle)
-                                    val isDragging = draggedWidget == widget
-                                    val dragAlpha by animateFloatAsState(
-                                        targetValue = if (isDragging) 0.94f else 1f,
-                                        animationSpec = tween(durationMillis = 120),
-                                        label = "dragAlpha",
-                                    )
-                                    val rowA11yActions = buildList {
-                                        if (canReorder && index > 0) {
-                                            add(
-                                                CustomAccessibilityAction(moveUpLabel) {
-                                                    updateDraft(currentDraft.moveContentWidget(index, index - 1))
-                                                    true
-                                                },
-                                            )
-                                        }
-                                        if (canReorder && index < draft.contentWidgets.lastIndex) {
-                                            add(
-                                                CustomAccessibilityAction(moveDownLabel) {
-                                                    updateDraft(currentDraft.moveContentWidget(index, index + 1))
-                                                    true
-                                                },
-                                            )
-                                        }
+                val visibleContent = draft.visibleContentWidgets()
+                SectionHeading(stringResource(R.string.layout_editor_section_content))
+                Spacer(Modifier.height(8.dp))
+                if (visibleContent.isEmpty()) {
+                    SectionEmptyText(stringResource(R.string.layout_editor_empty_content))
+                } else {
+                    val canReorder = visibleContent.size >= 2
+                    val moveUpLabel = stringResource(R.string.layout_editor_move_up)
+                    val moveDownLabel = stringResource(R.string.layout_editor_move_down)
+
+                    ReorderableColumn(
+                        list = visibleContent,
+                        onSettle = { fromIndex, toIndex ->
+                            val fromWidget = visibleContent.getOrNull(fromIndex) ?: return@ReorderableColumn
+                            val toWidget = visibleContent.getOrNull(toIndex) ?: return@ReorderableColumn
+                            val realFrom = draft.contentWidgets.indexOf(fromWidget)
+                            val realTo = draft.contentWidgets.indexOf(toWidget)
+                            if (realFrom >= 0 && realTo >= 0 && realFrom != realTo) {
+                                updateDraft(draft.moveContentWidget(realFrom, realTo))
+                            }
+                        },
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) { index, widget, isDragging ->
+                        key(widget.storageId) {
+                            ReorderableItem {
+                                val widgetTitle = contentWidgetTitle(widget)
+                                val removeA11y = stringResource(R.string.layout_editor_remove_a11y_format, widgetTitle)
+                                val dragA11y = stringResource(R.string.layout_editor_drag_a11y_format, widgetTitle)
+                                val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "reorderElev")
+                                val rowA11yActions = buildList {
+                                    if (canReorder && index > 0) {
+                                        add(
+                                            CustomAccessibilityAction(moveUpLabel) {
+                                                val realIdx = draft.contentWidgets.indexOf(widget)
+                                                if (realIdx > 0) updateDraft(draft.moveContentWidget(realIdx, realIdx - 1))
+                                                true
+                                            },
+                                        )
                                     }
-
-                                    GlassLightCard(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 52.dp)
-                                            .zIndex(if (isDragging) 2f else 0f)
-                                            .onSizeChanged { size ->
-                                                if (size.height > 0) rowHeightPx = size.height.toFloat()
-                                            }
-                                            .graphicsLayer {
-                                                translationY = if (isDragging) dragOffsetY else 0f
-                                                alpha = dragAlpha
-                                            }
-                                            .semantics { customActions = rowA11yActions },
-                                        shape = cardShape(16.dp),
-                                        fill = if (isDragging) Glass.HomeCardOnFill else Glass.LayoutRowFill,
-                                        rim = if (isDragging) 1f else 0.85f,
-                                        contentPadding = PaddingValues(start = 4.dp, end = if (canReorder) 4.dp else 16.dp, top = 2.dp, bottom = 2.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            RowIconButton(
-                                                icon = GlassIcons.CircleMinus,
-                                                contentDescription = removeA11y,
-                                                onClick = { updateDraft(currentDraft.removeContentWidget(widget)) },
-                                            )
-                                            Text(
-                                                text = widgetTitle,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(start = 4.dp, end = 8.dp),
-                                                fontSize = 16.sp,
-                                                lineHeight = 22.sp,
-                                                color = Glass.Ink,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (canReorder) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .semantics { contentDescription = dragA11y }
-                                                        .pointerInput(widget) {
-                                                            detectVerticalDragGestures(
-                                                                onDragStart = {
-                                                                    draggedWidget = widget
-                                                                    dragOffsetY = 0f
-                                                                },
-                                                                onDragEnd = {
-                                                                    draggedWidget = null
-                                                                    dragOffsetY = 0f
-                                                                },
-                                                                onDragCancel = {
-                                                                    draggedWidget = null
-                                                                    dragOffsetY = 0f
-                                                                },
-                                                                onVerticalDrag = { change, dragAmount ->
-                                                                    change.consume()
-                                                                    dragOffsetY += dragAmount
-                                                                    val step = if (rowHeightPx > 0f) rowHeightPx else defaultRowStepPx
-                                                                    val threshold = step * 0.55f
-                                                                    val curIndex = currentDraft.contentWidgets.indexOf(widget)
-                                                                    if (curIndex >= 0) {
-                                                                        if (dragOffsetY > threshold && curIndex < currentDraft.contentWidgets.lastIndex) {
-                                                                            updateDraft(currentDraft.moveContentWidget(curIndex, curIndex + 1))
-                                                                            dragOffsetY -= step
-                                                                        } else if (dragOffsetY < -threshold && curIndex > 0) {
-                                                                            updateDraft(currentDraft.moveContentWidget(curIndex, curIndex - 1))
-                                                                            dragOffsetY += step
-                                                                        }
-                                                                    }
-                                                                },
-                                                            )
-                                                        },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = GlassIcons.GripVertical,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                        tint = Glass.InkSoft,
-                                                    )
+                                    if (canReorder && index < visibleContent.lastIndex) {
+                                        add(
+                                            CustomAccessibilityAction(moveDownLabel) {
+                                                val realIdx = draft.contentWidgets.indexOf(widget)
+                                                if (realIdx in 0 until draft.contentWidgets.lastIndex) {
+                                                    updateDraft(draft.moveContentWidget(realIdx, realIdx + 1))
                                                 }
+                                                true
+                                            },
+                                        )
+                                    }
+                                }
+
+                                PaneTonalCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp)
+                                        .shadow(elevation, cardShape(16.dp))
+                                        .semantics { customActions = rowA11yActions },
+                                    shape = cardShape(16.dp),
+                                    fill = scheme.paneCardFill,
+                                    rim = if (isDragging) 1f else 0.85f,
+                                    contentPadding = PaddingValues(start = 4.dp, end = if (canReorder) 4.dp else 16.dp, top = 2.dp, bottom = 2.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        RowIconButton(
+                                            iconRes = PaneIcons.CircleMinus,
+                                            contentDescription = removeA11y,
+                                            onClick = { updateDraft(draft.removeContentWidget(widget)) },
+                                        )
+                                        Text(
+                                            text = widgetTitle,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(start = 4.dp, end = 8.dp),
+                                            fontSize = 16.sp,
+                                            lineHeight = 22.sp,
+                                            color = scheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (canReorder) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .draggableHandle()
+                                                    .semantics { contentDescription = dragA11y },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(PaneIcons.GripVertical),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = scheme.onSurfaceVariant,
+                                                )
                                             }
                                         }
                                     }
@@ -309,142 +290,51 @@ fun HomeLayoutEditorScreen(
                             }
                         }
                     }
+                }
 
-                    Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(20.dp))
 
-                    SectionHeading(stringResource(R.string.layout_editor_section_library))
-                    Spacer(Modifier.height(8.dp))
-                    if (draft.isLibraryEmpty) {
-                        GlassLightCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                            shape = cardShape(16.dp),
-                            fill = Glass.LayoutRowFill,
-                            rim = 0.6f,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.layout_editor_empty_library),
-                                modifier = Modifier.fillMaxWidth(),
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                color = Glass.InkSoft,
-                                textAlign = TextAlign.Center,
+                SectionHeading(stringResource(R.string.layout_editor_section_library))
+                Spacer(Modifier.height(8.dp))
+                if (draft.isLibraryEmpty) {
+                    PaneTonalCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = cardShape(16.dp),
+                        fill = scheme.paneCardFill,
+                        rim = 0.6f,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.layout_editor_empty_library),
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (draft.libraryHasNextAlarm) {
+                            LibraryWidgetRow(
+                                title = stringResource(R.string.layout_editor_widget_next_alarm),
+                                description = stringResource(R.string.layout_editor_widget_next_alarm_desc),
+                                onAdd = { updateDraft(draft.showNextAlarm()) },
                             )
                         }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (draft.libraryHasNextAlarm) {
-                                LibraryWidgetRow(
-                                    title = stringResource(R.string.layout_editor_widget_next_alarm),
-                                    description = stringResource(R.string.layout_editor_widget_next_alarm_desc),
-                                    onAdd = { updateDraft(draft.showNextAlarm()) },
-                                )
-                            }
-                            draft.libraryContentWidgets.forEach { widget ->
-                                LibraryWidgetRow(
-                                    title = contentWidgetTitle(widget),
-                                    description = contentWidgetDescription(widget),
-                                    onAdd = { updateDraft(draft.addContentWidget(widget)) },
-                                )
-                            }
+                        draft.libraryContentWidgets.forEach { widget ->
+                            LibraryWidgetRow(
+                                title = contentWidgetTitle(widget),
+                                description = contentWidgetDescription(widget),
+                                onAdd = { updateDraft(draft.addContentWidget(widget)) },
+                            )
                         }
                     }
-
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
-            }
-    }
-}
 
-@Composable
-private fun LayoutEditorTopBar(
-    onCancel: () -> Unit,
-    onDone: () -> Unit,
-) {
-    val cancelLabel = stringResource(R.string.common_cancel)
-    val doneLabel = stringResource(R.string.layout_editor_done)
-    val cancelInteraction = remember { MutableInteractionSource() }
-    val cancelPressed by cancelInteraction.collectIsPressedAsState()
-    val doneInteraction = remember { MutableInteractionSource() }
-    val donePressed by doneInteraction.collectIsPressedAsState()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = LayoutEditorTopBarHeight)
-            .padding(horizontal = 8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(72.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(PillShape)
-                    .alpha(if (cancelPressed) 0.6f else 1f)
-                    .clickable(
-                        interactionSource = cancelInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onCancel,
-                    )
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = cancelLabel,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    color = Glass.Ink,
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.layout_editor_title),
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 76.dp),
-            fontSize = 20.sp,
-            lineHeight = 26.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Glass.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(72.dp),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(PillShape)
-                    .alpha(if (donePressed) 0.6f else 1f)
-                    .clickable(
-                        interactionSource = doneInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onDone,
-                    )
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = doneLabel,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Glass.Ink,
-                )
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
         }
     }
@@ -458,7 +348,7 @@ private fun SectionHeading(title: String) {
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
-        color = Glass.InkSoft,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -475,7 +365,7 @@ private fun SectionEmptyText(text: String) {
             text = text,
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            color = Glass.InkSoft,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -486,13 +376,14 @@ private fun LibraryWidgetRow(
     description: String,
     onAdd: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val addA11y = stringResource(R.string.layout_editor_add_a11y_format, title)
-    GlassLightCard(
+    PaneTonalCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 62.dp),
         shape = cardShape(16.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Row(
@@ -507,7 +398,7 @@ private fun LibraryWidgetRow(
                     text = title,
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -515,13 +406,13 @@ private fun LibraryWidgetRow(
                     text = description,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             RowIconButton(
-                icon = GlassIcons.CirclePlus,
+                iconRes = PaneIcons.CirclePlus,
                 contentDescription = addA11y,
                 onClick = onAdd,
             )
@@ -531,7 +422,7 @@ private fun LibraryWidgetRow(
 
 @Composable
 private fun RowIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
@@ -553,10 +444,10 @@ private fun RowIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
-            tint = Glass.HomeIconTint,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -584,7 +475,7 @@ private fun contentWidgetDescription(widget: HomeContentWidget): String = when (
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun HomeLayoutEditorPreview() {
-    GlassTheme {
+    PaneTheme {
         HomeLayoutEditorScreen(
             initialConfig = HomeLayoutConfig.DEFAULT,
             nextAlarmSummary = "明天 07:00",

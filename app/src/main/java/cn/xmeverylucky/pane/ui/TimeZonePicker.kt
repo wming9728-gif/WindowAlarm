@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
-import cn.xmeverylucky.pane.data.AppSettings
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSingleLineTextField
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.domain.PinnedZone
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.placeName
@@ -90,30 +96,18 @@ fun TimeZoneList(
     }
     val searchA11y = stringResource(R.string.timezone_search_a11y)
 
+    val scheme = MaterialTheme.colorScheme
     Column(modifier) {
-        val searchShape = RoundedRectangle(14.dp)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(searchShape)
-                .background(Glass.InputFill)
-                .border(0.8.dp, Glass.Rim, searchShape)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            PaneSingleLineInput(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = stringResource(R.string.timezone_search_placeholder),
-                contentDescription = searchA11y,
-                textColor = Glass.Ink,
-                placeholderColor = Glass.InkSoft.copy(alpha = 0.7f),
-                cursorColor = Glass.Accent,
-                fontSize = 14.sp,
-                placeholderFontSize = 13.sp,
-            )
-        }
+        PaneSingleLineTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = stringResource(R.string.timezone_search_placeholder),
+            contentDescription = searchA11y,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedRectangle(14.dp),
+            fontSize = 14.sp,
+            placeholderFontSize = 13.sp,
+        )
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxWidth()) {
             if (query.isBlank()) {
@@ -131,7 +125,7 @@ fun TimeZoneList(
                             stringResource(R.string.timezone_all_header),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
@@ -155,12 +149,13 @@ fun TimeZonePickerDialog(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = cardShape(24.dp),
-        containerColor = Glass.SurfaceBase,
-        titleContentColor = Glass.Ink,
-        textContentColor = Glass.Ink,
+        containerColor = scheme.paneCardFill,
+        titleContentColor = scheme.onSurface,
+        textContentColor = scheme.onSurface,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = { TimeZoneList(selected, followOption, pinned, onSelect, Modifier.height(480.dp)) },
@@ -169,6 +164,7 @@ fun TimeZonePickerDialog(
 
 @Composable
 private fun ZoneRow(title: String, subtitle: String, tag: String?, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -178,23 +174,23 @@ private fun ZoneRow(title: String, subtitle: String, tag: String?, selected: Boo
                 (if (selected) "✓ " else "") + title,
                 fontSize = 15.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) Glass.Accent else Glass.Ink,
+                color = if (selected) scheme.primary else scheme.onSurface,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (tag != null) {
                 Text(
                     tag,
                     fontSize = 11.sp,
-                    color = Glass.InkSoft,
+                    color = scheme.onSurfaceVariant,
                     modifier = Modifier
                         .clip(PillShape)
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, PillShape)
+                        .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                        .border(0.6.dp, scheme.paneOutlineHairline, PillShape)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
         }
-        Text(subtitle, Modifier.padding(top = 2.dp), fontSize = 12.sp, color = Glass.InkSoft)
+        Text(subtitle, Modifier.padding(top = 2.dp), fontSize = 12.sp, color = scheme.onSurfaceVariant)
     }
-    GlassDivider()
+    PaneDivider()
 }

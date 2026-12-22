@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +53,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.BuildConfig
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSubTopBar
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 
 @Composable
 fun AboutScreen(
@@ -65,10 +76,11 @@ fun AboutScreen(
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
     var showRevokeConfirm by remember { mutableStateOf(false) }
 
+    val scheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -87,10 +99,10 @@ fun AboutScreen(
                         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    GlassLightCard(
+                    PaneTonalCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(20.dp),
-                        fill = Glass.LayoutRowFill,
+                        fill = scheme.paneCardFill,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -105,14 +117,14 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .size(50.dp)
                                     .clip(cardShape(14.dp))
-                                    .border(0.7.dp, Glass.Rim, cardShape(14.dp)),
+                                    .border(0.7.dp, scheme.paneOutlineHairline, cardShape(14.dp)),
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     stringResource(R.string.app_name),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Glass.Ink,
+                                    color = scheme.onSurface,
                                 )
                                 Text(
                                     stringResource(
@@ -121,15 +133,15 @@ fun AboutScreen(
                                         BuildConfig.VERSION_CODE,
                                     ),
                                     fontSize = 13.sp,
-                                    color = Glass.InkSoft,
+                                    color = scheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        GlassDivider()
+                        PaneDivider()
                         Text(
                             stringResource(R.string.about_tagline),
                             fontSize = 13.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
 
@@ -137,11 +149,11 @@ fun AboutScreen(
                         AboutRow(stringResource(R.string.about_item_privacy)) {
                             activeDoc = LegalDoc.PRIVACY_POLICY
                         }
-                        GlassDivider()
+                        PaneDivider()
                         AboutRow(stringResource(R.string.about_item_agreement)) {
                             activeDoc = LegalDoc.USER_AGREEMENT
                         }
-                        GlassDivider()
+                        PaneDivider()
                         AboutRow(stringResource(R.string.about_item_permissions)) {
                             activeDoc = LegalDoc.PERMISSIONS
                         }
@@ -163,12 +175,12 @@ fun AboutScreen(
                                 enabled = !isCheckingUpdate,
                                 onClick = onCheckUpdate,
                             )
-                            GlassDivider()
+                            PaneDivider()
                         }
                         AboutRow(stringResource(R.string.about_item_licenses)) {
                             activeDoc = LegalDoc.LICENSES
                         }
-                        GlassDivider()
+                        PaneDivider()
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -178,13 +190,13 @@ fun AboutScreen(
                             Text(
                                 stringResource(R.string.about_contact_label),
                                 fontSize = 15.sp,
-                                color = Glass.Ink,
+                                color = scheme.onSurface,
                             )
                             Text(
                                 stringResource(R.string.developer_contact),
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
-                                color = Glass.InkSoft,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -201,13 +213,13 @@ fun AboutScreen(
                                 stringResource(R.string.about_item_revoke),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Glass.Danger,
+                                color = scheme.error,
                             )
                             Text(
                                 stringResource(R.string.about_item_revoke_desc),
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
-                                color = Glass.InkSoft,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -247,7 +259,7 @@ fun AboutScreen(
                     showRevokeConfirm = false
                     onRevokePrivacy()
                 }) {
-                    Text(stringResource(R.string.about_revoke_confirm), color = Glass.Danger)
+                    Text(stringResource(R.string.about_revoke_confirm), color = scheme.error)
                 }
             },
             dismissButton = {
@@ -264,17 +276,18 @@ private fun AboutSectionCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(
             title,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 6.dp),
         )
         content()
@@ -290,6 +303,7 @@ private fun AboutRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
@@ -298,7 +312,7 @@ private fun AboutRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, fontSize = 15.sp, color = Glass.Ink)
+        Text(title, fontSize = 15.sp, color = scheme.onSurface)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -307,7 +321,7 @@ private fun AboutRow(
                 Box(
                     Modifier
                         .size(7.dp)
-                        .background(Glass.Accent, CircleShape),
+                        .background(scheme.primary, CircleShape),
                 )
             }
             if (!trailingText.isNullOrBlank()) {
@@ -315,10 +329,15 @@ private fun AboutRow(
                     trailingText,
                     fontSize = 13.sp,
                     fontWeight = if (highlightTrailing) FontWeight.Medium else FontWeight.Normal,
-                    color = if (highlightTrailing) Glass.Accent else Glass.InkSoft,
+                    color = if (highlightTrailing) scheme.primary else scheme.onSurfaceVariant,
                 )
             }
-            Icon(GlassIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = Glass.InkSoft)
+            Icon(
+                painter = painterResource(PaneIcons.ChevronRight),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = scheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -326,7 +345,7 @@ private fun AboutRow(
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun AboutScreenPreview() {
-    GlassTheme {
+    PaneTheme {
         AboutScreen(onBack = {}, onRevokePrivacy = {})
     }
 }

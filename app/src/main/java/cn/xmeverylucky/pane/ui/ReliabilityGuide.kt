@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +45,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.PaneCard
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PaneSubTopBar
+import cn.xmeverylucky.pane.core.designsystem.component.PaneTonalCard
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.fadeTopEdge
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.paneCardFill
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 import cn.xmeverylucky.pane.region.RegionConfig
 import cn.xmeverylucky.pane.ring.TestRingOutcome
 import cn.xmeverylucky.pane.ring.TestRingResult
@@ -74,13 +85,14 @@ fun ReliabilityGuideCards(
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val brandGuide = remember(context) { RegionConfig.oemSupport.brandGuide(context) }
 
-    GlassLightCard(
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -88,7 +100,7 @@ fun ReliabilityGuideCards(
             stringResource(R.string.reliability_section_system),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         SystemPermissionRow(
             title = stringResource(R.string.onboarding_perm_notif_title),
@@ -96,7 +108,7 @@ fun ReliabilityGuideCards(
             granted = permissions.notificationGranted,
             onRequest = onRequestNotification,
         )
-        GlassDivider()
+        PaneDivider()
         SystemPermissionRow(
             title = stringResource(R.string.onboarding_perm_exact_title),
             desc = stringResource(R.string.onboarding_perm_exact_desc),
@@ -106,7 +118,7 @@ fun ReliabilityGuideCards(
         val showFullScreenRow = Build.VERSION.SDK_INT >= 34 &&
             (!RegionConfig.showBatteryOptimizationGuide || !permissions.fullScreenGranted)
         if (showFullScreenRow) {
-            GlassDivider()
+            PaneDivider()
             SystemPermissionRow(
                 title = stringResource(R.string.onboarding_perm_fullscreen_title),
                 desc = stringResource(R.string.onboarding_perm_fullscreen_desc),
@@ -116,10 +128,10 @@ fun ReliabilityGuideCards(
         }
     }
 
-    GlassLightCard(
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -127,7 +139,7 @@ fun ReliabilityGuideCards(
             stringResource(R.string.reliability_section_oem),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         OemGuideRow(
             title = stringResource(R.string.reliability_bg_title),
@@ -146,7 +158,7 @@ fun ReliabilityGuideCards(
             ),
             onAction = onOpenBackgroundRun,
         )
-        GlassDivider()
+        PaneDivider()
         OemGuideRow(
             title = stringResource(R.string.reliability_antifreeze_title),
             desc = stringResource(R.string.reliability_antifreeze_desc),
@@ -158,7 +170,7 @@ fun ReliabilityGuideCards(
             actionLabel = stringResource(R.string.reliability_action_setup),
             onAction = onOpenAntiFreeze,
         )
-        GlassDivider()
+        PaneDivider()
         OemGuideRow(
             title = stringResource(R.string.reliability_autostart_title),
             desc = stringResource(R.string.reliability_autostart_desc),
@@ -166,7 +178,7 @@ fun ReliabilityGuideCards(
             actionLabel = stringResource(R.string.reliability_action_setup),
             onAction = onOpenAutostart,
         )
-        GlassDivider()
+        PaneDivider()
         OemGuideRow(
             title = stringResource(R.string.reliability_lockscreen_notif_title),
             desc = stringResource(R.string.reliability_lockscreen_notif_desc),
@@ -178,7 +190,7 @@ fun ReliabilityGuideCards(
             actionLabel = stringResource(R.string.reliability_action_setup),
             onAction = onOpenLockScreenNotification,
         )
-        GlassDivider()
+        PaneDivider()
         OemGuideRow(
             title = stringResource(R.string.reliability_bg_popup_title),
             desc = stringResource(R.string.reliability_bg_popup_desc),
@@ -192,10 +204,10 @@ fun ReliabilityGuideCards(
         )
     }
 
-    GlassCard(
+    PaneCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(24.dp),
-        fill = Glass.FillSubtle,
+        fill = scheme.surfaceContainer,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -203,7 +215,7 @@ fun ReliabilityGuideCards(
             stringResource(R.string.reliability_section_brand_format, brandGuide.brandLabel),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Glass.InkSoft,
+            color = scheme.onSurfaceVariant,
         )
         brandGuide.steps.forEachIndexed { idx, step ->
             Row(
@@ -216,18 +228,18 @@ fun ReliabilityGuideCards(
                         .padding(top = 2.dp)
                         .size(18.dp)
                         .clip(PillShape)
-                        .background(Glass.Chip)
-                        .border(0.6.dp, Glass.Rim, PillShape),
+                        .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                        .border(0.6.dp, scheme.paneOutlineHairline, PillShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("${idx + 1}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+                    Text("${idx + 1}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
                 }
                 Text(
                     step,
                     modifier = Modifier.weight(1f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
             }
         }
@@ -252,10 +264,11 @@ fun ReliabilityGuideScreen(
     onOpenLockScreenNotification: () -> Unit,
     onOpenBackgroundPopup: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
     val topInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -278,7 +291,7 @@ fun ReliabilityGuideScreen(
                         stringResource(R.string.reliability_intro),
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
-                        color = Glass.InkSoft,
+                        color = scheme.onSurfaceVariant,
                     )
 
                     LockScreenTestCard(
@@ -356,10 +369,11 @@ private fun LockScreenTestCard(
         !permissions.exactAlarmGranted ||
         (Build.VERSION.SDK_INT >= 34 && !permissions.fullScreenGranted)
 
-    GlassLightCard(
+    val scheme = MaterialTheme.colorScheme
+    PaneTonalCard(
         Modifier.fillMaxWidth(),
         shape = cardShape(20.dp),
-        fill = Glass.LayoutRowFill,
+        fill = scheme.paneCardFill,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -367,20 +381,20 @@ private fun LockScreenTestCard(
             stringResource(R.string.reliability_test_title),
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Glass.Ink,
+            color = scheme.onSurface,
         )
         if (remainingSeconds > 0) {
             Text(
                 stringResource(R.string.reliability_test_countdown_format, remainingSeconds),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Glass.Accent,
+                color = scheme.primary,
             )
             Text(
                 stringResource(R.string.reliability_test_waiting_hint),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReliabilityActionPill(
@@ -393,7 +407,7 @@ private fun LockScreenTestCard(
                     onClick = onCancelTest,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
-                    Text(stringResource(R.string.reliability_test_cancel), fontSize = 13.sp, color = Glass.InkSoft)
+                    Text(stringResource(R.string.reliability_test_cancel), fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -401,7 +415,7 @@ private fun LockScreenTestCard(
                 stringResource(R.string.reliability_test_desc),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
             if (statusBadge != null) {
                 StatusBadge(text = statusBadge.first, isWarning = statusBadge.second)
@@ -411,7 +425,7 @@ private fun LockScreenTestCard(
                     stringResource(R.string.reliability_test_permission_hint),
                     fontSize = 11.5.sp,
                     lineHeight = 17.sp,
-                    color = Glass.Danger,
+                    color = scheme.error,
                 )
             }
             ReliabilityActionPill(
@@ -431,14 +445,15 @@ private fun SystemPermissionRow(
     granted: Boolean,
     onRequest: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
-            Text(desc, fontSize = 12.sp, lineHeight = 18.sp, color = Glass.InkSoft)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            Text(desc, fontSize = 12.sp, lineHeight = 18.sp, color = scheme.onSurfaceVariant)
         }
         if (granted) {
             StatusBadge(text = stringResource(R.string.onboarding_perm_granted), isWarning = false)
@@ -461,14 +476,15 @@ private fun OemGuideRow(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Glass.Ink)
-            Text(desc, fontSize = 12.sp, lineHeight = 18.sp, color = Glass.InkSoft)
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            Text(desc, fontSize = 12.sp, lineHeight = 18.sp, color = scheme.onSurfaceVariant)
             if (statusBadge != null) {
                 StatusBadge(text = statusBadge.first, isWarning = statusBadge.second)
             }
@@ -489,13 +505,14 @@ private fun ReliabilityActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (primary) Glass.HomeFabFill else Glass.Chip
-    val fg = if (primary) Glass.HomeFabIcon else Glass.Ink
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (primary) scheme.primaryContainer else scheme.secondaryContainer.copy(alpha = 0.70f)
+    val fg = if (primary) scheme.onPrimaryContainer else scheme.onSurface
     Box(
         modifier = modifier
             .clip(PillShape)
             .background(bg)
-            .then(if (primary) Modifier else Modifier.border(0.6.dp, Glass.Rim, PillShape))
+            .then(if (primary) Modifier else Modifier.border(0.6.dp, scheme.paneOutlineHairline, PillShape))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -511,8 +528,9 @@ private fun ReliabilityActionPill(
 
 @Composable
 internal fun StatusBadge(text: String, isWarning: Boolean) {
-    val bg = if (isWarning) Glass.WarningFill else Glass.SuccessFill
-    val fg = if (isWarning) Glass.WarningInk else Glass.SuccessInk
+    val extended = PaneTheme.extendedColors
+    val bg = if (isWarning) extended.warningContainer else extended.successContainer
+    val fg = if (isWarning) extended.warning else extended.success
     Text(
         text,
         fontSize = 11.sp,
@@ -528,7 +546,7 @@ internal fun StatusBadge(text: String, isWarning: Boolean) {
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun ReliabilityGuideScreenPreview() {
-    GlassTheme {
+    PaneTheme {
         ReliabilityGuideScreen(
             permissions = ReliabilityPermissionState(
                 notificationGranted = true,

@@ -3,7 +3,6 @@ package cn.xmeverylucky.pane.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,12 +36,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -54,6 +56,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.designsystem.component.LiquidButton
+import cn.xmeverylucky.pane.core.designsystem.component.LocalPaneSnackbarHost
+import cn.xmeverylucky.pane.core.designsystem.component.PaneCard
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.component.showPaneSnackbar
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
 
 enum class LegalDoc {
     PRIVACY_POLICY,
@@ -65,7 +78,7 @@ enum class LegalDoc {
 @Composable
 internal fun parseBoldAnnotatedString(
     text: String,
-    boldColor: Color = Glass.Ink,
+    boldColor: Color = MaterialTheme.colorScheme.onSurface,
 ): AnnotatedString = buildAnnotatedString {
     var cursor = 0
     while (cursor < text.length) {
@@ -95,9 +108,10 @@ fun PrivacyConsentScreen(
     onDisagree: () -> Unit,
     showRevokedAlarmsNotice: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
     var activeDoc by remember { mutableStateOf<LegalDoc?>(null) }
 
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    Box(Modifier.fillMaxSize().paneBackground()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -116,18 +130,18 @@ fun PrivacyConsentScreen(
                     Row(
                         modifier = Modifier
                             .clip(PillShape)
-                            .background(Glass.Chip)
-                            .border(0.7.dp, Glass.Rim, PillShape)
+                            .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                            .border(0.7.dp, scheme.paneOutlineHairline, PillShape)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(GlassIcons.Shield, contentDescription = null, modifier = Modifier.size(15.dp), tint = Glass.Ink)
+                        Icon(painterResource(PaneIcons.Shield), contentDescription = null, modifier = Modifier.size(15.dp), tint = scheme.onSurface)
                         Text(
                             stringResource(R.string.privacy_consent_badge),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                     }
 
@@ -137,21 +151,21 @@ fun PrivacyConsentScreen(
                             fontSize = 30.sp,
                             lineHeight = 38.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
                         Text(
                             stringResource(R.string.privacy_consent_subtitle),
                             fontSize = 14.sp,
                             lineHeight = 22.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
 
                     if (showRevokedAlarmsNotice) {
-                        GlassCard(
+                        PaneCard(
                             Modifier.fillMaxWidth(),
                             shape = cardShape(22.dp),
-                            fill = Glass.Danger.copy(alpha = 0.09f),
+                            fill = scheme.error.copy(alpha = 0.09f),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -160,31 +174,31 @@ fun PrivacyConsentScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    GlassIcons.Info,
+                                    painterResource(PaneIcons.Info),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = Glass.Danger,
+                                    tint = scheme.error,
                                 )
                                 Text(
                                     stringResource(R.string.privacy_revoked_banner_title),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Glass.Danger,
+                                    color = scheme.error,
                                 )
                             }
                             Text(
                                 parseBoldAnnotatedString(stringResource(R.string.privacy_revoked_banner_desc)),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
-                                color = Glass.Ink,
+                                color = scheme.onSurface,
                             )
                         }
                     }
 
-                    GlassCard(
+                    PaneCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(26.dp),
-                        fill = Glass.FillSoft,
+                        fill = scheme.surfaceContainer,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -192,19 +206,19 @@ fun PrivacyConsentScreen(
                             stringResource(R.string.privacy_summary_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                         )
-                        GlassDivider()
+                        PaneDivider()
                         PrivacyBullet("1", stringResource(R.string.privacy_summary_point_1))
                         PrivacyBullet("2", stringResource(R.string.privacy_summary_point_2))
                         PrivacyBullet("3", stringResource(R.string.privacy_summary_point_3))
                         PrivacyBullet("4", stringResource(R.string.privacy_summary_point_4))
                     }
 
-                    GlassCard(
+                    PaneCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(22.dp),
-                        fill = Glass.FillSubtle,
+                        fill = scheme.surfaceContainer,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -212,7 +226,7 @@ fun PrivacyConsentScreen(
                             stringResource(R.string.privacy_read_prefix),
                             fontSize = 13.sp,
                             lineHeight = 20.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -222,7 +236,7 @@ fun PrivacyConsentScreen(
                                 stringResource(R.string.privacy_policy_label),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Glass.Accent,
+                                color = scheme.primary,
                                 textDecoration = TextDecoration.Underline,
                                 modifier = Modifier
                                     .clip(PillShape)
@@ -233,7 +247,7 @@ fun PrivacyConsentScreen(
                                 stringResource(R.string.user_agreement_label),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Glass.Accent,
+                                color = scheme.primary,
                                 textDecoration = TextDecoration.Underline,
                                 modifier = Modifier
                                     .clip(PillShape)
@@ -255,7 +269,7 @@ fun PrivacyConsentScreen(
                     LiquidButton(
                         onClick = onAgree,
                         modifier = Modifier.fillMaxWidth().height(54.dp),
-                        tint = Glass.Accent,
+                        tint = scheme.primary,
                     ) {
                         Text(
                             stringResource(R.string.privacy_agree_button),
@@ -270,7 +284,7 @@ fun PrivacyConsentScreen(
                         Text(
                             stringResource(R.string.privacy_disagree_button),
                             fontSize = 14.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -284,6 +298,7 @@ fun PrivacyConsentScreen(
 
 @Composable
 private fun PrivacyBullet(index: String, text: String) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -294,18 +309,18 @@ private fun PrivacyBullet(index: String, text: String) {
                 .padding(top = 2.dp)
                 .size(20.dp)
                 .clip(PillShape)
-                .background(Glass.Chip)
-                .border(0.6.dp, Glass.Rim, PillShape),
+                .background(scheme.secondaryContainer.copy(alpha = 0.70f))
+                .border(0.6.dp, scheme.paneOutlineHairline, PillShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(index, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Glass.Ink)
+            Text(index, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
         }
         Text(
             parseBoldAnnotatedString(text),
             modifier = Modifier.weight(1f),
             fontSize = 13.sp,
             lineHeight = 20.sp,
-            color = Glass.Ink,
+            color = scheme.onSurface,
         )
     }
 }
@@ -317,6 +332,8 @@ fun LegalDocumentDialog(
     onOpenSystemSettings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val snackbarHost = LocalPaneSnackbarHost.current
+    val scope = rememberCoroutineScope()
     val title = when (doc) {
         LegalDoc.PRIVACY_POLICY -> stringResource(R.string.about_item_privacy)
         LegalDoc.USER_AGREEMENT -> stringResource(R.string.about_item_agreement)
@@ -345,14 +362,15 @@ fun LegalDocumentDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val scheme = MaterialTheme.colorScheme
                 Text(
                     parseBoldAnnotatedString(body),
                     fontSize = 13.sp,
                     lineHeight = 21.sp,
-                    color = Glass.Ink,
+                    color = scheme.onSurface,
                 )
                 if (doc == LegalDoc.LICENSES) {
-                    GlassDivider()
+                    PaneDivider()
                     ExpandableLicenseSection(
                         title = stringResource(R.string.license_fulltext_ofl_title),
                         assetPath = "licenses/OFL-1.1.txt",
@@ -376,7 +394,11 @@ fun LegalDocumentDialog(
         dismissButton = when {
             webUrl.isNotEmpty() -> {
                 {
-                    TextButton(onClick = { openUrlSafely(context, webUrl) }) {
+                    TextButton(onClick = {
+                        openUrlSafely(context, webUrl) { msg ->
+                            showPaneSnackbar(snackbarHost, scope, msg)
+                        }
+                    }) {
                         Text(stringResource(R.string.about_open_in_browser))
                     }
                 }
@@ -413,12 +435,13 @@ private fun ExpandableLicenseSection(
         }
     }
 
+    val scheme = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
             .clip(cardShape(14.dp))
-            .background(Glass.SegmentTrack)
-            .border(0.7.dp, Glass.Rim, cardShape(14.dp))
+            .background(scheme.surfaceContainerHigh)
+            .border(0.7.dp, scheme.paneOutlineHairline, cardShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -434,40 +457,44 @@ private fun ExpandableLicenseSection(
                 modifier = Modifier.weight(1f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Glass.Ink,
+                color = scheme.onSurface,
             )
             Text(
                 stringResource(if (expanded) R.string.license_collapse else R.string.license_expand),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = Glass.Accent,
+                color = scheme.primary,
             )
         }
         if (expanded) {
-            GlassDivider()
+            PaneDivider()
             Text(
                 fullText,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
                 fontFamily = FontFamily.Monospace,
-                color = Glass.InkSoft,
+                color = scheme.onSurfaceVariant,
             )
         }
     }
 }
 
-internal fun openUrlSafely(context: Context, url: String) {
+internal fun openUrlSafely(
+    context: Context,
+    url: String,
+    onError: (String) -> Unit = {},
+) {
     runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }.onFailure {
-        Toast.makeText(context, context.getString(R.string.common_no_browser), Toast.LENGTH_SHORT).show()
+        onError(context.getString(R.string.common_no_browser))
     }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun PrivacyConsentScreenPreview() {
-    GlassTheme {
+    PaneTheme {
         PrivacyConsentScreen(onAgree = {}, onDisagree = {}, showRevokedAlarmsNotice = true)
     }
 }
