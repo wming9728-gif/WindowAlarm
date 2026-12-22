@@ -1,12 +1,15 @@
 package cn.xmeverylucky.pane.update
 
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.RemoteException
 import androidx.core.content.ContextCompat
 import cn.xmeverylucky.pane.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +31,6 @@ sealed interface StoreUpdateCheckResult {
     data class Unavailable(val reason: String) : StoreUpdateCheckResult
 }
 
-/**
- * 大陆渠道应用商店自更新客户端（零 INTERNET 权限）。
- */
 object VivoSelfUpdateClient {
 
     private const val DEFAULT_QUERY_TIMEOUT_MS = 5_000L
@@ -40,10 +40,13 @@ object VivoSelfUpdateClient {
 
     fun isVivoDevice(): Boolean = currentVendor() == StoreVendor.VIVO
 
-    fun isVivoStoreInstalled(context: Context): Boolean = runCatching {
-        context.packageManager.getPackageInfo(StoreUpdateProtocol.VIVO_APP_STORE_PACKAGE, 0)
-        true
-    }.getOrDefault(false)
+    fun isVivoStoreInstalled(context: Context): Boolean =
+        try {
+            context.packageManager.getPackageInfo(StoreUpdateProtocol.VIVO_APP_STORE_PACKAGE, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
 
     suspend fun queryVivoUpdate(
         context: Context,
@@ -71,11 +74,10 @@ object VivoSelfUpdateClient {
         val unregistered = AtomicBoolean(false)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
-                // 优先校验目标包名，阻止三方应用在 5 秒窗口内伪造广播或提前注销合法接收器
                 val targetPackage = intent.getStringExtra("packageName")?.trim()
                 if (targetPackage != appContext.packageName) return
                 if (!unregistered.compareAndSet(false, true)) return
-                runCatching { appContext.unregisterReceiver(this) }
+                unregisterQuietly(appContext, this)
 
                 val resultCode = intent.getIntExtra("resultCode", -1)
                 val resultMsg = intent.getStringExtra("resultMsg")
@@ -102,14 +104,13 @@ object VivoSelfUpdateClient {
 
         fun cleanupReceiver() {
             if (unregistered.compareAndSet(false, true)) {
-                runCatching { appContext.unregisterReceiver(receiver) }
+                unregisterQuietly(appContext, receiver)
             }
         }
 
         cont.invokeOnCancellation { cleanupReceiver() }
 
-        // 按官方文档要求：必须在调用 ContentProvider 之前先注册结果广播接收器
-        val registered = runCatching {
+        val registered = try {
             ContextCompat.registerReceiver(
                 appContext,
                 receiver,
@@ -117,7 +118,11 @@ object VivoSelfUpdateClient {
                 ContextCompat.RECEIVER_EXPORTED,
             )
             true
-        }.getOrDefault(false)
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
 
         if (!registered) {
             cleanupReceiver()
@@ -129,16 +134,25 @@ object VivoSelfUpdateClient {
         val param = Bundle().apply {
             putString("packageName", appContext.packageName)
         }
-        val dispatched = runCatching {
+        val dispatched = try {
             val client = appContext.contentResolver.acquireUnstableContentProviderClient(uri)
-                ?: return@runCatching false
-            try {
-                client.call(StoreUpdateProtocol.VIVO_SELF_UPDATE_METHOD, null, param)
-                true
-            } finally {
-                client.close()
+            if (client == null) {
+                false
+            } else {
+                try {
+                    client.call(StoreUpdateProtocol.VIVO_SELF_UPDATE_METHOD, null, param)
+                    true
+                } finally {
+                    client.close()
+                }
             }
-        }.getOrDefault(false)
+        } catch (_: RemoteException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
 
         if (!dispatched) {
             cleanupReceiver()
@@ -168,10 +182,23 @@ object VivoSelfUpdateClient {
                 target.packageName?.let(::setPackage)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
-            if (runCatching { context.startActivity(intent) }.isSuccess) {
-                return true
+            val started = try {
+                context.startActivity(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
             }
+            if (started) return true
         }
         return false
+    }
+
+    private fun unregisterQuietly(context: Context, receiver: BroadcastReceiver) {
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (_: IllegalArgumentException) {
+        }
     }
 }

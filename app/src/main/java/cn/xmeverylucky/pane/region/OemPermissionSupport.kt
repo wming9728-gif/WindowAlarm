@@ -9,6 +9,9 @@ data class BrandGuide(
 
 interface OemPermissionSupport {
     fun brandGuide(context: Context): BrandGuide
+    fun openNotificationSettings(context: Context)
+    fun openExactAlarmSettings(context: Context)
+    fun openFullScreenIntentSettings(context: Context)
     fun openBackgroundRun(context: Context, batteryIgnoring: Boolean)
     fun openAntiFreeze(context: Context)
     fun openAutostart(context: Context)

@@ -73,7 +73,8 @@
     <string name="issue_autostart">这次开机后系统没让闹钟自动恢复，请在应用设置里允许「自启动」，否则重启后要先打开一次 App 闹钟才会响</string>
     <string name="issue_unused_app_restrictions">系统开启了「闲置应用防冻」，长期不打开 App 可能被冻结并回收通知权限</string>
 
-    <string name="oem_tip_bg_run_fallback">请在「耗电管理 / 电池」中选择「允许后台高耗电 / 无限制」</string>
+    <string name="oem_tip_bg_run_direct">请允许忽略电池优化；若进入设置页，请点进「允许后台使用」改选「无限制」</string>
+    <string name="oem_tip_bg_run_fallback">请点进「允许后台使用 / 耗电管理」文字，选择「无限制 / 允许后台高耗电」（仅开开关无效）</string>
     <string name="oem_tip_anti_freeze_direct">请关闭「暂停闲置应用的活动」，并在「耗电管理 / 电池」中开启「允许后台高耗电 / 无限制」</string>
     <string name="oem_tip_autostart_direct">请找到「Pane 闹钟」并开启「自启动」</string>
     <string name="oem_tip_autostart_fallback">请在「权限」或「耗电管理」中开启「自启动」</string>
@@ -369,7 +370,7 @@
     <string name="onboarding_perm_ready">已就绪</string>
     <string name="onboarding_perm_visited">已前往</string>
     <string name="onboarding_perm_simple_notif_desc">弹出响铃与关闭界面，避免听见声却找不到入口</string>
-    <string name="onboarding_perm_simple_bg_desc">防止手机省电误关闹钟，确保整夜准时叫醒</string>
+    <string name="onboarding_perm_simple_bg_desc">防止省电误关闹钟；若进入设置页，请点进「允许后台使用」改选「无限制」</string>
     <string name="onboarding_perm_simple_popup_desc">开启「锁屏显示」和「后台弹出界面」，响铃时自动亮屏弹出关闭页</string>
     <string name="onboarding_perm_advanced_title">更多防漏响设置（可选）</string>
     <string name="onboarding_perm_advanced_desc">开机自启动、锁屏通知设置等，也可稍后在设置页配置</string>
@@ -393,7 +394,7 @@
     <string name="reliability_section_oem">防漏响关键设置</string>
     <string name="reliability_section_brand_format">当前机型参考路径 · %1$s</string>
     <string name="reliability_bg_title">允许后台运行</string>
-    <string name="reliability_bg_desc">关闭电池优化并允许后台无限制运行，防止手机锁屏后为了省电关掉闹钟。</string>
+    <string name="reliability_bg_desc">关闭电池优化并设为「无限制」（仅开启开关或保持「优化」仍可能被省电延迟）。</string>
     <string name="reliability_bg_ignored_badge">已忽略电池优化</string>
     <string name="reliability_antifreeze_title">防止系统冻结</string>
     <string name="reliability_antifreeze_desc">关闭「暂停闲置应用的活动」并确认开启「允许后台高耗电 / 无限制」，防止锁屏或久未打开时被系统冻结导致延迟漏响。</string>
@@ -431,7 +432,7 @@
     <string name="lock_test_missing_exact">精确闹钟未开启（可能导致响铃不准时）</string>
     <string name="lock_test_missing_fullscreen">锁屏全屏提醒未开启（锁屏时无法弹出关闭页）</string>
     <string name="lock_test_missing_channel">闹钟响铃提醒级别偏低（请调回强提醒/横幅）</string>
-    <string name="lock_test_missing_battery">允许后台运行未开启（夜间省电可能推迟响铃）</string>
+    <string name="lock_test_missing_battery">后台运行未设为「无限制」（仅开开关或「优化」可能推迟响铃）</string>
     <string name="lock_test_missing_oem_popup">「锁屏显示」与「后台弹出界面」未开启（导致只能下拉通知栏关闭）</string>
     <string name="lock_test_missing_autostart">开机自启动建议开启（防止重启后未自动恢复闹钟）</string>
     <string name="lock_test_steps_title">3 步完成锁屏实测</string>

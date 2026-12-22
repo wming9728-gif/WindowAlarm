@@ -138,18 +138,17 @@ fun zoneLabel(zone: ZoneId, at: Instant = Instant.now()): String {
     val isDst = zone.rules.isDaylightSavings(at)
     val nameType = if (isDst) TimeZoneNames.NameType.LONG_DAYLIGHT else TimeZoneNames.NameType.LONG_STANDARD
     val epochMs = at.toEpochMilli()
-    val name = runCatching {
+    val name = (
         TZ_NAMES.getDisplayName(zone.id, nameType, epochMs)
             ?: TZ_NAMES.getDisplayName(zone.id, TimeZoneNames.NameType.LONG_GENERIC, epochMs)
-    }.getOrNull()?.takeIf { it.isNotBlank() }
+        )?.takeIf { it.isNotBlank() }
         ?: TimeZone.getTimeZone(zone).getDisplayName(isDst, TimeZone.LONG, spec.locale)
     return "$name · ${utcOffset(zone, at)}"
 }
 
 fun placeName(zone: ZoneId): String =
     PLACE_NAME_CACHE.getOrPut(zone.id) {
-        runCatching { TZ_NAMES.getExemplarLocationName(zone.id) }
-            .getOrNull()
+        TZ_NAMES.getExemplarLocationName(zone.id)
             ?.takeIf { it.isNotBlank() }
             ?: zone.id.substringAfterLast('/').replace('_', ' ')
     }
@@ -167,7 +166,6 @@ fun shortUtcOffset(zone: ZoneId, at: Instant = Instant.now()): String = utcOffse
 
 fun formatInstant(instant: Instant, zone: ZoneId): String = instant.atZone(zone).format(MD_HM)
 
-/** 距离下一次触发的结构化展示结果：用显式布尔字段区分「即将响铃」，杜绝 UI 层通过本地化文案反推业务逻辑。 */
 data class RemainingSummary(
     val text: String,
     val isSoon: Boolean,
@@ -212,7 +210,6 @@ fun formatRelativeDay(date: LocalDate, today: LocalDate): String = when (ChronoU
     else -> spec.monthDayLabel(date)
 }
 
-/** 习惯打卡近 7 天柱状图 X 轴紧凑标签：当天显示「今天 / Today」，其余 6 天显示短星期，防止窄列折行错位。 */
 fun formatHistoryAxisDay(date: LocalDate, today: LocalDate): String =
     if (date == today) spec.todayLabel else date.dayOfWeek.shortWeekday()
 

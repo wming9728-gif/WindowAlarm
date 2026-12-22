@@ -1,5 +1,6 @@
 package cn.xmeverylucky.pane.domain
 
+import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -202,8 +203,14 @@ object NextTriggerCalculator {
         return resolved
     }
 
-    fun zoneOf(alarm: Alarm, defaultZone: ZoneId): ZoneId =
-        alarm.zoneId?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone
+    fun zoneOf(alarm: Alarm, defaultZone: ZoneId): ZoneId {
+        val raw = alarm.zoneId ?: return defaultZone
+        return try {
+            ZoneId.of(raw)
+        } catch (_: DateTimeException) {
+            defaultZone
+        }
+    }
 
     private data class ActiveWindow(
         val date: LocalDate,
