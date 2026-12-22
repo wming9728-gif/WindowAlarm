@@ -1,0 +1,144 @@
+name: Android Debug CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE_TAG: latest-debug
+
+jobs:
+  build-and-test:
+    name: Unit Test & Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Gradle 与依赖缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 接受 Android SDK 许可并校验 gradlew 可执行权限
+        run: |
+          chmod +x gradlew
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: 运行 Debug 单元测试（cn & global）
+        run: ./gradlew testCnDebugUnitTest testGlobalDebugUnitTest --stacktrace
+
+      - name: 构建 Debug APK（cn & global）
+        run: ./gradlew assembleCnDebug assembleGlobalDebug --stacktrace
+
+      - name: 上传 Debug APK Artifact（保留 7 天）
+        uses: actions/upload-artifact@v4
+        with:
+          name: pane-debug-apks
+          path: |
+            app/build/outputs/apk/cn/debug/app-cn-debug.apk
+            app/build/outputs/apk/global/debug/app-global-debug.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: 上传单元测试报告（失败时保留 7 天）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pane-unit-test-reports
+          path: app/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 更新私有 Draft Release（latest-debug）
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BRANCH="${GITHUB_REF_NAME}"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          BUILD_TIME="$(date -u '+%Y-%m-%d %H:%M UTC')"
+          TITLE="Latest Debug Build (${BRANCH} @ ${SHORT_SHA})"
+          BODY="$(cat <<EOF
+          自动构建的 Debug 测试包（仅用于手机/iPad 下载测试，请勿对外分发）。
+
+          - **分支**：\`${BRANCH}\`
+          - **提交**：\`${SHORT_SHA}\` — ${COMMIT_MSG}
+          - **构建时间**：${BUILD_TIME}
+          - **触发 Run**：#${GITHUB_RUN_NUMBER}
+
+          ### 安装包说明
+          - \`app-cn-debug.apk\`：国区（cn）Debug 测试包
+          - \`app-global-debug.apk\`：海外区（global）Debug 测试包
+          EOF
+          )"
+
+          DRAFT_ID="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq ".[] | select(.draft == true and .tag_name == \"${RELEASE_TAG}\") | .id" | head -n 1)"
+
+          if [ -z "${DRAFT_ID}" ]; then
+            echo "创建新的 Draft Release (${RELEASE_TAG})..."
+            DRAFT_ID="$(gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" \
+              -f tag_name="${RELEASE_TAG}" \
+              -f target_commitish="${GITHUB_SHA}" \
+              -f name="${TITLE}" \
+              -f body="${BODY}" \
+              -F draft=true \
+              -F prerelease=true \
+              --jq '.id')"
+          else
+            echo "更新已有 Draft Release (id=${DRAFT_ID})..."
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" \
+              -f tag_name="${RELEASE_TAG}" \
+              -f target_commitish="${GITHUB_SHA}" \
+              -f name="${TITLE}" \
+              -f body="${BODY}" \
+              -F draft=true \
+              -F prerelease=true > /dev/null
+
+            # 删除旧附件，避免重复堆积
+            OLD_ASSETS="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}/assets" --jq '.[].id')"
+            for asset_id in ${OLD_ASSETS}; do
+              echo "删除旧附件 id=${asset_id}"
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+            done
+          fi
+
+          # 通过 Releases Assets API 直接上传，稳定兼容 Draft Release
+          UPLOAD_BASE="https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}/assets"
+          for apk in \
+            "app/build/outputs/apk/cn/debug/app-cn-debug.apk" \
+            "app/build/outputs/apk/global/debug/app-global-debug.apk"; do
+            filename="$(basename "${apk}")"
+            echo "上传附件: ${filename}"
+            curl --fail-with-body -sS -X POST \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary "@${apk}" \
+              "${UPLOAD_BASE}?name=${filename}" > /dev/null
+          done
+
+          echo "Draft Release 更新完成（id=${DRAFT_ID}）"

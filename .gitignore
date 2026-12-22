@@ -10,14 +10,23 @@ dist/
 # Local environment & signing secrets
 local.properties
 keystore.properties
+key.properties
 *.jks
 *.keystore
 *.p12
 *.pem
+google-services.json
+.env
+.env.*
 恢复说明.txt
 
+# Build artifacts & diagnostics
+*.apk
+*.aab
+*.hprof
+captures/
+
 # Tests & non-source assets
-app/src/test/
 app/src/androidTest/
 screenshots/
 sounds/
