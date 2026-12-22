@@ -1,21 +1,34 @@
 package cn.xmeverylucky.pane.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cn.xmeverylucky.pane.App
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.applyPaneWindowBackground
+import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.region.withRegionLocale
+import cn.xmeverylucky.pane.scheduler.AlarmScheduler
+import cn.xmeverylucky.pane.timer.TimerController
 import cn.xmeverylucky.pane.ui.permission.PermissionCoordinator
 import cn.xmeverylucky.pane.ui.permission.PermissionSnapshot
+import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var settings: AppSettings
+    @Inject lateinit var scheduler: AlarmScheduler
+    @Inject lateinit var timerController: TimerController
 
     private val permissionSnapshotState = mutableStateOf(PermissionSnapshot())
     private val testRingScheduledAtState = mutableStateOf<Instant?>(null)
@@ -24,24 +37,22 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshPermissions() }
 
-    override fun attachBaseContext(newBase: android.content.Context) {
+    override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.withRegionLocale())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = App.of(this)
         consumeRouteIntent(intent)
-        applyPaneWindowBackground(this, app.settings.themeMode.value)
+        applyPaneWindowBackground(this, settings.themeMode.value)
         setContent {
-            val themeMode by app.settings.themeMode.collectAsState()
-            val themeSeed by app.settings.themeSeed.collectAsState()
-            val followSystemFont by app.settings.followSystemFont.collectAsState()
-            GlassTheme(themeMode = themeMode, themeSeed = themeSeed, followSystemFont = followSystemFont) {
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val themeSeed by settings.themeSeed.collectAsStateWithLifecycle()
+            val followSystemFont by settings.followSystemFont.collectAsStateWithLifecycle()
+            PaneTheme(themeMode = themeMode, themeSeed = themeSeed, followSystemFont = followSystemFont) {
                 PaneAppRoot(
                     activity = this,
-                    app = app,
                     permissionSnapshot = permissionSnapshotState.value,
                     testRingScheduledAt = testRingScheduledAtState.value,
                     pendingRoute = pendingRouteState.value,
@@ -63,12 +74,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val app = App.of(this)
-        if (app.settings.privacyAccepted.value) {
+        if (settings.privacyAccepted.value) {
             refreshPermissions()
-            testRingScheduledAtState.value = app.scheduler.scheduledLockScreenTestAt()
-            app.scheduler.reconcileOnResume()
-            app.timerController.reconcile("resume")
+            testRingScheduledAtState.value = scheduler.scheduledLockScreenTestAt()
+            scheduler.reconcileOnResume()
+            timerController.reconcile("resume")
         }
     }
 
@@ -90,6 +100,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPermissions() {
-        permissionSnapshotState.value = PermissionCoordinator.inspect(this, App.of(this).scheduler)
+        permissionSnapshotState.value = PermissionCoordinator.inspect(this, scheduler)
     }
 }
