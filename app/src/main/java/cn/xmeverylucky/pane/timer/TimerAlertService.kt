@@ -7,42 +7,45 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
-import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.diag.DiagLog
-import cn.xmeverylucky.pane.ring.AlarmFeedback
+import cn.xmeverylucky.pane.ring.AlarmAudioPlayer
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-/**
- * 倒计时到期前台响铃与震动服务。
- *
- * 音频播放、音频焦点、Alarm 用途硬件震动与 WakeLock 全部托管在此独立 Service，
- * 不随 TimerScreen 切 Tab 或离开组合树而销毁，且通知栏操作通过 BroadcastReceiver 单向路由至 TimerController。
- */
+@AndroidEntryPoint
 class TimerAlertService : Service() {
 
-    private var player: MediaPlayer? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
-    private var vibrator: Vibrator? = null
+    @Inject lateinit var settings: AppSettings
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var audioPlayer: AlarmAudioPlayer
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastStartId: Int = -1
     private var isForegroundActive: Boolean = false
-    private val handler = Handler(Looper.getMainLooper())
-    private val autoStop = Runnable { stopAlertInternal() }
+    private var autoStopJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audioPlayer = AlarmAudioPlayer(this, serviceScope)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -53,12 +56,6 @@ class TimerAlertService : Service() {
             ACTION_START_ALERT -> {
                 val totalDurationMs = intent.getLongExtra(EXTRA_TOTAL_DURATION_MS, TimerEngine.DEFAULT_TIMER_MS)
                 startAlertInternal(totalDurationMs)
-            }
-            ACTION_STOP_ALERT -> {
-                if (startedAsForeground && !isForegroundActive) {
-                    startInForeground(buildAlertNotification(this, TimerEngine.DEFAULT_TIMER_MS))
-                }
-                stopAlertInternal()
             }
             else -> {
                 if (startedAsForeground && !isForegroundActive) {
@@ -71,8 +68,7 @@ class TimerAlertService : Service() {
     }
 
     private fun startAlertInternal(totalDurationMs: Long) {
-        val notification = buildAlertNotification(this, totalDurationMs)
-        startInForeground(notification)
+        startInForeground(buildAlertNotification(this, totalDurationMs))
         _isAlerting.value = true
         serviceRunning = true
         DiagLog.log("TimerAlertService foreground started (durationMs=$totalDurationMs)")
@@ -84,101 +80,31 @@ class TimerAlertService : Service() {
         wl.acquire(MAX_ALERT_MS + 10_000L)
         releaseHandoffWakeLock()
 
-        startSound()
-        if (App.of(this).settings.globalVibrate.value) {
-            startVibration()
-        } else {
-            stopVibration()
-        }
-
-        handler.removeCallbacks(autoStop)
-        handler.postDelayed(autoStop, MAX_ALERT_MS)
-    }
-
-    private fun startSound() {
-        releasePlayer()
-        val uris = listOfNotNull(
+        val candidates = listOfNotNull(
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
         )
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        requestAudioFocus(attrs)
-        for (uri in uris) {
-            val mp = MediaPlayer()
-            val ok = runCatching {
-                mp.setAudioAttributes(attrs)
-                mp.setDataSource(this, uri)
-                mp.isLooping = true
-                mp.setOnErrorListener { _, _, _ ->
-                    if (player === mp) releasePlayer()
-                    true
-                }
-                mp.prepare()
-                mp.start()
-            }.isSuccess
-            if (ok) {
-                DiagLog.log("TimerAlertService playing sound $uri")
-                player = mp
-                return
-            }
-            DiagLog.log("TimerAlertService sound failed: $uri")
-            runCatching { mp.release() }
+        audioPlayer.playLooping(candidates, crescendoMs = 0L, logTag = "TimerAlertService")
+        if (settings.globalVibrate.value) {
+            audioPlayer.startVibration(longArrayOf(0, 500, 300, 500, 800), repeat = 0)
+        } else {
+            audioPlayer.stopVibration()
         }
-        abandonAudioFocus()
-    }
 
-    private fun releasePlayer() {
-        player?.let { mp ->
-            mp.setOnErrorListener(null)
-            runCatching { if (mp.isPlaying) mp.stop() }
-            runCatching { mp.release() }
+        autoStopJob?.cancel()
+        autoStopJob = serviceScope.launch {
+            delay(MAX_ALERT_MS)
+            stopAlertInternal()
         }
-        player = null
-    }
-
-    private fun requestAudioFocus(attrs: AudioAttributes) {
-        if (audioFocusRequest != null) return
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-            .setAudioAttributes(attrs)
-            .setWillPauseWhenDucked(false)
-            .build()
-        val am = getSystemService(AudioManager::class.java)
-        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            audioFocusRequest = req
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        audioFocusRequest?.let { req ->
-            runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(req) }
-        }
-        audioFocusRequest = null
-    }
-
-    private fun startVibration() {
-        stopVibration()
-        vibrator = AlarmFeedback.startVibration(
-            context = this,
-            pattern = longArrayOf(0, 500, 300, 500, 800),
-            repeat = 0,
-            isAlarmUsage = true,
-        )
-    }
-
-    private fun stopVibration() {
-        vibrator?.cancel()
-        vibrator = null
     }
 
     private fun stopAlertInternal() {
-        handler.removeCallbacks(autoStop)
-        releasePlayer()
-        abandonAudioFocus()
-        stopVibration()
+        autoStopJob?.cancel()
+        autoStopJob = null
+        if (::audioPlayer.isInitialized) {
+            audioPlayer.releaseAll()
+        }
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         releaseHandoffWakeLock()
@@ -196,16 +122,17 @@ class TimerAlertService : Service() {
     override fun onDestroy() {
         isForegroundActive = false
         if (serviceRunning || _isAlerting.value) {
-            handler.removeCallbacks(autoStop)
-            releasePlayer()
-            abandonAudioFocus()
-            stopVibration()
+            autoStopJob?.cancel()
+            if (::audioPlayer.isInitialized) {
+                audioPlayer.releaseAll()
+            }
             wakeLock?.takeIf { it.isHeld }?.release()
             wakeLock = null
             releaseHandoffWakeLock()
             _isAlerting.value = false
             serviceRunning = false
         }
+        serviceScope.cancel()
         super.onDestroy()
     }
 
@@ -276,28 +203,28 @@ class TimerAlertService : Service() {
 
         fun stopAlert(context: Context) {
             val appContext = context.applicationContext
-            runCatching {
-                appContext.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-            }
+            appContext.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
             if (serviceRunning || _isAlerting.value) {
-                runCatching {
+                try {
                     appContext.startService(
                         Intent(appContext, TimerAlertService::class.java)
                             .setAction(ACTION_STOP_ALERT),
                     )
-                }.onFailure {
+                } catch (e: RuntimeException) {
                     _isAlerting.value = false
                     serviceRunning = false
-                    DiagLog.error("TimerAlertService failed to dispatch stop", it)
+                    DiagLog.error("TimerAlertService failed to dispatch stop", e)
                 }
             }
         }
 
         private fun postFallbackNotification(context: Context, totalDurationMs: Long) {
-            runCatching {
+            try {
                 context.getSystemService(NotificationManager::class.java)
-                    .notify(NOTIFICATION_ID, buildAlertNotification(context, totalDurationMs))
-            }.onFailure { DiagLog.error("Timer fallback notification failed", it) }
+                    ?.notify(NOTIFICATION_ID, buildAlertNotification(context, totalDurationMs))
+            } catch (e: SecurityException) {
+                DiagLog.error("Timer fallback notification failed", e)
+            }
         }
 
         private fun buildAlertNotification(context: Context, totalDurationMs: Long): Notification {

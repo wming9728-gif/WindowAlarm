@@ -8,17 +8,23 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import androidx.core.app.NotificationCompat
 import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.core.di.paneEntryPoint
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
 import cn.xmeverylucky.pane.domain.HabitType
 import cn.xmeverylucky.pane.domain.NextTriggerCalculator
 import cn.xmeverylucky.pane.format.describeWindow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 
@@ -26,7 +32,7 @@ object GentleReminderNotifier {
 
     private const val NOTIFICATION_BASE_ID = 2000
     private const val MAX_SOUND_MS = 2_500L
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val notifierScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var activePlayingAlarmId: Long = -1L
     private var stopActiveSound: (() -> Unit)? = null
 
@@ -36,13 +42,15 @@ object GentleReminderNotifier {
         if (activePlayingAlarmId == alarmId) {
             stopActiveSound?.invoke()
         }
-        context.getSystemService(NotificationManager::class.java).cancel(notificationId(alarmId))
+        context.getSystemService(NotificationManager::class.java)?.cancel(notificationId(alarmId))
     }
 
     fun notify(context: Context, alarm: Alarm, pendingResult: BroadcastReceiver.PendingResult? = null) {
-        val app = App.of(context)
-        val today = LocalDate.now(app.settings.alarmZone())
-        val counts = app.habitStore.countsOn(today)
+        val entryPoint = context.paneEntryPoint()
+        val settings = entryPoint.appSettings()
+        val alarmZone = settings.alarmZone()
+        val today = LocalDate.now(alarmZone)
+        val counts = entryPoint.habitStore().countsOn(today)
 
         val title = alarm.label.ifBlank {
             when (alarm.habitType) {
@@ -89,7 +97,6 @@ object GentleReminderNotifier {
             )
         }
         val now = Instant.now()
-        val alarmZone = app.settings.alarmZone()
         val canSnooze = NextTriggerCalculator.computeSnoozeTarget(alarm, now, alarmZone) != null
         val hasMoreInWindow = alarm.mode == AlarmMode.REPEAT_IN_WINDOW &&
             NextTriggerCalculator.hasRemainingGridPointsInWindow(alarm, now, alarmZone)
@@ -108,24 +115,23 @@ object GentleReminderNotifier {
             )
         }
 
-        runCatching {
-            context.getSystemService(NotificationManager::class.java).notify(notificationId(alarm.id), builder.build())
-        }.onFailure { DiagLog.error("Alarm#${alarm.id} failed to post gentle notification", it) }
-        DiagLog.log("Alarm#${alarm.id} gentle notification posted (habit=${alarm.habitType})")
+        try {
+            context.getSystemService(NotificationManager::class.java)
+                ?.notify(notificationId(alarm.id), builder.build())
+            DiagLog.log("Alarm#${alarm.id} gentle notification posted (habit=${alarm.habitType})")
+        } catch (e: SecurityException) {
+            DiagLog.error("Alarm#${alarm.id} failed to post gentle notification", e)
+        }
 
-        if (app.settings.globalVibrate.value && alarm.vibrate) {
-            vibrateOnce(context)
+        if (settings.globalVibrate.value && alarm.vibrate) {
+            AlarmFeedback.startVibration(
+                context = context,
+                pattern = longArrayOf(0, 160, 100, 160),
+                repeat = -1,
+                isAlarmUsage = false,
+            )
         }
         playShortSound(context, alarm, pendingResult)
-    }
-
-    private fun vibrateOnce(context: Context) {
-        AlarmFeedback.startVibration(
-            context = context,
-            pattern = longArrayOf(0, 160, 100, 160),
-            repeat = -1,
-            isAlarmUsage = false,
-        )
     }
 
     private fun playShortSound(
@@ -149,30 +155,33 @@ object GentleReminderNotifier {
 
         val mp = MediaPlayer()
         var finished = false
-        var timeoutRunnable: Runnable? = null
+        var timeoutJob: Job? = null
+
         fun cleanup() {
             if (finished) return
             finished = true
-            timeoutRunnable?.let(mainHandler::removeCallbacks)
+            timeoutJob?.cancel()
             if (stopActiveSound != null && activePlayingAlarmId == alarm.id) {
                 stopActiveSound = null
                 activePlayingAlarmId = -1L
             }
             mp.setOnCompletionListener(null)
             mp.setOnErrorListener(null)
-            runCatching {
+            try {
                 if (mp.isPlaying) mp.stop()
+            } catch (_: IllegalStateException) {
             }
-            runCatching { mp.release() }
+            try {
+                mp.release()
+            } catch (_: Exception) {
+            }
             pendingResult?.finish()
         }
 
-        val timeout = Runnable { cleanup() }
-        timeoutRunnable = timeout
         activePlayingAlarmId = alarm.id
         stopActiveSound = ::cleanup
 
-        val started = runCatching {
+        val started = try {
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -188,8 +197,20 @@ object GentleReminderNotifier {
             }
             mp.prepare()
             mp.start()
-            mainHandler.postDelayed(timeout, MAX_SOUND_MS)
-        }.isSuccess
+            timeoutJob = notifierScope.launch {
+                delay(MAX_SOUND_MS)
+                cleanup()
+            }
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
 
         if (!started) {
             cleanup()

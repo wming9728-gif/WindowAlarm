@@ -4,39 +4,47 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import cn.xmeverylucky.pane.App
+import cn.xmeverylucky.pane.data.AppSettings
+import cn.xmeverylucky.pane.data.HabitStore
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.HabitType
+import cn.xmeverylucky.pane.scheduler.AlarmCoordinator
+import dagger.hilt.android.AndroidEntryPoint
 import java.time.Instant
 import java.time.LocalDate
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class HabitActionReceiver : BroadcastReceiver() {
+
+    @Inject lateinit var settings: AppSettings
+    @Inject lateinit var habitStore: HabitStore
+    @Inject lateinit var coordinator: AlarmCoordinator
 
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1)
-        val app = App.of(context)
-        if (!app.settings.privacyAccepted.value) {
+        if (!settings.privacyAccepted.value) {
             GentleReminderNotifier.cancel(context, alarmId)
             return
         }
         when (intent.action) {
             ACTION_CHECK_IN -> {
                 val typeName = intent.getStringExtra(EXTRA_HABIT_TYPE)
-                val type = typeName?.let { runCatching { HabitType.valueOf(it) }.getOrNull() } ?: HabitType.NONE
+                val type = HabitType.entries.firstOrNull { it.name == typeName } ?: HabitType.NONE
                 if (type != HabitType.NONE) {
-                    val today = LocalDate.now(app.settings.alarmZone())
-                    val updated = app.habitStore.add(type, today, 1)
+                    val today = LocalDate.now(settings.alarmZone())
+                    val updated = habitStore.add(type, today, 1)
                     DiagLog.log("Habit#$alarmId checked in: type=$type, water=${updated.water}, stand=${updated.stand}")
                 }
                 GentleReminderNotifier.cancel(context, alarmId)
             }
             ACTION_SNOOZE -> {
-                app.coordinator.snooze(alarmId, Instant.now())
+                coordinator.snooze(alarmId, Instant.now())
                 GentleReminderNotifier.cancel(context, alarmId)
             }
             ACTION_END_WINDOW -> {
-                app.coordinator.endWindow(alarmId, Instant.now())
+                coordinator.endWindow(alarmId, Instant.now())
                 GentleReminderNotifier.cancel(context, alarmId)
             }
         }

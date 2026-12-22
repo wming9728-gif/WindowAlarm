@@ -23,10 +23,8 @@ object MissedAlarmNotifier {
     private const val NOTIFICATION_ID_BASE = 1000
 
     fun cancel(context: Context, alarmId: Long) {
-        runCatching {
-            context.getSystemService(NotificationManager::class.java)
-                .cancel(NOTIFICATION_ID_BASE + alarmId.toInt())
-        }
+        context.getSystemService(NotificationManager::class.java)
+            ?.cancel(NOTIFICATION_ID_BASE + alarmId.toInt())
     }
 
     fun notify(
@@ -57,9 +55,10 @@ object MissedAlarmNotifier {
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        runCatching {
+        try {
             context.getSystemService(NotificationManager::class.java)
-                .notify(NOTIFICATION_ID_BASE + alarm.id.toInt(), notification)
+                ?.notify(NOTIFICATION_ID_BASE + alarm.id.toInt(), notification)
+        } catch (_: SecurityException) {
         }
     }
 }

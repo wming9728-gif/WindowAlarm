@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +65,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,8 +75,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cn.xmeverylucky.pane.App
 import cn.xmeverylucky.pane.R
+import cn.xmeverylucky.pane.data.AlarmStore
+import cn.xmeverylucky.pane.data.AppSettings
 import cn.xmeverylucky.pane.diag.DiagLog
 import cn.xmeverylucky.pane.domain.Alarm
 import cn.xmeverylucky.pane.domain.AlarmMode
@@ -85,31 +88,40 @@ import cn.xmeverylucky.pane.format.describeWindow
 import cn.xmeverylucky.pane.format.hm
 import cn.xmeverylucky.pane.format.placeName
 import cn.xmeverylucky.pane.region.withRegionLocale
-import cn.xmeverylucky.pane.ui.Glass
-import cn.xmeverylucky.pane.ui.GlassCard
-import cn.xmeverylucky.pane.ui.GlassDivider
-import cn.xmeverylucky.pane.ui.GlassIcons
-import cn.xmeverylucky.pane.ui.GlassTheme
-import cn.xmeverylucky.pane.ui.LiquidButton
-import cn.xmeverylucky.pane.ui.PillShape
-import cn.xmeverylucky.pane.ui.applyPaneWindowBackground
-import cn.xmeverylucky.pane.ui.cardShape
-import cn.xmeverylucky.pane.ui.clockStyle
-import cn.xmeverylucky.pane.ui.glassBackground
+import cn.xmeverylucky.pane.core.designsystem.component.LiquidButton
+import cn.xmeverylucky.pane.core.designsystem.component.PaneCard
+import cn.xmeverylucky.pane.core.designsystem.component.PaneDivider
+import cn.xmeverylucky.pane.core.designsystem.component.PillShape
+import cn.xmeverylucky.pane.core.designsystem.component.cardShape
+import cn.xmeverylucky.pane.core.designsystem.component.paneBackground
+import cn.xmeverylucky.pane.core.designsystem.icon.PaneIcons
+import cn.xmeverylucky.pane.core.designsystem.theme.PaneTheme
+import cn.xmeverylucky.pane.core.designsystem.theme.applyPaneWindowBackground
+import cn.xmeverylucky.pane.core.designsystem.theme.clockStyle
+import cn.xmeverylucky.pane.core.designsystem.theme.paneOutlineHairline
+import cn.xmeverylucky.pane.core.designsystem.theme.paneShadowColor
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalTime
 import java.util.Locale
+import javax.inject.Inject
 import kotlin.math.roundToInt
 
+@AndroidEntryPoint
 class RingActivity : ComponentActivity() {
+
+    @Inject lateinit var store: AlarmStore
+    @Inject lateinit var settings: AppSettings
 
     private val instanceToken: Long = tracker.nextToken()
     private var initialAlarmId by mutableLongStateOf(-1L)
     private var safeguardNudgeSeq by mutableIntStateOf(0)
     private var isStarted = false
+    private var hasWindowFocusNow = false
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase.withRegionLocale())
@@ -118,7 +130,7 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        applyPaneWindowBackground(this, App.of(this).settings.themeMode.value)
+        applyPaneWindowBackground(this, settings.themeMode.value)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             @Suppress("DEPRECATION")
             window.addFlags(
@@ -134,9 +146,9 @@ class RingActivity : ComponentActivity() {
         val id = intent.getLongExtra(RingService.EXTRA_ALARM_ID, -1)
         initialAlarmId = id
         setContent {
-            val themeMode by App.of(this).settings.themeMode.collectAsState()
-            GlassTheme(themeMode) {
-                val ringing by RingService.ringing.collectAsState()
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            PaneTheme(themeMode) {
+                val ringing by RingService.ringing.collectAsStateWithLifecycle()
                 LaunchedEffect(ringing) { if (ringing == null) finish() }
                 BackHandler(enabled = true) {
                     val currentRinging = ringing
@@ -146,8 +158,7 @@ class RingActivity : ComponentActivity() {
                     }
                     val currentId = currentRinging.alarmId
                     val isTest = currentId == RingService.TEST_ALARM_ID
-                    val app = App.of(this@RingActivity)
-                    val alarm = if (isTest) null else app.store.get(currentId)
+                    val alarm = if (isTest) null else store.get(currentId)
                     val behavior = currentRinging.behavior
                     val action = resolveBackAction(alarm, isTest, behavior)
                     if (action != null) {
@@ -165,6 +176,8 @@ class RingActivity : ComponentActivity() {
                     }
                 }
                 RingScreen(
+                    store = store,
+                    settings = settings,
                     alarmId = ringing?.alarmId ?: initialAlarmId,
                     triggerDelayMs = ringing?.triggerDelayMs ?: 0L,
                     ringingBehavior = ringing?.behavior,
@@ -183,9 +196,24 @@ class RingActivity : ComponentActivity() {
         isStarted = true
         val activeId = currentAlarmId()
         tracker.onStart(instanceToken, activeId)
-        DiagLog.log("Alarm#$activeId RingActivity displayed")
-        if (activeId != -1L) {
-            RingService.onRingActivityShown(this, activeId)
+        DiagLog.log("Alarm#$activeId RingActivity started")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        hasWindowFocusNow = hasFocus
+        val activeId = currentAlarmId()
+        if (hasFocus && isStarted && activeId != -1L) {
+            focusedToken = instanceToken
+            focusedAlarmId = activeId
+            val interactive = getSystemService(PowerManager::class.java).isInteractive
+            if (interactive) {
+                DiagLog.log("Alarm#$activeId RingActivity window focused")
+                RingService.onRingActivityShown(this, activeId)
+            }
+        } else if (focusedToken == instanceToken) {
+            focusedToken = -1L
+            focusedAlarmId = -1L
         }
     }
 
@@ -197,14 +225,26 @@ class RingActivity : ComponentActivity() {
             initialAlarmId = id
             if (isStarted) {
                 tracker.onUpdateAlarm(instanceToken, id)
-                DiagLog.log("Alarm#$id RingActivity updated in foreground")
-                RingService.onRingActivityShown(this, id)
+                if (hasWindowFocusNow) {
+                    focusedToken = instanceToken
+                    focusedAlarmId = id
+                    val interactive = getSystemService(PowerManager::class.java).isInteractive
+                    if (interactive) {
+                        DiagLog.log("Alarm#$id RingActivity updated and focused")
+                        RingService.onRingActivityShown(this, id)
+                    }
+                }
             }
         }
     }
 
     override fun onStop() {
         isStarted = false
+        hasWindowFocusNow = false
+        if (focusedToken == instanceToken) {
+            focusedToken = -1L
+            focusedAlarmId = -1L
+        }
         val interactive = getSystemService(PowerManager::class.java).isInteractive
         tracker.onStop(
             token = instanceToken,
@@ -222,13 +262,12 @@ class RingActivity : ComponentActivity() {
             val currentRinging = RingService.ringing.value
             val currentId = currentRinging?.alarmId ?: initialAlarmId
             val isTest = currentId == RingService.TEST_ALARM_ID
-            val app = App.of(this)
-            val alarm = if (isTest) null else app.store.get(currentId)
+            val alarm = if (isTest) null else store.get(currentId)
             val behavior = currentRinging?.behavior ?: NextTriggerCalculator.evaluateRingBehavior(
                 alarm = alarm,
                 isTest = isTest,
                 firedAt = currentRinging?.firedAt ?: Instant.now(),
-                defaultZone = app.settings.alarmZone(),
+                defaultZone = settings.alarmZone(),
             )
             val action = hardwareKeyAction(keyCode, alarm, isTest, behavior)
             if (event.repeatCount == 0) {
@@ -261,6 +300,11 @@ class RingActivity : ComponentActivity() {
 
     override fun onDestroy() {
         isStarted = false
+        hasWindowFocusNow = false
+        if (focusedToken == instanceToken) {
+            focusedToken = -1L
+            focusedAlarmId = -1L
+        }
         tracker.onDestroy(instanceToken)
         super.onDestroy()
     }
@@ -270,6 +314,8 @@ class RingActivity : ComponentActivity() {
 
     companion object {
         private val tracker = RingActivityTracker()
+        @Volatile private var focusedToken: Long = -1L
+        @Volatile private var focusedAlarmId: Long = -1L
 
         fun launchIntent(context: Context, alarmId: Long): Intent =
             Intent(context, RingActivity::class.java)
@@ -278,6 +324,12 @@ class RingActivity : ComponentActivity() {
 
         internal fun isForegroundFor(alarmId: Long): Boolean =
             tracker.isForegroundFor(alarmId)
+
+        /** 仅当响铃页真正获得窗口焦点且屏幕处于亮起状态（未被锁屏遮挡）时才视为已成功弹出。 */
+        internal fun isWindowFocusedFor(context: Context, alarmId: Long): Boolean =
+            alarmId != -1L &&
+                focusedAlarmId == alarmId &&
+                context.getSystemService(PowerManager::class.java).isInteractive
 
         internal fun consumeForegroundForScreenOff(alarmId: Long, nowElapsedMs: Long): Boolean =
             tracker.consumeForegroundForScreenOff(alarmId, nowElapsedMs)
@@ -345,18 +397,18 @@ class RingActivity : ComponentActivity() {
 
 @Composable
 private fun RingScreen(
+    store: AlarmStore,
+    settings: AppSettings,
     alarmId: Long,
     triggerDelayMs: Long = 0L,
     ringingBehavior: RingBehavior? = null,
     safeguardNudgeSeq: Int = 0,
     onAction: (String, Long, Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
-    val app = remember(context) { App.of(context) }
-    val alarms by app.store.alarms.collectAsState()
+    val alarms by store.alarms.collectAsStateWithLifecycle()
     val alarm = remember(alarms, alarmId) { alarms.firstOrNull { it.id == alarmId } }
-    val zoneState by app.settings.zone.collectAsState()
-    val appZone = remember(zoneState.activeId) { app.settings.alarmZone() }
+    val zoneState by settings.zone.collectAsStateWithLifecycle()
+    val appZone = remember(zoneState.activeId) { settings.alarmZone() }
     val zone = remember(alarm?.zoneId, appZone) {
         alarm?.let { NextTriggerCalculator.zoneOf(it, appZone) } ?: appZone
     }
@@ -435,7 +487,9 @@ private fun RingScreenContent(
             bannerShakeDp.animateTo(0f, tween(45))
         }
     }
-    Box(Modifier.fillMaxSize().glassBackground()) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = PaneTheme.extendedColors
+    Box(Modifier.fillMaxSize().paneBackground()) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -452,33 +506,33 @@ private fun RingScreenContent(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    GlassCard(
+                    PaneCard(
                         Modifier.fillMaxWidth(),
                         shape = cardShape(32.dp),
-                        fill = Glass.FillSoft,
+                        fill = scheme.surfaceContainer,
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             zoneName,
                             fontSize = 13.sp,
-                            color = Glass.InkSoft,
+                            color = scheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                         )
                         Text(
                             timeText,
                             style = clockStyle(84.sp, FontWeight.ExtraLight),
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                         )
-                        GlassDivider(Modifier.padding(vertical = 6.dp))
+                        PaneDivider(Modifier.padding(vertical = 6.dp))
                         Text(
                             label,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Glass.Ink,
+                            color = scheme.onSurface,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center,
                         )
@@ -486,7 +540,7 @@ private fun RingScreenContent(
                             Text(
                                 windowDesc,
                                 fontSize = 14.sp,
-                                color = Glass.InkSoft,
+                                color = scheme.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center,
                             )
@@ -498,13 +552,13 @@ private fun RingScreenContent(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         if (isFinalWindowSafeguard) {
-                            GlassCard(
+                            PaneCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .offset(x = bannerShakeDp.value.dp)
                                     .scale(bannerScale.value),
                                 shape = cardShape(20.dp),
-                                fill = Glass.WarningFill,
+                                fill = extended.warningContainer,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                             ) {
                                 Row(
@@ -513,17 +567,17 @@ private fun RingScreenContent(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Icon(
-                                        imageVector = GlassIcons.Shield,
+                                        painter = painterResource(PaneIcons.Shield),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
-                                        tint = Glass.WarningInk,
+                                        tint = extended.warning,
                                     )
                                     Text(
                                         text = stringResource(R.string.ring_final_safeguard_banner),
                                         fontSize = 13.5.sp,
                                         lineHeight = 19.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Glass.WarningInk,
+                                        color = extended.warning,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -553,7 +607,7 @@ private fun RingScreenContent(
                                 Text(
                                     stringResource(R.string.ring_end_window_button),
                                     fontSize = 14.sp,
-                                    color = Glass.InkSoft,
+                                    color = scheme.onSurfaceVariant,
                                 )
                             }
                         } else if (showSkip) {
@@ -561,7 +615,7 @@ private fun RingScreenContent(
                                 onClick = onDismiss,
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                             ) {
-                                Text(dismissSecondaryLabel, fontSize = 15.sp, color = Glass.InkSoft)
+                                Text(dismissSecondaryLabel, fontSize = 15.sp, color = scheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -581,7 +635,7 @@ fun RingScreenPreview() {
         intervalMinutes = 5,
         snoozeMinutes = 5,
     )
-    GlassTheme {
+    PaneTheme {
         RingScreenContent(
             zoneName = "Shanghai",
             timeText = "07:15",
@@ -602,6 +656,7 @@ private fun SlideToDismissButton(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -611,10 +666,10 @@ private fun SlideToDismissButton(
 
     BoxWithConstraints(
         modifier = modifier
-            .shadow(10.dp, PillShape, spotColor = Glass.Shadow)
+            .shadow(10.dp, PillShape, spotColor = scheme.paneShadowColor)
             .clip(PillShape)
-            .background(Glass.ButtonFill)
-            .border(0.8.dp, Glass.Rim, PillShape)
+            .background(scheme.secondaryContainer)
+            .border(0.8.dp, scheme.paneOutlineHairline, PillShape)
             .padding(innerPadding)
             .semantics { contentDescription = slideAccessibility },
         contentAlignment = Alignment.CenterStart,
@@ -628,7 +683,7 @@ private fun SlideToDismissButton(
 
         Text(
             text = stringResource(R.string.ring_slide_to_dismiss),
-            color = Glass.Ink,
+            color = scheme.onSurface,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
@@ -642,7 +697,7 @@ private fun SlideToDismissButton(
                 .size(thumbSize)
                 .shadow(4.dp, PillShape)
                 .clip(PillShape)
-                .background(Glass.Accent)
+                .background(scheme.primary)
                 .draggable(
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
@@ -683,10 +738,10 @@ private fun SlideToDismissButton(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                GlassIcons.ChevronRight,
+                painter = painterResource(PaneIcons.ChevronRight),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = Glass.OnAccent,
+                tint = scheme.onPrimary,
             )
         }
     }

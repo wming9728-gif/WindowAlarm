@@ -2,21 +2,19 @@ package cn.xmeverylucky.pane.timer
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import cn.xmeverylucky.pane.diag.DiagLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-/**
- * Application 级倒计时核心引擎控制器：
- * - 独立于所有 Activity 与 Compose 视图树，跨 Tab、退后台、配置变更与进程重建持续存活；
- * - 状态实时持久化至 DeviceProtectedStorage；
- * - 运行时采用「系统 AlarmManager 精准排程 + 进程内 Handler 到点回调」双保险，并通过 sessionToken 保证严格幂等。
- */
 class TimerController(
     private val appContext: Context,
     private val prefs: SharedPreferences,
@@ -32,10 +30,10 @@ class TimerController(
     private val stopAlertService: () -> Unit = {
         TimerAlertService.stopAlert(appContext)
     },
+    private val timerScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
     private val lock = Any()
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var inProcessExpiryTask: Runnable? = null
+    private var inProcessExpiryJob: Job? = null
 
     private val _state = MutableStateFlow(loadPersisted())
     val state: StateFlow<TimerSnapshot> = _state.asStateFlow()
@@ -120,12 +118,6 @@ class TimerController(
         }
     }
 
-    /**
-     * 到期触发入口（由 AlarmManager -> TimerReceiver 或进程内 Handler 共同调用）。
-     * 通过 sessionToken 严格幂等，仅首次真正归零的调用会拉起响铃服务。
-     *
-     * @return 是否触发并启动了响铃服务（用于 Receiver 判断是否由 Service 接管 HandoffWakeLock）
-     */
     fun onScheduledTrigger(expectedToken: Long?): Boolean {
         val alertDurationMs: Long? = synchronized(lock) {
             val nowElapsed = elapsedClock()
@@ -138,7 +130,6 @@ class TimerController(
                     outcome.nextState.totalDurationMs
                 }
                 outcome.needsReschedule -> {
-                    // 系统闹钟提前唤醒（含墙上时钟前跳）：按单调剩余时长对齐 endAtEpochMs 后补排，杜绝过去时间循环唤醒
                     if (outcome.nextState != _state.value) {
                         updateStateLocked(outcome.nextState)
                     }
@@ -156,12 +147,6 @@ class TimerController(
         }
     }
 
-    /**
-     * 进程冷启动、Activity onResume、开机/改时/权限变更广播时的统一对账。
-     *
-     * @param deferImmediateFire 若为进程冷启动（可能正由 TimerReceiver 唤醒），对刚到期的同周期倒计时延迟 2 秒兜底，
-     *                           优先让紧随其后的 TimerReceiver 凭系统广播豁免拉起前台响铃服务，避免抢跑。
-     */
     fun reconcile(reason: String, deferImmediateFire: Boolean = false) {
         val fireDurationMs: Long? = synchronized(lock) {
             val current = _state.value
@@ -184,9 +169,10 @@ class TimerController(
                         DiagLog.log("Timer reconcile ($reason): deferring immediate fire for incoming TimerReceiver")
                         cancelInProcessCallbackLocked()
                         val token = current.sessionToken
-                        val fallback = Runnable { onScheduledTrigger(token) }
-                        inProcessExpiryTask = fallback
-                        mainHandler.postDelayed(fallback, APP_START_DEFER_MS)
+                        inProcessExpiryJob = timerScope.launch {
+                            delay(APP_START_DEFER_MS)
+                            onScheduledTrigger(token)
+                        }
                         null
                     } else {
                         DiagLog.log("Timer reconcile ($reason): firing overdue timer")
@@ -208,7 +194,6 @@ class TimerController(
         }
     }
 
-    /** 隐私协议撤回时彻底停止响铃、取消系统排程并清除持久化状态。 */
     fun cancelForPrivacyRevoke() {
         synchronized(lock) {
             stopAlertService()
@@ -222,21 +207,22 @@ class TimerController(
     private fun scheduleRunningLocked(snapshot: TimerSnapshot, nowElapsed: Long) {
         cancelInProcessCallbackLocked()
         val delayMs = snapshot.remainingAt(nowElapsed)
+        val token = snapshot.sessionToken
         if (delayMs <= 0L) {
-            val task = Runnable { onScheduledTrigger(snapshot.sessionToken) }
-            inProcessExpiryTask = task
-            mainHandler.post(task)
+            inProcessExpiryJob = timerScope.launch {
+                onScheduledTrigger(token)
+            }
             return
         }
         scheduler.schedule(
             endAtElapsedMs = snapshot.endAtElapsedMs,
             endAtEpochMs = snapshot.endAtEpochMs,
-            sessionToken = snapshot.sessionToken,
+            sessionToken = token,
         )
-        val token = snapshot.sessionToken
-        val task = Runnable { onScheduledTrigger(token) }
-        inProcessExpiryTask = task
-        mainHandler.postDelayed(task, delayMs)
+        inProcessExpiryJob = timerScope.launch {
+            delay(delayMs)
+            onScheduledTrigger(token)
+        }
     }
 
     private fun cancelAllSchedulesLocked() {
@@ -245,8 +231,8 @@ class TimerController(
     }
 
     private fun cancelInProcessCallbackLocked() {
-        inProcessExpiryTask?.let(mainHandler::removeCallbacks)
-        inProcessExpiryTask = null
+        inProcessExpiryJob?.cancel()
+        inProcessExpiryJob = null
     }
 
     private fun updateStateLocked(next: TimerSnapshot) {
@@ -272,8 +258,7 @@ class TimerController(
         val remaining = prefs.getLong(KEY_REMAINING_MS, total)
             .coerceIn(0L, TimerEngine.MAX_TIMER_MS)
         val statusName = prefs.getString(KEY_STATUS, TimerStatus.IDLE.name)
-        val status = runCatching { TimerStatus.valueOf(statusName ?: TimerStatus.IDLE.name) }
-            .getOrDefault(TimerStatus.IDLE)
+        val status = TimerStatus.entries.firstOrNull { it.name == statusName } ?: TimerStatus.IDLE
         val endElapsed = prefs.getLong(KEY_END_ELAPSED_MS, 0L).coerceAtLeast(0L)
         val endEpoch = prefs.getLong(KEY_END_EPOCH_MS, 0L).coerceAtLeast(0L)
         val token = prefs.getLong(KEY_SESSION_TOKEN, 0L).coerceAtLeast(0L)

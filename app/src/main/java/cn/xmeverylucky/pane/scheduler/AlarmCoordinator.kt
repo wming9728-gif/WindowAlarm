@@ -337,17 +337,18 @@ class AlarmCoordinator(
         settings.revokePrivacy()
     }
 
+    fun changeZone(change: AppSettings.() -> Unit) {
+        settings.change()
+        scheduler.rescheduleAll("zone_changed")
+    }
+
     private fun prepareForSave(alarm: Alarm): Alarm =
         NextTriggerCalculator.resolveForSave(alarm, Instant.now(), settings.alarmZone())
 
     internal enum class ToggleDecision {
-        /** 正在响铃且开启了关闭后自动删除（如快捷小睡）：立即停铃并移除闹钟。 */
         STOP_AND_DELETE,
-        /** 正在响铃的闹钟需停铃并保持关闭（含单次闹钟异常处于 OFF 时点击开关的兜底停铃，避免误排次日）。 */
         STOP_AND_DISABLE,
-        /** 正在响铃的重复闹钟被触发开启：先停掉当前铃声再同步下一次排程。 */
         STOP_AND_ENABLE,
-        /** 未在响铃：按正常开关逻辑保存并同步排程。 */
         NORMAL_TOGGLE,
     }
 
