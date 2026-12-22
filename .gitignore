@@ -24,3 +24,7 @@ sounds/
 tools/
 store/
 
+# Internal docs & copyright application materials (local only)
+docs/软著申请材料/
+docs/de-ai-refactor-plan.md
+
